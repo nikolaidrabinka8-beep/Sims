@@ -122,15 +122,45 @@ func build_ui() -> void:
 	th.set_color("font_color", "Button", Color("eef2f7"))
 	th.set_color("font_disabled_color", "Button", Color(1, 1, 1, 0.45))
 	theme = th
-	# ліворуч зверху: портрети + потреби
-	var tl := VBoxContainer.new()
-	tl.position = Vector2(12, 10)
-	tl.add_theme_constant_override("separation", 8)
-	add_child(tl)
+	# ---- верхній шар: ліва колонка + права група
+	var top := HBoxContainer.new()
+	top.set_anchors_preset(Control.PRESET_FULL_RECT)
+	top.offset_left = 12
+	top.offset_top = 8
+	top.offset_right = -12
+	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(top)
+	var col := VBoxContainer.new()
+	col.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	col.add_theme_constant_override("separation", 8)
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top.add_child(col)
+	# час, гроші, швидкість
+	var pill := PanelContainer.new()
+	pill.add_theme_stylebox_override("panel", _sb(Color(0.12, 0.14, 0.18, 0.85), Color(1, 1, 1, 0.15), 1, 30))
+	col.add_child(pill)
+	var ph := HBoxContainer.new()
+	ph.add_theme_constant_override("separation", 12)
+	pill.add_child(ph)
+	time_label = _label(ph, "", 24)
+	money_label = _label(ph, "", 24)
+	money_label.add_theme_color_override("font_color", Color("9be39b"))
+	var sp := ["||", ">", ">>", ">>>"]
+	for i in 4:
+		var sb := _btn(ph, sp[i], _on_speed.bind(i), 50.0, 44.0, 20)
+		speed_btns.append(sb)
+	# режими під датою й часом
+	var rc := HBoxContainer.new()
+	rc.add_theme_constant_override("separation", 8)
+	col.add_child(rc)
+	for m in [["live", "Жити"], ["build", "Будувати"], ["buy", "Купити"]]:
+		var mb := _btn(rc, str(m[1]), _on_mode.bind(str(m[0])), 150.0, 54.0, 22)
+		mode_btns[m[0]] = mb
+	# портрети й потреби
 	port_box = HBoxContainer.new()
 	port_box.add_theme_constant_override("separation", 8)
-	tl.add_child(port_box)
-	var np := _panel(tl)
+	col.add_child(port_box)
+	var np := _panel(col)
 	mood_label = _label(np, "", 20)
 	for n in Data.NEEDS:
 		var row := HBoxContainer.new()
@@ -147,65 +177,24 @@ func build_ui() -> void:
 		pb.add_theme_stylebox_override("fill", _sb(Color(str(Data.NEED_COLORS[n])), Color(0, 0, 0, 0), 0, 6))
 		row.add_child(pb)
 		needs_bars[n] = pb
-	# зверху по центру
-	var top := HBoxContainer.new()
-	top.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	top.offset_top = 8
-	top.alignment = BoxContainer.ALIGNMENT_CENTER
-	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(top)
-	var pill := PanelContainer.new()
-	pill.add_theme_stylebox_override("panel", _sb(Color(0.12, 0.14, 0.18, 0.85), Color(1, 1, 1, 0.15), 1, 30))
-	top.add_child(pill)
-	var ph := HBoxContainer.new()
-	ph.add_theme_constant_override("separation", 14)
-	pill.add_child(ph)
-	time_label = _label(ph, "", 24)
-	money_label = _label(ph, "", 24)
-	money_label.add_theme_color_override("font_color", Color("9be39b"))
-	var sp := ["||", ">", ">>", ">>>"]
-	for i in 4:
-		var b := _btn(ph, sp[i], _on_speed.bind(i), 50.0, 44.0, 20)
-		speed_btns.append(b)
-	# праворуч зверху
+	var spc := Control.new()
+	spc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	spc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top.add_child(spc)
 	var tr := HBoxContainer.new()
-	tr.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	tr.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	tr.offset_right = -12
-	tr.offset_top = 8
+	tr.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	tr.add_theme_constant_override("separation", 8)
-	add_child(tr)
+	top.add_child(tr)
 	walls_btn = _btn(tr, "Стіни: повні", _on_walls, 0.0, 54.0, 18)
 	_btn(tr, "Меню", _open_menu, 110.0, 54.0, 22)
-	# праворуч знизу: режими
-	var rc := HBoxContainer.new()
-	rc.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	rc.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	rc.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	rc.offset_right = -12
-	rc.offset_bottom = -10
-	rc.add_theme_constant_override("separation", 8)
-	add_child(rc)
-	for m in [["live", "Жити"], ["build", "Будувати"], ["buy", "Купити"]]:
-		var mb := _btn(rc, str(m[1]), _on_mode.bind(str(m[0])), 150.0, 56.0, 22)
-		mode_btns[m[0]] = mb
-	# ліворуч знизу: швидкі панелі
-	var bl := HBoxContainer.new()
-	bl.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	bl.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	bl.offset_left = 12
-	bl.offset_bottom = -10
-	bl.add_theme_constant_override("separation", 8)
-	add_child(bl)
-	_btn(bl, "Особа", show_sim_info, 120.0, 56.0, 22)
-	_btn(bl, "Робота", show_career, 120.0, 56.0, 22)
-	_btn(bl, "Сусіди", show_neighbors, 120.0, 56.0, 22)
-	# знизу по центру
+	# ---- нижній шар
 	var bc := VBoxContainer.new()
-	bc.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	bc.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	bc.offset_bottom = -76
+	bc.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bc.offset_bottom = -10
+	bc.offset_left = 12
+	bc.offset_right = -12
 	bc.alignment = BoxContainer.ALIGNMENT_END
+	bc.add_theme_constant_override("separation", 6)
 	bc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(bc)
 	var sc := CenterContainer.new()
@@ -218,7 +207,6 @@ func build_ui() -> void:
 	status_label.add_theme_color_override("font_outline_color", Color.BLACK)
 	status_label.add_theme_constant_override("outline_size", 8)
 	cancel_btn = _btn(srow, "Скасувати", _on_cancel, 150.0, 44.0, 19)
-	# панель будівництва
 	var bcc := CenterContainer.new()
 	bcc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bc.add_child(bcc)
@@ -236,7 +224,6 @@ func build_ui() -> void:
 	tools_row.add_theme_constant_override("separation", 6)
 	build_bar.add_child(tools_row)
 	build_bar.visible = false
-	# панель купівлі
 	var buyc := CenterContainer.new()
 	buyc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bc.add_child(buyc)
@@ -246,7 +233,6 @@ func build_ui() -> void:
 	_btn(buy_bar, "Каталог меблів", open_shop, 260.0, 60.0, 24)
 	_label(buy_bar, "Торкніться меблів, щоб змінити", 18)
 	buy_bar.visible = false
-	# розстановка
 	var pc2 := CenterContainer.new()
 	pc2.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bc.add_child(pc2)
@@ -261,23 +247,33 @@ func build_ui() -> void:
 	place_price.add_theme_constant_override("outline_size", 8)
 	_btn(place_bar, "Готово", _on_place_cancel, 150.0, 64.0, 24)
 	place_bar.visible = false
+	var bl := HBoxContainer.new()
+	bl.add_theme_constant_override("separation", 8)
+	bl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bc.add_child(bl)
+	_btn(bl, "Особа", show_sim_info, 120.0, 56.0, 22)
+	_btn(bl, "Робота", show_career, 120.0, 56.0, 22)
+	_btn(bl, "Сусіди", show_neighbors, 120.0, 56.0, 22)
 	# тости
 	toast_box = VBoxContainer.new()
-	toast_box.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	toast_box.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	toast_box.offset_top = 72
+	toast_box.set_anchors_preset(Control.PRESET_FULL_RECT)
+	toast_box.offset_top = 150
+	toast_box.add_theme_constant_override("separation", 6)
 	toast_box.alignment = BoxContainer.ALIGNMENT_BEGIN
 	toast_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(toast_box)
 	# спливаюче меню
 	popup = PanelContainer.new()
 	popup.add_theme_stylebox_override("panel", _sb(Color(0.12, 0.14, 0.18, 0.94), Color(1, 1, 1, 0.2), 2, 18))
-	popup.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	popup.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	popup.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	popup.offset_bottom = -90
+	popup.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	popup.visible = false
-	add_child(popup)
+	var pl := VBoxContainer.new()
+	pl.set_anchors_preset(Control.PRESET_FULL_RECT)
+	pl.offset_bottom = -80
+	pl.alignment = BoxContainer.ALIGNMENT_END
+	pl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(pl)
+	pl.add_child(popup)
 	var pm := MarginContainer.new()
 	pm.add_theme_constant_override("margin_left", 8)
 	pm.add_theme_constant_override("margin_right", 8)
@@ -389,6 +385,7 @@ func toast(t: String) -> void:
 	var pc := PanelContainer.new()
 	pc.add_theme_stylebox_override("panel", _sb(Color(0.1, 0.12, 0.16, 0.88), Color(1, 1, 1, 0.2), 1, 16))
 	pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pc.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	toast_box.add_child(pc)
 	var l := _label(pc, t, 20)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
