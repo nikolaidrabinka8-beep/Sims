@@ -889,8 +889,16 @@ func show_neighbors() -> void:
 		nl.custom_minimum_size = Vector2(360, 0)
 		var known: bool = bool(r["known"])
 		_label(row, ("дружба %d, романтика %d" % [int(r["fr"]), int(r["ro"])]) if known else "не знайомі", 19).custom_minimum_size = Vector2(250, 0)
-		var inv := _btn(row, "Запросити", _invite.bind(name), 170.0, 46.0, 19)
+		var inv := _btn(row, "Запросити", _invite.bind(name), 150.0, 46.0, 19)
 		inv.disabled = false
+		var vis := _btn(row, "В гості", _visit.bind(name), 120.0, 46.0, 19)
+		vis.disabled = s.away or not known
+	var prow := HBoxContainer.new()
+	prow.add_theme_constant_override("separation", 12)
+	body.add_child(prow)
+	var pb := _btn(prow, "Влаштувати вечірку (§150)", _party, 420.0, 52.0, 20)
+	pb.disabled = int(game.money) < 150
+	_label(prow, "Гості підвищують настрій і спілкування", 18)
 	if game.sims.size() > 1:
 		_label(body, "Родина", 26).add_theme_color_override("font_color", Color("ff9f43"))
 		for o in game.sims:
@@ -898,6 +906,16 @@ func show_neighbors() -> void:
 				continue
 			var r2: Dictionary = game.get_rel(s, str(o.info["name"]))
 			_label(body, "%s — дружба %d, романтика %d" % [str(o.info["name"]), int(r2["fr"]), int(r2["ro"])], 20)
+
+
+func _visit(name: String) -> void:
+	_close_modal()
+	game.visit_neighbor(_s(), name)
+
+
+func _party() -> void:
+	_close_modal()
+	game.throw_party()
 
 
 func _invite(name: String) -> void:

@@ -26,6 +26,8 @@ var queue: Array = []
 var cur: Dictionary = {}
 var away := false
 var away_left := 0.0
+var away_kind := "work"
+var away_who := ""
 var idle_t := 0.0
 var yaw := 0.0
 var ring: MeshInstance3D

@@ -282,7 +282,10 @@ func _process(dt: float) -> void:
 			if s.away:
 				s.away_left -= dm
 				if s.away_left <= 0.0:
-					_finish_shift(s)
+					if s.away_kind == "visit":
+						_finish_visit(s)
+					else:
+						_finish_shift(s)
 		_tick_hour(dm)
 	if day() != last_day:
 		last_day = day()
@@ -1266,8 +1269,12 @@ func sim_left_lot(s: Sim) -> void:
 		return
 	s.away = true
 	s.visible = false
-	s.away_left = 480.0
-	toast("%s пішов(ла) на роботу" % str(s.info["name"]))
+	if s.away_kind == "visit":
+		s.away_left = 180.0
+		toast("%s пішов(ла) в гості до сусіда: %s" % [str(s.info["name"]), s.away_who])
+	else:
+		s.away_left = 480.0
+		toast("%s пішов(ла) на роботу" % str(s.info["name"]))
 
 
 # ============================================================ РОБОТА І ЗАВДАННЯ
@@ -1290,6 +1297,7 @@ func go_work(s: Sim) -> void:
 	s.cancel_all()
 	if not _route(s, 0):
 		return
+	s.away_kind = "work"
 	s.enqueue({"kind": "leave"})
 	s.career["go_day"] = day()
 
@@ -1527,3 +1535,64 @@ func _pay_bills() -> void:
 	toast("Комунальні рахунки: −§%d" % bill)
 	if sfx != null:
 		sfx.play("error" if money < 0 else "click")
+
+
+# ---------------------------------------------------------------- сусіди: візити й вечірки
+
+func visit_neighbor(s: Sim, name: String) -> void:
+	if s == null or s.away:
+		return
+	s.cancel_all()
+	if not _route(s, 0):
+		return
+	s.away_kind = "visit"
+	s.away_who = name
+	s.enqueue({"kind": "leave"})
+
+
+func _finish_visit(s: Sim) -> void:
+	s.away = false
+	s.visible = true
+	s.set_level(0)
+	world.push_level(0)
+	s.place_at(world.nearest_free(Vector2i(World.GW / 2, World.GH - 3)))
+	world.pop_level()
+	s.away_kind = "work"
+	var r: Dictionary = get_rel(s, s.away_who)
+	r["known"] = true
+	r["fr"] = mini(100, int(r["fr"]) + 12)
+	r["ro"] = mini(100, int(r["ro"]) + (3 if int(r["fr"]) > 40 else 0))
+	s.add_need("social", 45.0)
+	s.add_need("fun", 30.0)
+	s.add_buff("Весело в гостях", 8.0, 360.0)
+	var msg := "%s повернувся(лась) із гостей. Дружба з %s: %d" % [str(s.info["name"]), s.away_who, int(r["fr"])]
+	if int(r["fr"]) >= 40 and randf() < 0.5:
+		var gift := 60 + randi() % 90
+		money += gift
+		msg += ". Подарунок: +§%d" % gift
+	toast(msg)
+	_wish_event(s, "social", "")
+
+
+func throw_party() -> void:
+	var s: Sim = cur_sim()
+	if s == null:
+		return
+	if money < 150:
+		toast("Для вечірки потрібно §150")
+		return
+	var guests: Array = []
+	for nb in Data.NEIGHBORS:
+		var r: Dictionary = get_rel(s, str(nb["name"]))
+		if bool(r["known"]) or guests.size() < 2:
+			guests.append(str(nb["name"]))
+		if guests.size() >= 3:
+			break
+	money -= 150
+	for gname in guests:
+		invite_neighbor(str(gname), false)
+	for sm_ in sims:
+		sm_.add_buff("Вечірка вдома", 8.0, 300.0)
+		sm_.add_need("fun", 25.0)
+		sm_.add_need("social", 25.0)
+	toast("Вечірка! Гості: %s" % ", ".join(PackedStringArray(guests)))

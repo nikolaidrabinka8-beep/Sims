@@ -80,6 +80,7 @@ func _process(dt: float) -> void:
 			game._route(s, 1)
 			print("SMOKE route queued=%d" % s.queue.size())
 		game._pay_bills()
+		game.throw_party()
 		game._wish_event(s, "act", "shower")
 		print("SMOKE wishes=%d buffs=%d" % [s.wishes.size(), s.buffs.size()])
 		game.set_mode("live")
