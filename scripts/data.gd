@@ -1,0 +1,189 @@
+extends RefCounted
+## Статичні дані гри: потреби, навички, риси, кар'єри, дії.
+
+const NEEDS := ["energy", "hunger", "hygiene", "fun", "social", "comfort"]
+const NEED_NAMES := {"energy": "Енергія", "hunger": "Голод", "hygiene": "Гігієна", "fun": "Дозвілля", "social": "Спілкування", "comfort": "Затишок"}
+const NEED_COLORS := {"energy": "f2c14e", "hunger": "e8864a", "hygiene": "4aa8e8", "fun": "b46ae8", "social": "e86aa8", "comfort": "6ae8a0"}
+# спад за годину гри
+const DECAY := {"energy": 4.0, "hunger": 5.0, "hygiene": 3.0, "fun": 3.5, "social": 2.5}
+
+const SKILLS := {"cooking": "Готування", "logic": "Логіка", "charisma": "Обаяння", "fitness": "Спорт", "creativity": "Творчість"}
+const SKILL_ICONS := {"cooking": "Г", "logic": "Л", "charisma": "О", "fitness": "С", "creativity": "Т"}
+const DAYS := ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Нд"]
+
+const TRAITS := {
+	"active": {"name": "Активний", "desc": "Швидше росте спорт, менше втомлюється"},
+	"social": {"name": "Товариський", "desc": "Легше заводить друзів, швидше нудьгує на самоті"},
+	"creative": {"name": "Творчий", "desc": "Швидше росте творчість і дозвілля від творчості"},
+	"smart": {"name": "Розумний", "desc": "Швидше росте логіка"},
+	"neat": {"name": "Охайний", "desc": "Гігієна падає швидше, але душ дає більше"},
+	"foodie": {"name": "Ласун", "desc": "Швидше голодніє, краще готує"},
+}
+
+const ASPIRATIONS := {
+	"chef": {"name": "Шеф-кухар", "desc": "Досягти 8 рівня готування", "skill": "cooking", "goal": 8},
+	"athlete": {"name": "Чемпіон", "desc": "Досягти 8 рівня спорту", "skill": "fitness", "goal": 8},
+	"genius": {"name": "Геній", "desc": "Досягти 8 рівня логіки", "skill": "logic", "goal": 8},
+	"artist": {"name": "Митець", "desc": "Досягти 8 рівня творчості", "skill": "creativity", "goal": 8},
+	"socialite": {"name": "Душа компанії", "desc": "Мати 4 друзів (дружба 60+)", "skill": "", "goal": 4},
+	"tycoon": {"name": "Багатій", "desc": "Накопичити §20000", "skill": "", "goal": 20000},
+}
+
+const CAREERS := {
+	"cooking": {"name": "Кулінарія", "skill": "cooking", "levels": [
+		{"t": "Помічник кухаря", "pay": 90, "req": 0}, {"t": "Кухар", "pay": 140, "req": 2}, {"t": "Су-шеф", "pay": 220, "req": 4},
+		{"t": "Шеф-кухар", "pay": 340, "req": 6}, {"t": "Ресторатор", "pay": 520, "req": 8}]},
+	"fitness": {"name": "Спорт", "skill": "fitness", "levels": [
+		{"t": "Адміністратор залу", "pay": 90, "req": 0}, {"t": "Тренер", "pay": 140, "req": 2}, {"t": "Старший тренер", "pay": 220, "req": 4},
+		{"t": "Професійний атлет", "pay": 340, "req": 6}, {"t": "Чемпіон", "pay": 520, "req": 8}]},
+	"logic": {"name": "Наука та IT", "skill": "logic", "levels": [
+		{"t": "Лаборант", "pay": 100, "req": 0}, {"t": "Програміст", "pay": 160, "req": 2}, {"t": "Інженер", "pay": 240, "req": 4},
+		{"t": "Науковець", "pay": 360, "req": 6}, {"t": "Директор інституту", "pay": 540, "req": 8}]},
+	"charisma": {"name": "Бізнес", "skill": "charisma", "levels": [
+		{"t": "Продавець", "pay": 85, "req": 0}, {"t": "Менеджер", "pay": 140, "req": 2}, {"t": "Ведучий", "pay": 220, "req": 4},
+		{"t": "Директор", "pay": 340, "req": 6}, {"t": "Мер міста", "pay": 520, "req": 8}]},
+	"creativity": {"name": "Мистецтво", "skill": "creativity", "levels": [
+		{"t": "Вуличний музикант", "pay": 80, "req": 0}, {"t": "Художник", "pay": 130, "req": 2}, {"t": "Дизайнер", "pay": 210, "req": 4},
+		{"t": "Режисер", "pay": 330, "req": 6}, {"t": "Зірка", "pay": 500, "req": 8}]},
+}
+
+const SKIN_TONES := [Color("f3d2b5"), Color("e8b88f"), Color("d29a6a"), Color("b97a4e"), Color("8a5a3a"), Color("5c3a26")]
+const HAIR_COLORS := [Color("1c1410"), Color("4a2c1a"), Color("7a4a26"), Color("c99a4a"), Color("e6d08a"), Color("a8341c"), Color("8a8a92"), Color("3a5fbf")]
+const SHIRT_COLORS := [Color("c8362f"), Color("2f6fc8"), Color("3aa05a"), Color("e0b030"), Color("8a4ac8"), Color("e8e8e8"), Color("2a2a30"), Color("e87a9a"), Color("30b8c0"), Color("e87a30")]
+const PANTS_COLORS := [Color("1f2a6a"), Color("2a2a30"), Color("5a4a3a"), Color("6a7a8a"), Color("2f5a3a"), Color("8a3a3a"), Color("d8d0c0"), Color("3a3a8a")]
+
+const NAMES_M := ["Олег", "Андрій", "Максим", "Тарас", "Дмитро", "Іван", "Назар", "Богдан", "Артем", "Влад"]
+const NAMES_F := ["Олена", "Марія", "Софія", "Ірина", "Катерина", "Дарина", "Оксана", "Анна", "Вікторія", "Соломія"]
+
+# Сусіди (NPC)
+const NEIGHBORS := [
+	{"name": "Пан Степан", "gender": "m", "skin": 1, "hair": 6, "style": 1, "beard": 1, "shirt": 3, "pants": 2, "head": 0, "bio": "Пенсіонер-садівник"},
+	{"name": "Леся", "gender": "f", "skin": 0, "hair": 3, "style": 2, "beard": 0, "shirt": 7, "pants": 0, "head": 0, "bio": "Художниця"},
+	{"name": "Орест", "gender": "m", "skin": 2, "hair": 1, "style": 1, "beard": 3, "shirt": 1, "pants": 1, "head": 0, "bio": "Програміст"},
+	{"name": "Марта", "gender": "f", "skin": 3, "hair": 0, "style": 1, "beard": 0, "shirt": 2, "pants": 3, "head": 0, "bio": "Тренерка"},
+	{"name": "Гліб", "gender": "m", "skin": 0, "hair": 5, "style": 1, "beard": 0, "shirt": 9, "pants": 4, "head": 1, "bio": "Кухар"},
+	{"name": "Таїсія", "gender": "f", "skin": 4, "hair": 2, "style": 0, "beard": 0, "shirt": 4, "pants": 5, "head": 1, "bio": "Продавчиня"},
+]
+
+# Дії: id -> параметри. eff = зміна потреби за годину, sk = XP навички за годину
+const ACTIONS := {
+	"sleep": {"name": "Спати", "min": 600, "pose": "sleep", "eff": {"energy": 14.0, "comfort": 3.0}, "until": "energy"},
+	"nap": {"name": "Подрімати", "min": 90, "pose": "sit", "eff": {"energy": 9.0, "comfort": 5.0}},
+	"sit": {"name": "Відпочити", "min": 60, "pose": "sit", "eff": {"comfort": 10.0, "energy": 3.0, "fun": 2.0}},
+	"tv": {"name": "Дивитися ТБ", "min": 90, "pose": "stand_watch", "eff": {"fun": 16.0, "comfort": 2.0}},
+	"cook": {"name": "Готувати й їсти", "min": 45, "pose": "cook", "eff": {"hunger": 72.0, "fun": 2.0}, "sk": {"cooking": 40.0}},
+	"snack": {"name": "Перекусити", "min": 15, "pose": "eat", "eff": {"hunger": 70.0}},
+	"dine": {"name": "Пообідати", "min": 30, "pose": "eat", "eff": {"hunger": 80.0, "comfort": 6.0}},
+	"toilet": {"name": "Туалет", "min": 8, "pose": "stand", "eff": {"hygiene": 15.0, "comfort": 6.0}},
+	"shower": {"name": "Прийняти душ", "min": 20, "pose": "wash", "eff": {"hygiene": 150.0, "fun": 3.0}},
+	"bath": {"name": "Прийняти ванну", "min": 40, "pose": "wash", "eff": {"hygiene": 120.0, "comfort": 12.0, "fun": 6.0}},
+	"wash": {"name": "Вмитися", "min": 6, "pose": "wash", "eff": {"hygiene": 110.0}},
+	"mirror": {"name": "Репетирувати промову", "min": 30, "pose": "talk", "eff": {"fun": 4.0}, "sk": {"charisma": 36.0}},
+	"read": {"name": "Читати", "min": 60, "pose": "read", "eff": {"fun": 8.0, "comfort": 2.0}, "sk": {"logic": 30.0}},
+	"research": {"name": "Досліджувати", "min": 60, "pose": "read", "eff": {"fun": 5.0}, "sk": {"logic": 42.0}},
+	"write": {"name": "Писати оповідання", "min": 60, "pose": "read", "eff": {"fun": 7.0}, "sk": {"creativity": 36.0}},
+	"puzzle": {"name": "Розв'язувати задачі", "min": 60, "pose": "read", "eff": {"fun": 4.0}, "sk": {"logic": 38.0}},
+	"guitar": {"name": "Грати на гітарі", "min": 60, "pose": "play", "eff": {"fun": 14.0}, "sk": {"creativity": 42.0}},
+	"drums": {"name": "Грати на барабанах", "min": 60, "pose": "play", "eff": {"fun": 16.0, "energy": -4.0}, "sk": {"creativity": 40.0, "fitness": 8.0}},
+	"dance": {"name": "Танцювати", "min": 45, "pose": "dance", "eff": {"fun": 18.0, "energy": -6.0, "hygiene": -4.0}, "sk": {"fitness": 22.0, "charisma": 10.0}},
+	"lift": {"name": "Піднімати штангу", "min": 45, "pose": "workout", "eff": {"energy": -12.0, "hygiene": -12.0, "fun": 3.0}, "sk": {"fitness": 50.0}},
+	"train": {"name": "Тренуватися", "min": 45, "pose": "workout", "eff": {"energy": -11.0, "hygiene": -11.0, "fun": 3.0}, "sk": {"fitness": 46.0}},
+	"ball": {"name": "Вправи з м'ячем", "min": 40, "pose": "workout", "eff": {"energy": -8.0, "hygiene": -6.0, "fun": 9.0}, "sk": {"fitness": 32.0}},
+	"water": {"name": "Полити рослину", "min": 10, "pose": "stand", "eff": {"comfort": 8.0, "fun": 2.0}},
+	"outfit": {"name": "Змінити одяг", "min": 5, "pose": "stand", "eff": {"fun": 3.0}},
+}
+
+const NEED_SOCIAL := {"social": 25.0}
+
+# Соціальні дії: id -> параметри
+const SOCIAL := {
+	"hi": {"cat": 0, "name": "Привітатися", "min": 3, "fr": 3, "ro": 0, "soc": 8.0, "need_fr": -100, "need_ro": 0, "diff": 5},
+	"chat": {"cat": 0, "name": "Поговорити", "min": 15, "fr": 6, "ro": 0, "soc": 25.0, "need_fr": -100, "need_ro": 0, "diff": 15},
+	"joke": {"cat": 0, "name": "Пожартувати", "min": 8, "fr": 8, "ro": 0, "soc": 15.0, "need_fr": -100, "need_ro": 0, "diff": 30},
+	"compliment": {"cat": 0, "name": "Зробити комплімент", "min": 5, "fr": 5, "ro": 2, "soc": 12.0, "need_fr": 0, "need_ro": 0, "diff": 25},
+	"hug": {"cat": 0, "name": "Обійняти", "min": 4, "fr": 8, "ro": 2, "soc": 20.0, "need_fr": 25, "need_ro": 0, "diff": 35},
+	"flirt": {"cat": 1, "name": "Фліртувати", "min": 8, "fr": 1, "ro": 7, "soc": 16.0, "need_fr": 10, "need_ro": 0, "diff": 45},
+	"date": {"cat": 1, "name": "Запросити на побачення", "min": 20, "fr": 3, "ro": 14, "soc": 30.0, "need_fr": 20, "need_ro": 25, "diff": 55},
+	"kiss": {"cat": 1, "name": "Поцілувати", "min": 4, "fr": 2, "ro": 12, "soc": 22.0, "need_fr": 25, "need_ro": 40, "diff": 65},
+	"tease": {"cat": 2, "name": "Підколоти", "min": 5, "fr": -6, "ro": 0, "soc": 8.0, "need_fr": -100, "need_ro": 0, "diff": 0},
+	"prank": {"cat": 2, "name": "Розіграш", "min": 8, "fr": 7, "ro": 0, "soc": 14.0, "need_fr": 0, "need_ro": 0, "diff": 40},
+	"insult": {"cat": 2, "name": "Образити", "min": 3, "fr": -14, "ro": -4, "soc": 4.0, "need_fr": -100, "need_ro": 0, "diff": 0},
+}
+const SOCIAL_CATS := ["Дружні", "Романтичні", "Пустощі"]
+
+
+static func furn_actions(id: String) -> Array:
+	if id.begins_with("bed") or id == "crib":
+		return ["sleep", "nap"] if id != "crib" else []
+	if id.begins_with("sofa") or id.begins_with("armchair"):
+		return ["sit", "nap"]
+	if id.begins_with("chair") or id == "chair" or id == "office_chair" or id.begins_with("ochair"):
+		return ["sit"]
+	if id == "tv":
+		return ["tv"]
+	if id in ["stove", "counter"] or id.begins_with("kcab"):
+		return ["cook", "snack"]
+	if id == "fridge":
+		return ["snack", "cook"]
+	if id == "table" or id.begins_with("ktable"):
+		return ["dine"]
+	if id == "toilet" or id == "bath_4":
+		return ["toilet"]
+	if id == "bath_7":
+		return ["shower"]
+	if id == "bathtub" or id in ["bath_6"]:
+		return ["bath"]
+	if id == "sink":
+		return ["wash"]
+	if id == "bath_5":
+		return ["mirror", "wash"]
+	if id == "bookshelf" or id.begins_with("shelf") or id.begins_with("books") or id == "vitrine":
+		return ["read"]
+	if id == "desk":
+		return ["write", "puzzle"]
+	if id == "med_3" or id.begins_with("med_"):
+		return ["research"]
+	if id == "guitar":
+		return ["guitar"]
+	if id == "music_4":
+		return ["drums"]
+	if id == "music_1" or id == "music_2" or id == "music_3":
+		return ["dance"]
+	if id in ["gym_1", "gym_2"]:
+		return ["lift"]
+	if id == "gym_4":
+		return ["train"]
+	if id in ["gym_3", "gym_5"]:
+		return ["ball"]
+	if id.begins_with("plant") or id.begins_with("planter"):
+		return ["water"]
+	if id == "wardrobe" or id == "dresser" or id.begins_with("cabinet"):
+		return ["outfit"]
+	if id.begins_with("kitem"):
+		return ["snack"]
+	return []
+
+
+static func comfort_value(id: String) -> float:
+	if id.begins_with("sofa") or id.begins_with("armchair"):
+		return 8.0
+	if id.begins_with("bed") or id == "bed":
+		return 6.0
+	if id.begins_with("plant") or id.begins_with("planter"):
+		return 4.0
+	if id.begins_with("lamp") or id == "lamp" or id == "table_lamp":
+		return 4.0
+	if id == "tv" or id.begins_with("shelf") or id == "bookshelf" or id == "rug":
+		return 3.0
+	if id.begins_with("curtain") or id.begins_with("pillow"):
+		return 3.0
+	return 1.5
+
+
+static func xp_needed(level: int) -> float:
+	return 80.0 + 40.0 * float(level)
+
+
+static func hour_str(minutes: float) -> String:
+	var m: int = int(minutes) % 1440
+	return "%02d:%02d" % [m / 60, m % 60]

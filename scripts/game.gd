@@ -1,0 +1,1371 @@
+extends Node3D
+## Ігрова логіка: час, камера, введення, персонажі, будівництво, робота, спілкування, збереження.
+
+const Catalog = preload("res://scripts/catalog.gd")
+const Data = preload("res://scripts/data.gd")
+const World = preload("res://scripts/world.gd")
+const Sim = preload("res://scripts/sim.gd")
+const Furn = preload("res://scripts/furn.gd")
+const Hud = preload("res://scripts/hud.gd")
+
+signal exit_to_menu
+signal new_sim_requested
+
+var world: World
+var hud: Hud
+var settings: Node
+var sfx: Node
+var cam: Camera3D
+var rig: Node3D
+var sun: DirectionalLight3D
+var env: Environment
+var sky_mat: ProceduralSkyMaterial
+
+var sims: Array = []
+var visitors: Array = []
+var sel: int = 0
+var money: int = 5000
+var minutes: float = 480.0
+var speed_idx: int = 1
+var world_t := 0.0
+var hud_t := 0.0
+var save_t := 0.0
+var visit_t := 0.0
+var last_day := 1
+
+# режими: live, build, buy
+var mode := "live"
+var tool := "room"
+var floor_sel := "wood"
+var wall_col_sel := 0
+var focus := Vector3(16, 0, 12)
+var cam_yaw := 0.6
+var cam_dist := 20.0
+var cam_pitch := 55.0
+
+# введення
+var touches: Dictionary = {}
+var pinch0 := 0.0
+var pinch_yaw0 := 0.0
+var pinch_dist0 := 0.0
+var pinch_ang0 := 0.0
+var multi := false
+var mdown := false
+var mpos := Vector2.ZERO
+var mstart := Vector2.ZERO
+var mt0 := 0
+var moved := false
+
+# розстановка
+var placing := ""
+var place_move: Furn = null
+var place_rot := 0
+var place_x := 0
+var place_z := 0
+var place_ok := false
+var place_tint := Color.WHITE
+var ghost: Node3D = null
+var sel_furn: Furn = null
+var drag_a := Vector2i(-1, -1)
+var drag_vert := Vector2i(-1, -1)
+var drag_active := false
+var drag_b := Vector2i(-1, -1)
+var prev_mi: MeshInstance3D
+var ghost_mat: StandardMaterial3D
+var started := false
+
+
+func _ready() -> void:
+	pass
+
+
+func start(new_game: bool, start_type: String, first_info: Dictionary, sfx_node: Node, settings_node: Node) -> void:
+	sfx = sfx_node
+	settings = settings_node
+	_setup_env()
+	world = World.new()
+	add_child(world)
+	_setup_camera()
+	hud = Hud.new()
+	hud.game = self
+	add_child(hud)
+	prev_mi = MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(1, 0.05, 1)
+	prev_mi.mesh = bm
+	var pm := StandardMaterial3D.new()
+	pm.albedo_color = Color(0.3, 0.8, 1.0, 0.45)
+	pm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	pm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	prev_mi.material_override = pm
+	prev_mi.visible = false
+	add_child(prev_mi)
+	ghost_mat = StandardMaterial3D.new()
+	ghost_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	ghost_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	if new_game:
+		minutes = 480.0
+		if start_type == "house":
+			money = 5000
+			_build_starter()
+			_add_household_sim(first_info, Vector2i(15, 13))
+		else:
+			money = 20000
+			_add_household_sim(first_info, Vector2i(16, 20))
+		_gen_tasks_all()
+	else:
+		_load_save()
+	last_day = day()
+	hud.build_ui()
+	started = true
+	apply_settings()
+	select_sim(0)
+	if sfx != null:
+		sfx.start_music()
+
+
+func _setup_env() -> void:
+	var we := WorldEnvironment.new()
+	env = Environment.new()
+	env.background_mode = Environment.BG_SKY
+	var sky := Sky.new()
+	sky_mat = ProceduralSkyMaterial.new()
+	sky.sky_material = sky_mat
+	sky.radiance_size = Sky.RADIANCE_SIZE_64
+	env.sky = sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color("e8eef8")
+	env.ambient_light_energy = 0.9
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	we.environment = env
+	add_child(we)
+	sun = DirectionalLight3D.new()
+	sun.shadow_enabled = true
+	sun.directional_shadow_max_distance = 40.0
+	add_child(sun)
+
+
+func _setup_camera() -> void:
+	rig = Node3D.new()
+	add_child(rig)
+	cam = Camera3D.new()
+	cam.fov = 50.0
+	cam.near = 0.3
+	cam.far = 200.0
+	rig.add_child(cam)
+	_update_cam()
+
+
+func _update_cam() -> void:
+	focus.x = clampf(focus.x, -6.0, float(World.GW) + 6.0)
+	focus.z = clampf(focus.z, -6.0, float(World.GH) + 8.0)
+	cam_dist = clampf(cam_dist, 6.0, 48.0)
+	cam_pitch = clampf(cam_pitch, 25.0, 80.0)
+	rig.position = focus
+	rig.rotation = Vector3(-deg_to_rad(cam_pitch), cam_yaw, 0.0)
+	cam.position = Vector3(0, 0, cam_dist)
+
+
+func apply_settings() -> void:
+	if settings == null:
+		return
+	cam.far = settings.draw_dist
+	sun.shadow_enabled = settings.shadows > 0
+	sun.directional_shadow_max_distance = 30.0 if settings.shadows < 2 else 55.0
+	settings.apply(get_viewport())
+	if not settings.show_fps:
+		hud.set_fps(-1)
+
+
+# ============================================================ ЧАС
+
+func day() -> int:
+	return int(minutes / 1440.0) + 1
+
+
+func weekday() -> int:
+	return (day() - 1) % 7
+
+
+func clock_min() -> float:
+	return fmod(minutes, 1440.0)
+
+
+func speed_factor() -> float:
+	return [0.0, 1.0, 2.0, 3.0][clampi(speed_idx, 0, 3)]
+
+
+func dm_of(dt: float) -> float:
+	return dt * speed_factor()
+
+
+func autonomy_on() -> bool:
+	return settings != null and settings.autonomy
+
+
+func world_item_h(id: String) -> float:
+	return float(Catalog.info(id)["h"])
+
+
+func entrance_tile() -> Vector2i:
+	return Vector2i(World.GW / 2, World.GH - 1)
+
+
+func toast(t: String) -> void:
+	if hud != null:
+		hud.toast(t)
+
+
+func sfx_ding() -> void:
+	if sfx != null:
+		sfx.play("done")
+
+
+func cur_sim() -> Sim:
+	if sims.is_empty():
+		return null
+	return sims[clampi(sel, 0, sims.size() - 1)]
+
+
+func select_sim(i: int) -> void:
+	if sims.is_empty():
+		return
+	sel = clampi(i, 0, sims.size() - 1)
+	for j in sims.size():
+		(sims[j] as Sim).set_selected(j == sel)
+	var s: Sim = cur_sim()
+	if s != null and not s.away:
+		focus = Vector3(s.position.x, 0, s.position.z)
+		_update_cam()
+	hud.refresh()
+
+
+func _process(dt: float) -> void:
+	if not started:
+		return
+	var dm := dm_of(dt)
+	minutes += dm
+	if dm > 0.0:
+		for s in sims:
+			s.decay(dm)
+			if s.away:
+				s.away_left -= dm
+				if s.away_left <= 0.0:
+					_finish_shift(s)
+		_tick_hour(dm)
+	if day() != last_day:
+		last_day = day()
+		_gen_tasks_all()
+		toast("Новий день: %s, день %d" % [Data.DAYS[weekday()], day()])
+	world_t -= dt
+	if world_t <= 0.0:
+		world_t = 0.3
+		_update_sky()
+	hud_t -= dt
+	if hud_t <= 0.0:
+		hud_t = 0.25
+		hud.refresh()
+		if settings != null and settings.show_fps:
+			hud.set_fps(int(Engine.get_frames_per_second()))
+	save_t += dt
+	if save_t > 45.0:
+		save_t = 0.0
+		save_game()
+	if placing != "":
+		_update_ghost()
+	elif drag_active:
+		_update_preview()
+
+
+var _hour_acc := 0.0
+
+
+func _tick_hour(dm: float) -> void:
+	_hour_acc += dm
+	if _hour_acc < 60.0:
+		return
+	_hour_acc -= 60.0
+	_check_aspiration()
+	# випадкові візити сусідів
+	var h := int(clock_min() / 60.0)
+	if h >= 10 and h <= 20 and visitors.is_empty() and randf() < 0.12:
+		var nb: Dictionary = Data.NEIGHBORS[randi() % Data.NEIGHBORS.size()]
+		invite_neighbor(str(nb["name"]), true)
+
+
+func _update_sky() -> void:
+	var t := clock_min() / 1440.0
+	var ang := t * TAU - PI / 2.0
+	var h := sin(ang)
+	var daylight := clampf(h * 3.0 + 0.5, 0.0, 1.0)
+	sun.rotation_degrees = Vector3(-rad_to_deg(ang) - 0.0, -35.0, 0.0)
+	sun.light_energy = clampf(h * 1.6, 0.0, 1.1)
+	var dusk := clampf(1.0 - absf(h) * 4.0, 0.0, 1.0)
+	var hor := Color("2a2540").lerp(Color("a9c8e8"), daylight).lerp(Color("f0a060"), dusk * 0.7)
+	sky_mat.sky_top_color = Color("1f2a52").lerp(Color("4a7fc0"), daylight)
+	sky_mat.sky_horizon_color = hor
+	sky_mat.ground_horizon_color = hor
+	sky_mat.ground_bottom_color = Color("10131c").lerp(Color("4a5560"), daylight)
+	env.ambient_light_color = Color("46507a").lerp(Color("eef2fa"), daylight)
+	world.set_night(1.0 - daylight)
+
+
+# ============================================================ ПЕРСОНАЖІ
+
+func _add_household_sim(info: Dictionary, t: Vector2i) -> Node3D:
+	var s := Sim.new()
+	add_child(s)
+	s.ctx = self
+	s.setup(info, false)
+	var ft := world.nearest_free(t)
+	s.place_at(ft)
+	sims.append(s)
+	return s
+
+
+func request_new_sim() -> void:
+	if sims.size() >= 4:
+		toast("На ділянці максимум 4 персонажі")
+		return
+	save_game()
+	emit_signal("new_sim_requested")
+
+
+func add_sim_from_cas(info: Dictionary) -> void:
+	if sims.size() >= 4:
+		return
+	var s := _add_household_sim(info, Vector2i(World.GW / 2, World.GH - 3))
+	s.cancel_all()
+	_gen_tasks(s)
+	select_sim(sims.size() - 1)
+	toast("%s приєднується до родини" % str(info["name"]))
+
+
+func _build_starter() -> void:
+	var W := world
+	for x in range(8, 22):
+		W.set_edge(Vector3i(x, 0, 6), "wall", 0)
+		W.set_edge(Vector3i(x, 0, 16), "wall", 0)
+	for z in range(6, 16):
+		W.set_edge(Vector3i(8, 1, z), "wall", 0)
+		W.set_edge(Vector3i(22, 1, z), "wall", 0)
+	for z in range(6, 11):
+		W.set_edge(Vector3i(14, 1, z), "wall", 1)
+		W.set_edge(Vector3i(18, 1, z), "wall", 1)
+	for x in range(8, 18):
+		W.set_edge(Vector3i(x, 0, 11), "wall", 1)
+	W.set_edge(Vector3i(11, 0, 11), "door", 1)
+	W.set_edge(Vector3i(15, 0, 11), "door", 1)
+	W.set_edge(Vector3i(15, 0, 16), "door", 0)
+	for k in [Vector3i(10, 0, 6), Vector3i(16, 0, 6), Vector3i(20, 0, 6), Vector3i(10, 0, 16), Vector3i(19, 0, 16), Vector3i(22, 1, 9), Vector3i(22, 1, 13), Vector3i(8, 1, 13)]:
+		W.set_edge(k, "window", 0)
+	for z in range(6, 16):
+		for x in range(8, 22):
+			var ty := "wood"
+			if x >= 14 and x <= 17 and z <= 10:
+				ty = "tile"
+			elif x >= 18 and z >= 11:
+				ty = "tile"
+			W.set_floor(Vector2i(x, z), ty)
+	W.rebuild_floors()
+	var items := [
+		["bed", 8, 6, 0], ["nightstand", 10, 6, 0], ["wardrobe", 12, 6, 0],
+		["toilet", 14, 6, 0], ["sink", 15, 6, 0], ["bath_7", 16, 6, 0], ["bathtub", 17, 6, 0],
+		["tv", 9, 11, 0], ["sofa", 9, 14, 2], ["armchair", 12, 13, 2], ["table", 14, 13, 0],
+		["stove", 21, 12, 3], ["counter", 21, 13, 3], ["fridge", 21, 15, 3],
+		["desk", 19, 7, 0], ["office_chair", 19, 8, 2], ["bookshelf", 21, 6, 3],
+		["lamp", 8, 10, 0], ["plant", 13, 12, 0], ["guitar", 20, 10, 0],
+	]
+	for it in items:
+		if world.can_place(str(it[0]), int(it[1]), int(it[2]), int(it[3])):
+			world.place(str(it[0]), int(it[1]), int(it[2]), int(it[3]), Catalog.default_tint(str(it[0])) if false else Color.WHITE)
+
+
+# ============================================================ ВВЕДЕННЯ
+
+func _unhandled_input(ev: InputEvent) -> void:
+	if not started:
+		return
+	if ev is InputEventScreenTouch:
+		var te := ev as InputEventScreenTouch
+		if te.pressed:
+			touches[te.index] = te.position
+			if touches.size() == 2:
+				_pinch_begin()
+		else:
+			touches.erase(te.index)
+			if touches.size() < 2:
+				pinch0 = 0.0
+	elif ev is InputEventScreenDrag:
+		var de := ev as InputEventScreenDrag
+		touches[de.index] = de.position
+		if touches.size() == 2:
+			_pinch_update()
+	elif ev is InputEventMouseButton:
+		var mb := ev as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.pressed:
+			cam_dist *= 0.9
+			_update_cam()
+		elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN and mb.pressed:
+			cam_dist *= 1.1
+			_update_cam()
+		elif mb.button_index == MOUSE_BUTTON_LEFT:
+			if mb.pressed:
+				mdown = true
+				mpos = mb.position
+				mstart = mb.position
+				mt0 = Time.get_ticks_msec()
+				moved = false
+				multi = touches.size() >= 2
+				_press(mb.position)
+			else:
+				if mdown:
+					mdown = false
+					_release(mb.position)
+	elif ev is InputEventMouseMotion:
+		var mm := ev as InputEventMouseMotion
+		if mdown:
+			if touches.size() >= 2:
+				multi = true
+				moved = true
+				return
+			if mm.position.distance_to(mstart) > 14.0:
+				moved = true
+			_drag(mm.position, mm.relative)
+			mpos = mm.position
+
+
+func _pinch_begin() -> void:
+	var ks := touches.keys()
+	var a: Vector2 = touches[ks[0]]
+	var b: Vector2 = touches[ks[1]]
+	pinch0 = a.distance_to(b)
+	pinch_dist0 = cam_dist
+	pinch_ang0 = (b - a).angle()
+	pinch_yaw0 = cam_yaw
+	multi = true
+	moved = true
+
+
+func _pinch_update() -> void:
+	if pinch0 <= 1.0:
+		return
+	var ks := touches.keys()
+	var a: Vector2 = touches[ks[0]]
+	var b: Vector2 = touches[ks[1]]
+	var d := a.distance_to(b)
+	cam_dist = pinch_dist0 * pinch0 / maxf(d, 8.0)
+	cam_yaw = pinch_yaw0 - angle_difference(pinch_ang0, (b - a).angle()) * settings.rot_speed
+	_update_cam()
+
+
+func ground_at(p: Vector2) -> Variant:
+	var o := cam.project_ray_origin(p)
+	var d := cam.project_ray_normal(p)
+	return Plane(Vector3.UP, 0.0).intersects_ray(o, d)
+
+
+func tile_at(p: Vector2) -> Vector2i:
+	var g: Variant = ground_at(p)
+	if g == null:
+		return Vector2i(-1, -1)
+	var v := g as Vector3
+	return Vector2i(floori(v.x), floori(v.z))
+
+
+func _pan(rel: Vector2) -> void:
+	var k := cam_dist * 0.0017
+	var right := Vector3(cos(cam_yaw), 0, -sin(cam_yaw))
+	var fwd := Vector3(-sin(cam_yaw), 0, -cos(cam_yaw))
+	focus -= right * rel.x * k
+	focus += fwd * rel.y * k * 1.2
+	_update_cam()
+
+
+func _press(p: Vector2) -> void:
+	if multi:
+		return
+	if placing != "":
+		_ghost_to(p)
+		return
+	if mode == "build":
+		_build_press(p)
+
+
+func _drag(p: Vector2, rel: Vector2) -> void:
+	if multi:
+		return
+	if placing != "":
+		_ghost_to(p)
+		return
+	if mode == "build" and drag_active:
+		_build_drag(p)
+		return
+	_pan(rel)
+
+
+func _release(p: Vector2) -> void:
+	if multi:
+		if touches.is_empty():
+			multi = false
+		return
+	var is_tap := not moved and Time.get_ticks_msec() - mt0 < 600
+	if placing != "":
+		return
+	if mode == "build":
+		_build_release(p, is_tap)
+		return
+	if is_tap:
+		_tap(p)
+
+
+func _tap(p: Vector2) -> void:
+	# персонажі
+	var best: Node3D = null
+	var bd := 70.0
+	var all: Array = sims.duplicate()
+	all.append_array(visitors)
+	for s in all:
+		if (s as Node3D).visible and not (s as Sim).away:
+			var sp := cam.unproject_position((s as Node3D).position + Vector3(0, 0.9, 0))
+			var dd := sp.distance_to(p)
+			if dd < bd:
+				bd = dd
+				best = s
+	if best != null:
+		hud.close_menus()
+		if sims.has(best) and best == cur_sim():
+			hud.show_sim_info()
+		else:
+			hud.show_social_menu(best)
+		return
+	var o := cam.project_ray_origin(p)
+	var d := cam.project_ray_normal(p)
+	var f: Furn = world.pick_furn(o, d)
+	if f != null:
+		sel_furn = f
+		world.show_sel(f)
+		if mode == "buy":
+			hud.show_furn_panel(f)
+		else:
+			hud.show_action_menu(f)
+		return
+	sel_furn = null
+	world.show_sel(null)
+	hud.close_menus()
+	var t := tile_at(p)
+	var s: Sim = cur_sim()
+	if s != null and t.x >= 0 and mode == "live" and not s.away:
+		if t.x < World.GW and t.y < World.GH and world.tile_free(t):
+			s.cancel_all()
+			s.enqueue({"kind": "go", "tile": t})
+			hud.mark_target(t)
+
+
+# ============================================================ БУДІВНИЦТВО
+
+const COST_WALL := 20
+const COST_DOOR := 60
+const COST_WINDOW := 80
+const COST_ARCH := 40
+const COST_PAINT := 5
+
+
+func set_mode(m: String) -> void:
+	if placing != "":
+		cancel_place()
+	mode = m
+	sel_furn = null
+	world.show_sel(null)
+	drag_active = false
+	prev_mi.visible = false
+	hud.on_mode(m)
+
+
+func set_tool(t: String) -> void:
+	tool = t
+	drag_active = false
+	prev_mi.visible = false
+	hud.on_tool()
+
+
+func spend(n: int) -> bool:
+	if money < n:
+		toast("Не вистачає грошей (§%d)" % n)
+		if sfx != null:
+			sfx.play("error")
+		return false
+	money -= n
+	return true
+
+
+func _edge_at(p: Vector2) -> Vector3i:
+	var g: Variant = ground_at(p)
+	if g == null:
+		return Vector3i(-1, -1, -1)
+	var v := g as Vector3
+	var rz := roundf(v.z)
+	var rx := roundf(v.x)
+	var dh := absf(v.z - rz)
+	var dv := absf(v.x - rx)
+	if dh <= dv and dh < 0.42:
+		return Vector3i(floori(v.x), 0, int(rz))
+	if dv < 0.42:
+		return Vector3i(int(rx), 1, floori(v.z))
+	return Vector3i(-1, -1, -1)
+
+
+func _vert_at(p: Vector2) -> Vector2i:
+	var g: Variant = ground_at(p)
+	if g == null:
+		return Vector2i(-1, -1)
+	var v := g as Vector3
+	return Vector2i(roundi(v.x), roundi(v.z))
+
+
+func _build_press(p: Vector2) -> void:
+	if tool in ["room", "floor", "erase"]:
+		drag_a = tile_at(p)
+		drag_b = drag_a
+		drag_active = drag_a.x >= 0
+	elif tool == "wall":
+		drag_vert = _vert_at(p)
+		drag_b = drag_vert
+		drag_active = drag_vert.x >= 0
+	_update_preview()
+
+
+func _build_drag(p: Vector2) -> void:
+	if tool == "wall":
+		drag_b = _vert_at(p)
+	else:
+		drag_b = tile_at(p)
+	_update_preview()
+
+
+func _update_preview() -> void:
+	if not drag_active:
+		prev_mi.visible = false
+		return
+	prev_mi.visible = true
+	if tool == "wall":
+		var a := drag_vert
+		var b := drag_b
+		var dx := b.x - a.x
+		var dz := b.y - a.y
+		if absi(dx) >= absi(dz):
+			var x0 := minf(float(a.x), float(b.x))
+			prev_mi.scale = Vector3(absf(float(dx)) + 0.2, 1, 0.2)
+			prev_mi.position = Vector3(x0 + absf(float(dx)) / 2.0, 0.1, float(a.y))
+		else:
+			var z0 := minf(float(a.y), float(b.y))
+			prev_mi.scale = Vector3(0.2, 1, absf(float(dz)) + 0.2)
+			prev_mi.position = Vector3(float(a.x), 0.1, z0 + absf(float(dz)) / 2.0)
+	else:
+		var x0 := mini(drag_a.x, drag_b.x)
+		var x1 := maxi(drag_a.x, drag_b.x)
+		var z0 := mini(drag_a.y, drag_b.y)
+		var z1 := maxi(drag_a.y, drag_b.y)
+		prev_mi.scale = Vector3(float(x1 - x0 + 1), 1, float(z1 - z0 + 1))
+		prev_mi.position = Vector3(float(x0) + float(x1 - x0 + 1) / 2.0, 0.1, float(z0) + float(z1 - z0 + 1) / 2.0)
+
+
+func _build_release(p: Vector2, is_tap: bool) -> void:
+	var was := drag_active
+	drag_active = false
+	prev_mi.visible = false
+	if tool in ["door", "window", "arch", "paint"]:
+		if is_tap:
+			_edge_tool(_edge_at(p))
+		return
+	if not was:
+		return
+	if tool == "wall":
+		_commit_wall()
+	elif tool == "room":
+		_commit_room()
+	elif tool == "floor":
+		_commit_floor()
+	elif tool == "erase":
+		_commit_erase()
+
+
+func _edge_tool(k: Vector3i) -> void:
+	if k.x < 0:
+		return
+	var W := world
+	if tool == "paint":
+		if W.edges.has(k):
+			if spend(COST_PAINT):
+				W.paint_edge(k, wall_col_sel)
+		return
+	if not W.edges.has(k):
+		toast("Спочатку збудуйте стіну")
+		return
+	var cost := {"door": COST_DOOR, "window": COST_WINDOW, "arch": COST_ARCH}[tool] as int
+	var cur_t: String = W.edges[k]["type"]
+	if cur_t == tool:
+		return
+	# не ставити двері на стіну з меблями біля неї — перевіряємо лише межі
+	if spend(cost):
+		W.set_edge(k, tool, -1)
+		if sfx != null:
+			sfx.play("place")
+
+
+func _add_wall_edge(k: Vector3i, col: int) -> int:
+	if k.x < 0 or k.z < 0:
+		return 0
+	if k.y == 0 and (k.x >= World.GW or k.z > World.GH):
+		return 0
+	if k.y == 1 and (k.x > World.GW or k.z >= World.GH):
+		return 0
+	if world.edges.has(k):
+		return 0
+	world.set_edge(k, "wall", col)
+	return COST_WALL
+
+
+func _commit_wall() -> void:
+	var a := drag_vert
+	var b := drag_b
+	var keys: Array = []
+	if absi(b.x - a.x) >= absi(b.y - a.y):
+		for x in range(mini(a.x, b.x), maxi(a.x, b.x)):
+			keys.append(Vector3i(x, 0, a.y))
+	else:
+		for z in range(mini(a.y, b.y), maxi(a.y, b.y)):
+			keys.append(Vector3i(a.x, 1, z))
+	var n := 0
+	for k in keys:
+		if not world.edges.has(k):
+			n += 1
+	if n == 0:
+		return
+	if spend(n * COST_WALL):
+		for k in keys:
+			_add_wall_edge(k, wall_col_sel)
+		if sfx != null:
+			sfx.play("place")
+
+
+func _rect_tiles() -> Array:
+	var out: Array = []
+	var x0 := clampi(mini(drag_a.x, drag_b.x), 0, World.GW - 1)
+	var x1 := clampi(maxi(drag_a.x, drag_b.x), 0, World.GW - 1)
+	var z0 := clampi(mini(drag_a.y, drag_b.y), 0, World.GH - 1)
+	var z1 := clampi(maxi(drag_a.y, drag_b.y), 0, World.GH - 1)
+	for z in range(z0, z1 + 1):
+		for x in range(x0, x1 + 1):
+			out.append(Vector2i(x, z))
+	return out
+
+
+func _commit_room() -> void:
+	var x0 := clampi(mini(drag_a.x, drag_b.x), 0, World.GW - 1)
+	var x1 := clampi(maxi(drag_a.x, drag_b.x), 0, World.GW - 1)
+	var z0 := clampi(mini(drag_a.y, drag_b.y), 0, World.GH - 1)
+	var z1 := clampi(maxi(drag_a.y, drag_b.y), 0, World.GH - 1)
+	var keys: Array = []
+	for x in range(x0, x1 + 1):
+		keys.append(Vector3i(x, 0, z0))
+		keys.append(Vector3i(x, 0, z1 + 1))
+	for z in range(z0, z1 + 1):
+		keys.append(Vector3i(x0, 1, z))
+		keys.append(Vector3i(x1 + 1, 1, z))
+	var nw := 0
+	for k in keys:
+		if not world.edges.has(k):
+			nw += 1
+	var tiles := _rect_tiles()
+	var fp: int = int(World.FLOOR_TYPES[floor_sel]["price"])
+	var nf := 0
+	for t in tiles:
+		if world.floors.get(t, "") != floor_sel:
+			nf += 1
+	var cost := nw * COST_WALL + nf * fp
+	if cost == 0:
+		return
+	if spend(cost):
+		for k in keys:
+			_add_wall_edge(k, wall_col_sel)
+		for t in tiles:
+			world.set_floor(t, floor_sel)
+		if sfx != null:
+			sfx.play("place")
+		toast("Кімнату збудовано (§%d)" % cost)
+
+
+func _commit_floor() -> void:
+	var tiles := _rect_tiles()
+	var fp: int = int(World.FLOOR_TYPES[floor_sel]["price"])
+	var nf := 0
+	for t in tiles:
+		if world.floors.get(t, "") != floor_sel:
+			nf += 1
+	if nf == 0:
+		return
+	if spend(nf * fp):
+		for t in tiles:
+			world.set_floor(t, floor_sel)
+		if sfx != null:
+			sfx.play("place")
+
+
+func _commit_erase() -> void:
+	var x0 := clampi(mini(drag_a.x, drag_b.x), 0, World.GW - 1)
+	var x1 := clampi(maxi(drag_a.x, drag_b.x), 0, World.GW - 1)
+	var z0 := clampi(mini(drag_a.y, drag_b.y), 0, World.GH - 1)
+	var z1 := clampi(maxi(drag_a.y, drag_b.y), 0, World.GH - 1)
+	var refund := 0
+	for k in world.edges.keys():
+		var kk: Vector3i = k
+		var inside := false
+		if kk.y == 0:
+			inside = kk.x >= x0 and kk.x <= x1 and kk.z >= z0 and kk.z <= z1 + 1
+		else:
+			inside = kk.x >= x0 and kk.x <= x1 + 1 and kk.z >= z0 and kk.z <= z1
+		if inside:
+			world.set_edge(kk, "")
+			refund += COST_WALL / 2
+	for z in range(z0, z1 + 1):
+		for x in range(x0, x1 + 1):
+			var t := Vector2i(x, z)
+			if world.floors.has(t):
+				world.set_floor(t, "")
+			var f: Furn = world.furn_at(t)
+			while f != null:
+				refund += _sell_value(f)
+				world.remove(f)
+				f = world.furn_at(t)
+	money += refund
+	if sfx != null:
+		sfx.play("place")
+
+
+func _sell_value(f: Furn) -> int:
+	return int(float(Catalog.info(f.id)["price"]) * 0.6)
+
+
+# ---------------------------------------------------------------- меблі
+
+func start_place(id: String, move_f: Furn = null) -> void:
+	cancel_place()
+	hud.close_menus()
+	placing = id
+	place_move = move_f
+	place_rot = move_f.rot if move_f != null else 0
+	place_tint = move_f.tint if move_f != null else Color.WHITE
+	ghost = Catalog.build(id, Catalog.default_tint(id))
+	_ghostify(ghost)
+	add_child(ghost)
+	var t := tile_at(Vector2(get_viewport().get_visible_rect().size / 2.0))
+	if t.x < 0:
+		t = Vector2i(int(focus.x), int(focus.z))
+	var fp := world.footprint(id, place_rot)
+	place_x = clampi(t.x - fp.x / 2, 0, World.GW - fp.x)
+	place_z = clampi(t.y - fp.y / 2, 0, World.GH - fp.y)
+	_update_ghost()
+	hud.on_place(true)
+
+
+func _ghostify(n: Node) -> void:
+	for ch in n.get_children():
+		if ch is MeshInstance3D:
+			(ch as MeshInstance3D).material_override = ghost_mat
+			(ch as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_ghostify(ch)
+
+
+func _ghost_to(p: Vector2) -> void:
+	var g: Variant = ground_at(p)
+	if g == null:
+		return
+	var v := g as Vector3
+	var fp := world.footprint(placing, place_rot)
+	place_x = clampi(roundi(v.x - float(fp.x) / 2.0), 0, World.GW - fp.x)
+	place_z = clampi(roundi(v.z - float(fp.y) / 2.0), 0, World.GH - fp.y)
+	_update_ghost()
+
+
+func _update_ghost() -> void:
+	if ghost == null:
+		return
+	var fp := world.footprint(placing, place_rot)
+	place_x = clampi(place_x, 0, World.GW - fp.x)
+	place_z = clampi(place_z, 0, World.GH - fp.y)
+	place_ok = world.can_place(placing, place_x, place_z, place_rot, place_move)
+	var y := 0.0
+	var t0 := Vector2i(place_x, place_z)
+	if fp.x == 1 and fp.y == 1 and world.is_small(placing) and world.occ.has(t0) and place_ok:
+		var host: Furn = world.occ[t0]
+		y = maxf(world.surface_h(host.id), 0.0)
+	ghost.position = Vector3(float(place_x) + float(fp.x) / 2.0, y, float(place_z) + float(fp.y) / 2.0)
+	ghost.rotation.y = float(place_rot) * PI / 2.0
+	var price := int(Catalog.info(placing)["price"])
+	var afford := place_move != null or money >= price
+	ghost_mat.albedo_color = Color(0.3, 1.0, 0.4, 0.55) if (place_ok and afford) else Color(1.0, 0.3, 0.3, 0.55)
+
+
+func rotate_place() -> void:
+	if placing == "":
+		return
+	place_rot = (place_rot + 1) % 4
+	_update_ghost()
+
+
+func cancel_place() -> void:
+	if ghost != null:
+		ghost.queue_free()
+		ghost = null
+	placing = ""
+	place_move = null
+	hud.on_place(false)
+
+
+func confirm_place() -> void:
+	if placing == "" or not place_ok:
+		if sfx != null:
+			sfx.play("error")
+		return
+	var id := placing
+	if place_move != null:
+		world.move_to(place_move, place_x, place_z, place_rot)
+		world.show_sel(place_move)
+		cancel_place()
+		return
+	var price := int(Catalog.info(id)["price"])
+	if not spend(price):
+		return
+	world.place(id, place_x, place_z, place_rot, place_tint)
+	if sfx != null:
+		sfx.play("place")
+	_update_ghost()
+
+
+func sell_furn(f: Furn) -> void:
+	money += _sell_value(f)
+	for s in sims:
+		if s.cur.get("f") == f:
+			s.cancel_all()
+	world.remove(f)
+	sel_furn = null
+	world.show_sel(null)
+	hud.close_menus()
+	if sfx != null:
+		sfx.play("cash")
+
+
+func recolor_furn(f: Furn, c: Color) -> void:
+	world.recolor(f, c)
+
+
+# ============================================================ ДІЇ ПЕРСОНАЖІВ
+
+func command_action(s: Sim, aid: String, f: Furn) -> void:
+	if s == null or s.away:
+		return
+	var a: Dictionary = Data.ACTIONS[aid]
+	if aid == "outfit":
+		hud.show_outfit(s)
+		return
+	if s.queue.size() >= 5:
+		toast("Черга заповнена")
+		return
+	var left := float(a["min"])
+	s.enqueue({"kind": "act", "id": aid, "f": f, "left": left})
+	if sfx != null:
+		sfx.play("click")
+
+
+func cancel_current(s: Sim) -> void:
+	if s != null:
+		s.cancel_all()
+
+
+func command_social(s: Sim, other: Sim, sid: String) -> void:
+	if s == null or other == null or s.away:
+		return
+	var sd: Dictionary = Data.SOCIAL[sid]
+	s.enqueue({"kind": "social", "id": sid, "other": other, "left": float(sd["min"])})
+
+
+func get_rel(s: Sim, name: String) -> Dictionary:
+	if not s.rel.has(name):
+		s.rel[name] = {"fr": 0, "ro": 0, "known": false}
+	return s.rel[name]
+
+
+func social_available(s: Sim, other: Sim, sid: String) -> bool:
+	var sd: Dictionary = Data.SOCIAL[sid]
+	var r: Dictionary = get_rel(s, str(other.info["name"]))
+	if int(r["fr"]) < int(sd["need_fr"]):
+		return false
+	if int(r["ro"]) < int(sd["need_ro"]):
+		return false
+	return true
+
+
+func on_action_done(s: Sim, a: Dictionary) -> void:
+	var kind: String = a.get("kind", "")
+	if kind == "social":
+		_resolve_social(s, a)
+		_task_event(s, "social", "")
+		return
+	if kind == "act":
+		var id: String = a["id"]
+		var ad: Dictionary = Data.ACTIONS[id]
+		for sk in (ad.get("sk", {}) as Dictionary):
+			_task_event(s, "skill", str(sk))
+		if id in ["shower", "bath"]:
+			_task_event(s, "wash", "")
+		if id in ["cook", "dine"]:
+			_task_event(s, "meal", "")
+		if id == "sleep":
+			toast("%s виспався(лась)" % str(s.info["name"]))
+
+
+func _resolve_social(s: Sim, a: Dictionary) -> void:
+	var o: Sim = a.get("other")
+	if o == null or not is_instance_valid(o):
+		return
+	var sid: String = a["id"]
+	var sd: Dictionary = Data.SOCIAL[sid]
+	var r: Dictionary = get_rel(s, str(o.info["name"]))
+	var rr: Dictionary = {}
+	if not o.is_npc:
+		rr = get_rel(o, str(s.info["name"]))
+	r["known"] = true
+	if not rr.is_empty():
+		rr["known"] = true
+	var chance := 60.0 - float(sd["diff"]) + float(s.level("charisma")) * 4.0 + (s.mood() - 50.0) * 0.3
+	chance += float(r["fr"]) * 0.15
+	if int(sd["cat"]) == 1:
+		chance += float(r["ro"]) * 0.2
+	if s.has_trait("social"):
+		chance += 8.0
+	chance = clampf(chance, 5.0, 95.0)
+	var ok := randf() * 100.0 < chance
+	var dfr := int(sd["fr"])
+	var dro := int(sd["ro"])
+	var n: String = str(o.info["name"])
+	if sid == "tease" or sid == "insult":
+		ok = false
+	if sid == "prank":
+		if ok:
+			s.add_need("fun", 10.0)
+			o.add_need("fun", 8.0)
+		else:
+			dfr = -6
+			dro = 0
+	elif not ok:
+		dfr = -2 if dfr > 0 else dfr
+		dro = -2 if dro > 0 else dro
+	elif sid == "joke":
+		s.add_need("fun", 8.0)
+	if sid == "tease":
+		s.add_need("fun", 10.0)
+	r["fr"] = clampi(int(r["fr"]) + dfr, -100, 100)
+	r["ro"] = clampi(int(r["ro"]) + dro, 0, 100)
+	if not rr.is_empty():
+		rr["fr"] = clampi(int(rr["fr"]) + dfr, -100, 100)
+		rr["ro"] = clampi(int(rr["ro"]) + dro, 0, 100)
+	if ok:
+		s.add_xp("charisma", 8.0)
+		toast("%s: «%s» — вдало! Дружба з %s: %d" % [str(s.info["name"]), str(sd["name"]), n, int(r["fr"])])
+	else:
+		toast("%s: «%s» — не вийшло. Дружба з %s: %d" % [str(s.info["name"]), str(sd["name"]), n, int(r["fr"])])
+	if sfx != null:
+		sfx.play("click" if ok else "error")
+
+
+# ---------------------------------------------------------------- автономія
+
+func autonomy(s: Sim) -> void:
+	var worst := ""
+	var wv := 28.0
+	for n in ["energy", "hunger", "hygiene", "fun", "social", "comfort"]:
+		if float(s.needs[n]) < wv:
+			wv = float(s.needs[n])
+			worst = n
+	if worst == "":
+		return
+	if worst == "social":
+		var cands: Array = []
+		for o in sims:
+			if o != s and not o.away:
+				cands.append(o)
+		cands.append_array(visitors)
+		if not cands.is_empty():
+			var o2: Sim = cands[randi() % cands.size()]
+			s.enqueue({"kind": "social", "id": "chat", "other": o2, "left": 15.0})
+		return
+	var best: Furn = null
+	var best_a := ""
+	var best_sc := -1e9
+	for f: Furn in world.furn:
+		if f.user != null:
+			continue
+		for aid in Data.furn_actions(f.id):
+			if aid == "outfit":
+				continue
+			var ad: Dictionary = Data.ACTIONS[aid]
+			var gain: float = float((ad.get("eff", {}) as Dictionary).get(worst, 0.0))
+			if gain <= 0.0:
+				continue
+			var dist := absf(float(f.x0) - float(s.tile.x)) + absf(float(f.z0) - float(s.tile.y))
+			var sc := gain * 3.0 - dist
+			if sc > best_sc:
+				best_sc = sc
+				best = f
+				best_a = aid
+	if best != null:
+		var ad2: Dictionary = Data.ACTIONS[best_a]
+		s.enqueue({"kind": "act", "id": best_a, "f": best, "left": float(ad2["min"])})
+
+
+# ---------------------------------------------------------------- сусіди
+
+func invite_neighbor(name: String, random_visit: bool) -> void:
+	for v in visitors:
+		if str(v.info["name"]) == name:
+			toast("%s вже в гостях" % name)
+			return
+	var def: Dictionary = {}
+	for nb in Data.NEIGHBORS:
+		if str(nb["name"]) == name:
+			def = nb
+	if def.is_empty():
+		return
+	var info := {"name": name, "gender": def["gender"], "skin": def["skin"], "hair": def["hair"], "style": def["style"], "beard": def["beard"],
+		"shirt": def["shirt"], "pants": def["pants"], "head": def["head"], "traits": [], "asp": ""}
+	var v := Sim.new()
+	add_child(v)
+	v.ctx = self
+	v.setup(info, true)
+	v.place_at(Vector2i(World.GW / 2 - 2, World.GH))
+	v.position = Vector3(float(World.GW) / 2.0, 0, float(World.GH) + 4.0)
+	v.visit_left = 240.0
+	visitors.append(v)
+	var gate := entrance_tile()
+	var target := world.nearest_free(Vector2i(gate.x, gate.y - 6))
+	var s: Sim = cur_sim()
+	if s != null and not s.away:
+		target = world.nearest_free(Vector2i(s.tile.x + 2, s.tile.y))
+	v.path = [Vector3(float(gate.x) + 0.5, 0, float(gate.y) + 0.5)]
+	v.enqueue({"kind": "go", "tile": target})
+	if random_visit:
+		toast("До вас у гості прийшов(ла) %s" % name)
+	else:
+		toast("%s вирушає до вас" % name)
+	for sm in sims:
+		get_rel(sm, name)
+
+
+func npc_leave(v: Sim) -> void:
+	v.cancel_all()
+	v.enqueue({"kind": "leave"})
+	v.visit_left = 0.0
+	toast("%s йде додому" % str(v.info["name"]))
+
+
+func sim_left_lot(s: Sim) -> void:
+	if s.is_npc:
+		visitors.erase(s)
+		s.queue_free()
+		return
+	s.away = true
+	s.visible = false
+	s.away_left = 480.0
+	toast("%s пішов(ла) на роботу" % str(s.info["name"]))
+
+
+# ============================================================ РОБОТА І ЗАВДАННЯ
+
+func choose_career(s: Sim, cid: String) -> void:
+	s.career = {"id": cid, "level": 0, "perf": 0.0, "tasks": [], "task_day": -1}
+	_gen_tasks(s)
+	toast("%s: нова кар'єра — %s" % [str(s.info["name"]), str(Data.CAREERS[cid]["name"])])
+
+
+func go_work(s: Sim) -> void:
+	if str(s.career["id"]) == "":
+		return
+	if weekday() >= 5:
+		toast("Сьогодні вихідний")
+		return
+	if int(s.career.get("last_day", -1)) == day():
+		toast("Сьогодні ви вже працювали")
+		return
+	s.cancel_all()
+	s.enqueue({"kind": "leave"})
+	s.career["go_day"] = day()
+
+
+func _finish_shift(s: Sim) -> void:
+	s.away = false
+	s.visible = true
+	s.place_at(world.nearest_free(Vector2i(World.GW / 2, World.GH - 3)))
+	s.position.y = 0.0
+	var cdef: Dictionary = Data.CAREERS[str(s.career["id"])]
+	var lv: int = int(s.career["level"])
+	var level: Dictionary = (cdef["levels"] as Array)[lv]
+	var done := 0
+	for t in (s.career["tasks"] as Array):
+		if int(t["prog"]) >= int(t["need"]):
+			done += 1
+	var pay := int(round(float(level["pay"]) * (0.8 + 0.07 * float(done))))
+	var perf_gain := 6.0 + 10.0 * float(done)
+	if s.mood() >= 62.0:
+		perf_gain += 6.0
+	money += pay
+	s.career["perf"] = minf(100.0, float(s.career["perf"]) + perf_gain)
+	s.career["last_day"] = day()
+	s.add_xp(str(cdef["skill"]), 20.0)
+	s.add_need("fun", -10.0)
+	s.add_need("energy", -25.0)
+	s.add_need("hunger", -20.0)
+	var msg := "%s повернувся(лась): +§%d, виконано завдань: %d" % [str(s.info["name"]), pay, done]
+	if float(s.career["perf"]) >= 100.0:
+		var levels: Array = cdef["levels"]
+		if lv < levels.size() - 1:
+			var nxt: Dictionary = levels[lv + 1]
+			if s.level(str(cdef["skill"])) >= int(nxt["req"]):
+				s.career["level"] = lv + 1
+				s.career["perf"] = 0.0
+				msg = "Підвищення! %s тепер — %s" % [str(s.info["name"]), str(nxt["t"])]
+			else:
+				msg += ". Для підвищення потрібен %d рівень навички «%s»" % [int(nxt["req"]), str(Data.SKILLS[str(cdef["skill"])])]
+	toast(msg)
+	if sfx != null:
+		sfx.play("cash")
+
+
+func _gen_tasks_all() -> void:
+	for s in sims:
+		_gen_tasks(s)
+
+
+func _gen_tasks(s: Sim) -> void:
+	var tasks: Array = []
+	var cid: String = str(s.career["id"])
+	var main_skill := "logic"
+	if cid != "":
+		main_skill = str(Data.CAREERS[cid]["skill"])
+	else:
+		main_skill = (Data.SKILLS.keys() as Array)[randi() % Data.SKILLS.size()]
+	tasks.append({"type": "skill", "skill": main_skill, "need": 2, "prog": 0, "text": "Потренувати «%s» (2 заняття)" % str(Data.SKILLS[main_skill])})
+	var pool: Array = [
+		{"type": "social", "skill": "", "need": 2, "prog": 0, "text": "Поспілкуватися з кимось (2 рази)"},
+		{"type": "wash", "skill": "", "need": 1, "prog": 0, "text": "Прийняти душ або ванну"},
+		{"type": "meal", "skill": "", "need": 1, "prog": 0, "text": "Приготувати або з'їсти обід"},
+	]
+	pool.shuffle()
+	tasks.append(pool[0])
+	tasks.append(pool[1])
+	s.career["tasks"] = tasks
+	s.career["task_day"] = day()
+
+
+func _task_event(s: Sim, type: String, skill: String) -> void:
+	for t in (s.career["tasks"] as Array):
+		if str(t["type"]) != type:
+			continue
+		if type == "skill" and str(t["skill"]) != skill:
+			continue
+		if int(t["prog"]) < int(t["need"]):
+			t["prog"] = int(t["prog"]) + 1
+			if int(t["prog"]) >= int(t["need"]):
+				toast("Завдання виконано: %s" % str(t["text"]))
+
+
+# ---------------------------------------------------------------- мрія
+
+func aspiration_progress(s: Sim) -> Array:
+	var asp: String = str(s.info.get("asp", ""))
+	if asp == "":
+		return [0, 1]
+	var d: Dictionary = Data.ASPIRATIONS[asp]
+	if asp == "socialite":
+		var n := 0
+		for k in s.rel:
+			if int(s.rel[k]["fr"]) >= 60:
+				n += 1
+		return [n, int(d["goal"])]
+	if asp == "tycoon":
+		return [money, int(d["goal"])]
+	return [s.level(str(d["skill"])), int(d["goal"])]
+
+
+func _check_aspiration() -> void:
+	for s in sims:
+		if s.aspiration_done or str(s.info.get("asp", "")) == "":
+			continue
+		var p := aspiration_progress(s)
+		if int(p[0]) >= int(p[1]):
+			s.aspiration_done = true
+			money += 3000
+			toast("Мрія здійснилася: %s! Нагорода §3000" % str(Data.ASPIRATIONS[str(s.info["asp"])]["name"]))
+			if sfx != null:
+				sfx.play("done")
+
+
+# ============================================================ ЗБЕРЕЖЕННЯ
+
+const SAVE_PATH := "user://life_save.json"
+
+
+static func has_save() -> bool:
+	return FileAccess.file_exists(SAVE_PATH)
+
+
+func save_game() -> void:
+	if not started:
+		return
+	var sl: Array = []
+	for s in sims:
+		var d: Dictionary = s.to_dict()
+		sl.append(d)
+	var data := {"money": money, "minutes": minutes, "speed": speed_idx, "world": world.to_dict(), "sims": sl,
+		"focus": [focus.x, focus.z], "yaw": cam_yaw, "dist": cam_dist}
+	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	if f != null:
+		f.store_string(JSON.stringify(data))
+
+
+func _load_save() -> void:
+	var f := FileAccess.open(SAVE_PATH, FileAccess.READ)
+	if f == null:
+		_add_household_sim({"name": "Гість", "gender": "m", "skin": 1, "hair": 1, "style": 1, "beard": 0, "shirt": 1, "pants": 0, "head": 0, "traits": [], "asp": ""}, Vector2i(16, 20))
+		return
+	var parsed: Variant = JSON.parse_string(f.get_as_text())
+	if not (parsed is Dictionary):
+		return
+	var d: Dictionary = parsed
+	money = int(d.get("money", 5000))
+	minutes = float(d.get("minutes", 480.0))
+	speed_idx = int(d.get("speed", 1))
+	world.from_dict(d.get("world", {}))
+	var fc: Array = d.get("focus", [16, 12])
+	focus = Vector3(float(fc[0]), 0, float(fc[1]))
+	cam_yaw = float(d.get("yaw", 0.6))
+	cam_dist = float(d.get("dist", 20.0))
+	_update_cam()
+	for sd in d.get("sims", []):
+		var info: Dictionary = (sd as Dictionary)["info"]
+		var tl: Array = (sd as Dictionary).get("tile", [16, 20])
+		var s := _add_household_sim(info, Vector2i(int(tl[0]), int(tl[1])))
+		s.from_dict(sd)
+	if sims.is_empty():
+		_add_household_sim({"name": "Гість", "gender": "m", "skin": 1, "hair": 1, "style": 1, "beard": 0, "shirt": 1, "pants": 0, "head": 0, "traits": [], "asp": ""}, Vector2i(16, 20))
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:
+		save_game()
+
+
+func leave_to_menu() -> void:
+	save_game()
+	emit_signal("exit_to_menu")

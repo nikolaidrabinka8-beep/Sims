@@ -1,0 +1,672 @@
+extends Node3D
+## Ділянка: підлога, стіни, меблі, сітка проходів.
+
+const Catalog = preload("res://scripts/catalog.gd")
+const Furn = preload("res://scripts/furn.gd")
+const GW := 32
+const GH := 26
+const WALL_H := 2.6
+const WALL_T := 0.12
+
+const FLOOR_TYPES := {
+	"wood": {"name": "Паркет", "color": Color("b9895a"), "price": 6},
+	"tile": {"name": "Плитка", "color": Color("c4d2dc"), "price": 8},
+	"carpet": {"name": "Килимове", "color": Color("9a4a52"), "price": 7},
+	"stone": {"name": "Камінь", "color": Color("8a8a90"), "price": 7},
+	"lawn": {"name": "Двір", "color": Color("a89a78"), "price": 3},
+}
+const WALL_COLORS := [Color("efe6d6"), Color("d9c7a3"), Color("b8d0e0"), Color("c9e0c0"), Color("e0b8b8"), Color("9a8ab8"), Color("6a7a8a"), Color("2f3a4a")]
+const SURFACE := {"table": 0.75, "desk": 0.75, "counter": 0.9, "ktable_1": 0.9}
+
+var floors := {}
+var edges := {}
+var furn: Array = []
+var occ := {}
+var tops := {}
+var walls_mode := 0
+var astar := AStar2D.new()
+var nav_dirty := true
+var floor_mi := {}
+var wall_nodes := {}
+var furn_root: Node3D
+var wall_root: Node3D
+var floor_root: Node3D
+var sel_mark: MeshInstance3D
+var lamp_lights: Array = []
+var mat_cache := {}
+var night := 0.0
+
+
+func _ready() -> void:
+	floor_root = Node3D.new()
+	add_child(floor_root)
+	wall_root = Node3D.new()
+	add_child(wall_root)
+	furn_root = Node3D.new()
+	add_child(furn_root)
+	_build_ground()
+	sel_mark = MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(1, 0.04, 1)
+	sel_mark.mesh = bm
+	var sm := StandardMaterial3D.new()
+	sm.albedo_color = Color(0.3, 0.8, 1.0, 0.5)
+	sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	sel_mark.material_override = sm
+	sel_mark.visible = false
+	add_child(sel_mark)
+
+
+func mat(c: Color, rough := 0.85) -> StandardMaterial3D:
+	var key := c.to_html() + str(rough)
+	if mat_cache.has(key):
+		return mat_cache[key]
+	var m := StandardMaterial3D.new()
+	m.albedo_color = c
+	m.roughness = rough
+	mat_cache[key] = m
+	return m
+
+
+func _box(parent: Node, size: Vector3, pos: Vector3, c: Color, shadow := true) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = size
+	mi.mesh = bm
+	mi.material_override = mat(c)
+	mi.position = pos
+	if not shadow:
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+	return mi
+
+
+func _build_ground() -> void:
+	var cx := float(GW) / 2.0
+	var cz := float(GH) / 2.0
+	_box(self, Vector3(260, 0.2, 260), Vector3(cx, -0.1, cz), Color("6f9a5a"), false)
+	_box(self, Vector3(GW, 0.04, GH), Vector3(cx, 0.0, cz), Color("7fae66"), false)
+	# тротуар і дорога
+	_box(self, Vector3(260, 0.05, 2.0), Vector3(cx, 0.02, GH + 1.0), Color("b5b2aa"), false)
+	_box(self, Vector3(260, 0.05, 7.0), Vector3(cx, 0.02, GH + 5.5), Color("46484e"), false)
+	_box(self, Vector3(260, 0.05, 2.0), Vector3(cx, 0.02, GH + 10.0), Color("b5b2aa"), false)
+	for i in range(-6, 14):
+		_box(self, Vector3(2.0, 0.06, 0.18), Vector3(float(i) * 5.0, 0.03, GH + 5.5), Color("e8e0b0"), false)
+	# огорожа ділянки
+	var fc := Color("8a6a46")
+	_box(self, Vector3(GW, 0.5, 0.1), Vector3(cx, 0.25, -0.05), fc)
+	_box(self, Vector3(0.1, 0.5, GH), Vector3(-0.05, 0.25, cz), fc)
+	_box(self, Vector3(0.1, 0.5, GH), Vector3(GW + 0.05, 0.25, cz), fc)
+	# дерева
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	for i in 26:
+		var tx := rng.randf_range(-20.0, float(GW) + 20.0)
+		var tz := rng.randf_range(-20.0, -2.0) if i % 2 == 0 else rng.randf_range(float(GH) + 12.0, float(GH) + 22.0)
+		_tree(Vector3(tx, 0, tz), rng.randf_range(0.8, 1.4))
+	for i in 5:
+		_tree(Vector3(-3.0 - rng.randf() * 3.0, 0, rng.randf_range(2.0, float(GH))), rng.randf_range(0.8, 1.3))
+		_tree(Vector3(float(GW) + 3.0 + rng.randf() * 3.0, 0, rng.randf_range(2.0, float(GH))), rng.randf_range(0.8, 1.3))
+	# будинки сусідів через дорогу
+	var hcols := [Color("d9c7a3"), Color("b8d0e0"), Color("e0b8b8"), Color("c9e0c0")]
+	for i in 5:
+		var hx := -6.0 + float(i) * 9.0
+		_box(self, Vector3(6.5, 3.2, 5.0), Vector3(hx, 1.6, GH + 15.0), hcols[i % 4])
+		_box(self, Vector3(7.0, 0.5, 5.6), Vector3(hx, 3.45, GH + 15.0), Color("8a4a3a"))
+
+
+func _tree(p: Vector3, s: float) -> void:
+	_box(self, Vector3(0.3, 1.6, 0.3) * s, p + Vector3(0, 0.8 * s, 0), Color("6a4a2a"))
+	var mi := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 1.3 * s
+	sm.height = 2.4 * s
+	sm.radial_segments = 8
+	sm.rings = 4
+	mi.mesh = sm
+	mi.material_override = mat(Color("4f8a45"))
+	mi.position = p + Vector3(0, 2.4 * s, 0)
+	add_child(mi)
+
+
+# ============================================================ ПІДЛОГА
+
+func set_floor(t: Vector2i, type: String) -> void:
+	if t.x < 0 or t.y < 0 or t.x >= GW or t.y >= GH:
+		return
+	if type == "":
+		floors.erase(t)
+	else:
+		floors[t] = type
+	_floors_dirty = true
+
+
+var _floors_dirty := false
+
+
+func rebuild_floors() -> void:
+	_floors_dirty = false
+	for k in floor_mi:
+		(floor_mi[k] as Node).queue_free()
+	floor_mi.clear()
+	var by: Dictionary = {}
+	for t in floors:
+		var ty: String = floors[t]
+		if not by.has(ty):
+			by[ty] = []
+		(by[ty] as Array).append(t)
+	for ty in by:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for t in by[ty]:
+			var x0 := float((t as Vector2i).x)
+			var z0 := float((t as Vector2i).y)
+			var v := [Vector3(x0, 0.03, z0), Vector3(x0 + 1, 0.03, z0), Vector3(x0 + 1, 0.03, z0 + 1), Vector3(x0, 0.03, z0 + 1)]
+			for idx in [0, 2, 1, 0, 3, 2]:
+				st.set_normal(Vector3.UP)
+				st.add_vertex(v[idx])
+		var mi := MeshInstance3D.new()
+		mi.mesh = st.commit()
+		var def: Dictionary = FLOOR_TYPES[ty]
+		mi.material_override = mat(def["color"], 0.7)
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		floor_root.add_child(mi)
+		floor_mi[ty] = mi
+
+
+# ============================================================ СТІНИ
+
+func wall_scale() -> float:
+	return [1.0, 0.42, 0.07][clampi(walls_mode, 0, 2)]
+
+
+func set_edge(key: Vector3i, type: String, col := 0) -> void:
+	if type == "":
+		edges.erase(key)
+	else:
+		var old: Dictionary = edges.get(key, {})
+		edges[key] = {"type": type, "col": int(old.get("col", col)) if col < 0 else col}
+	_make_edge(key)
+	nav_dirty = true
+
+
+func paint_edge(key: Vector3i, col: int) -> void:
+	if edges.has(key):
+		edges[key]["col"] = col
+		_make_edge(key)
+
+
+func _make_edge(key: Vector3i) -> void:
+	if wall_nodes.has(key):
+		(wall_nodes[key] as Node).queue_free()
+		wall_nodes.erase(key)
+	if not edges.has(key):
+		return
+	var d: Dictionary = edges[key]
+	var n := Node3D.new()
+	n.position = Vector3(float(key.x) + 0.5, 0, float(key.z)) if key.y == 0 else Vector3(float(key.x), 0, float(key.z) + 0.5)
+	if key.y == 1:
+		n.rotation.y = PI / 2.0
+	var col: Color = WALL_COLORS[int(d["col"]) % WALL_COLORS.size()]
+	var dark := col.darkened(0.25)
+	var L := 1.0 + WALL_T
+	var t: String = d["type"]
+	if t == "wall":
+		_box(n, Vector3(L, WALL_H, WALL_T), Vector3(0, WALL_H / 2.0, 0), col)
+	elif t == "window":
+		_box(n, Vector3(L, 0.9, WALL_T), Vector3(0, 0.45, 0), col)
+		_box(n, Vector3(L, WALL_H - 2.1, WALL_T), Vector3(0, 2.1 + (WALL_H - 2.1) / 2.0, 0), col)
+		_box(n, Vector3(0.08, 1.2, WALL_T + 0.02), Vector3(-0.46, 1.5, 0), dark)
+		_box(n, Vector3(0.08, 1.2, WALL_T + 0.02), Vector3(0.46, 1.5, 0), dark)
+		_box(n, Vector3(L, 0.06, WALL_T + 0.02), Vector3(0, 0.93, 0), dark)
+		var gl := _box(n, Vector3(0.86, 1.2, 0.03), Vector3(0, 1.5, 0), Color(0.6, 0.8, 1.0, 0.35), false)
+		var gm := StandardMaterial3D.new()
+		gm.albedo_color = Color(0.6, 0.8, 1.0, 0.3)
+		gm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		gm.roughness = 0.1
+		gl.material_override = gm
+		_box(n, Vector3(0.84, 0.03, 0.05), Vector3(0, 1.5, 0), dark, false)
+	elif t == "door":
+		_box(n, Vector3(0.12, 2.1, WALL_T), Vector3(-0.5, 1.05, 0), col)
+		_box(n, Vector3(0.12, 2.1, WALL_T), Vector3(0.5, 1.05, 0), col)
+		_box(n, Vector3(L, WALL_H - 2.1, WALL_T), Vector3(0, 2.1 + (WALL_H - 2.1) / 2.0, 0), col)
+		var pv := Node3D.new()
+		pv.position = Vector3(-0.44, 0, 0)
+		pv.rotation.y = -1.25
+		n.add_child(pv)
+		_box(pv, Vector3(0.86, 2.0, 0.05), Vector3(0.43, 1.0, 0), Color("8a5a3a"))
+		_box(pv, Vector3(0.06, 0.06, 0.1), Vector3(0.8, 1.0, 0), Color("d6a84a"), false)
+	else:
+		_box(n, Vector3(0.12, 2.1, WALL_T), Vector3(-0.5, 1.05, 0), col)
+		_box(n, Vector3(0.12, 2.1, WALL_T), Vector3(0.5, 1.05, 0), col)
+		_box(n, Vector3(L, WALL_H - 2.1, WALL_T), Vector3(0, 2.1 + (WALL_H - 2.1) / 2.0, 0), col)
+	n.scale.y = wall_scale()
+	wall_root.add_child(n)
+	wall_nodes[key] = n
+
+
+func apply_walls_mode() -> void:
+	var s := wall_scale()
+	for k in wall_nodes:
+		(wall_nodes[k] as Node3D).scale.y = s
+
+
+func edge_between(a: Vector2i, b: Vector2i) -> Vector3i:
+	if b.x != a.x:
+		return Vector3i(maxi(a.x, b.x), 1, a.y)
+	return Vector3i(a.x, 0, maxi(a.y, b.y))
+
+
+func edge_blocks(a: Vector2i, b: Vector2i) -> bool:
+	var k := edge_between(a, b)
+	if not edges.has(k):
+		return false
+	var t: String = edges[k]["type"]
+	return t == "wall" or t == "window"
+
+
+# ============================================================ МЕБЛІ
+
+func footprint(id: String, rot: int) -> Vector2i:
+	var inf: Dictionary = Catalog.info(id)
+	var nx: int = maxi(1, roundi(float(inf["w"])))
+	var nz: int = maxi(1, roundi(float(inf["d"])))
+	if rot % 2 == 1:
+		return Vector2i(nz, nx)
+	return Vector2i(nx, nz)
+
+
+func tiles_of(f: Furn) -> Array:
+	var out: Array = []
+	for z in range(int(f.z0), int(f.z0) + int(f.nz)):
+		for x in range(int(f.x0), int(f.x0) + int(f.nx)):
+			out.append(Vector2i(x, z))
+	return out
+
+
+func is_small(id: String) -> bool:
+	var inf: Dictionary = Catalog.info(id)
+	return float(inf["w"]) * float(inf["d"]) <= 0.5 and float(inf["h"]) <= 0.8 and not id.begins_with("chair") and id != "chair"
+
+
+func surface_h(id: String) -> float:
+	if SURFACE.has(id):
+		return float(SURFACE[id])
+	if id == "nightstand" or id == "dresser" or id.begins_with("cabinet"):
+		return float(Catalog.info(id)["h"])
+	return -1.0
+
+
+func can_place(id: String, x0: int, z0: int, rot: int, ignore: Furn = null) -> bool:
+	var fp := footprint(id, rot)
+	if x0 < 0 or z0 < 0 or x0 + fp.x > GW or z0 + fp.y > GH:
+		return false
+	if fp.x == 1 and fp.y == 1 and is_small(id):
+		var t := Vector2i(x0, z0)
+		if occ.has(t) and occ[t] != ignore:
+			var host: Furn = occ[t]
+			return surface_h(host.id) >= 0.0 and not (tops.has(t) and tops[t] != ignore)
+	for z in range(z0, z0 + fp.y):
+		for x in range(x0, x0 + fp.x):
+			var t := Vector2i(x, z)
+			if occ.has(t) and occ[t] != ignore:
+				return false
+			if tops.has(t) and tops[t] != ignore:
+				return false
+			if x + 1 < x0 + fp.x and edge_blocks(t, Vector2i(x + 1, z)):
+				return false
+			if z + 1 < z0 + fp.y and edge_blocks(t, Vector2i(x, z + 1)):
+				return false
+	return true
+
+
+func blocking(id: String) -> bool:
+	var inf: Dictionary = Catalog.info(id)
+	return float(inf["h"]) > 0.12 and not (float(inf["w"]) * float(inf["d"]) <= 0.2 and float(inf["h"]) < 0.8 and false)
+
+
+func apply_tint(node: Node, c: Color) -> void:
+	if c.is_equal_approx(Color.WHITE):
+		return
+	for ch in node.get_children():
+		if ch is MeshInstance3D:
+			var mi := ch as MeshInstance3D
+			for s in mi.mesh.get_surface_count():
+				var m: Material = mi.get_active_material(s)
+				if m is StandardMaterial3D:
+					var m2 := (m as StandardMaterial3D).duplicate() as StandardMaterial3D
+					m2.albedo_color = c
+					mi.set_surface_override_material(s, m2)
+		apply_tint(ch, c)
+
+
+func place(id: String, x0: int, z0: int, rot: int, tint: Color = Color.WHITE) -> Furn:
+	var fp := footprint(id, rot)
+	var f := Furn.new()
+	f.id = id
+	f.x0 = x0
+	f.z0 = z0
+	f.rot = rot
+	f.nx = fp.x
+	f.nz = fp.y
+	f.tint = tint
+	var node := Catalog.build(id, Catalog.default_tint(id))
+	apply_tint(node, tint)
+	furn_root.add_child(node)
+	f.node = node
+	var t0 := Vector2i(x0, z0)
+	var stacked := fp.x == 1 and fp.y == 1 and is_small(id) and occ.has(t0)
+	if stacked:
+		var host: Furn = occ[t0]
+		f.host = host
+		f.y = maxf(surface_h(host.id), 0.0)
+		tops[t0] = f
+	else:
+		for t in tiles_of(f):
+			occ[t] = f
+	_position_node(f)
+	furn.append(f)
+	_add_lamp_light(f)
+	nav_dirty = true
+	return f
+
+
+func _position_node(f: Furn) -> void:
+	var n: Node3D = f.node
+	n.position = Vector3(float(f.x0) + float(f.nx) / 2.0, f.y, float(f.z0) + float(f.nz) / 2.0)
+	n.rotation.y = float(f.rot) * PI / 2.0
+
+
+func remove(f: Furn) -> void:
+	for t in tiles_of(f):
+		if occ.has(t) and occ[t] == f:
+			occ.erase(t)
+		if tops.has(t) and tops[t] == f:
+			tops.erase(t)
+	# предмети на цьому столі
+	var del: Array = []
+	for g: Furn in furn:
+		if g.host == f:
+			del.append(g)
+	for g in del:
+		remove(g)
+	for i in range(lamp_lights.size() - 1, -1, -1):
+		if lamp_lights[i]["f"] == f:
+			lamp_lights.remove_at(i)
+	furn.erase(f)
+	(f.node as Node).queue_free()
+	nav_dirty = true
+
+
+func move_to(f: Furn, x0: int, z0: int, rot: int) -> void:
+	for t in tiles_of(f):
+		if occ.has(t) and occ[t] == f:
+			occ.erase(t)
+		if tops.has(t) and tops[t] == f:
+			tops.erase(t)
+	var fp := footprint(str(f.id), rot)
+	f.x0 = x0
+	f.z0 = z0
+	f.rot = rot
+	f.nx = fp.x
+	f.nz = fp.y
+	f.host = null
+	f.y = 0.0
+	var t0 := Vector2i(x0, z0)
+	if fp.x == 1 and fp.y == 1 and is_small(str(f.id)) and occ.has(t0):
+		var host: Furn = occ[t0]
+		f.host = host
+		f.y = maxf(surface_h(str(host.id)), 0.0)
+		tops[t0] = f
+	else:
+		for t in tiles_of(f):
+			occ[t] = f
+	_position_node(f)
+	for g: Furn in furn:
+		if g.host == f:
+			g.x0 = x0
+			g.z0 = z0
+			_position_node(g)
+	nav_dirty = true
+
+
+func recolor(f: Furn, c: Color) -> void:
+	f.tint = c
+	var node: Node3D = f.node
+	for ch in node.get_children():
+		ch.queue_free()
+	var fresh := Catalog.build(str(f.id), Catalog.default_tint(str(f.id)))
+	for ch in fresh.get_children():
+		fresh.remove_child(ch)
+		node.add_child(ch)
+	fresh.queue_free()
+	apply_tint(node, c)
+
+
+func _add_lamp_light(f: Furn) -> void:
+	var id: String = f.id
+	if not (id.begins_with("lamp") or id == "table_lamp"):
+		return
+	var l := OmniLight3D.new()
+	l.position = Vector3(0, float(Catalog.info(id)["h"]) * 0.85, 0)
+	l.light_color = Color("ffd9a0")
+	l.omni_range = 5.5
+	l.light_energy = 0.0
+	l.shadow_enabled = false
+	l.distance_fade_enabled = true
+	l.distance_fade_begin = 25.0
+	l.distance_fade_length = 10.0
+	(f.node as Node3D).add_child(l)
+	lamp_lights.append({"f": f, "l": l})
+
+
+func set_night(n: float) -> void:
+	night = n
+	for rec in lamp_lights:
+		var l: OmniLight3D = rec["l"]
+		l.light_energy = clampf(n * 1.8, 0.0, 1.8)
+		l.visible = n > 0.05
+
+
+func furn_at(t: Vector2i) -> Furn:
+	if tops.has(t):
+		return tops[t]
+	if occ.has(t):
+		return occ[t]
+	return null
+
+
+func pick_furn(ro: Vector3, rd: Vector3) -> Furn:
+	var best: Furn = null
+	var bd := 1e9
+	for f: Furn in furn:
+		var inf: Dictionary = Catalog.info(f.id)
+		var h: float = maxf(float(inf["h"]), 0.3)
+		var bb := AABB(Vector3(float(f.x0), float(f.y), float(f.z0)), Vector3(float(f.nx), h, float(f.nz)))
+		var hit: Variant = bb.intersects_ray(ro, rd)
+		if hit != null:
+			var dd: float = ro.distance_to(hit as Vector3)
+			if dd < bd:
+				bd = dd
+				best = f
+	return best
+
+
+func show_sel(f: Furn) -> void:
+	if f == null:
+		sel_mark.visible = false
+		return
+	sel_mark.visible = true
+	sel_mark.scale = Vector3(float(f.nx) + 0.1, 1, float(f.nz) + 0.1)
+	sel_mark.position = Vector3(float(f.x0) + float(f.nx) / 2.0, 0.06, float(f.z0) + float(f.nz) / 2.0)
+
+
+# сторони: 0 перед (+Z локально) ...
+func front_dir(rot: int) -> Vector2i:
+	return [Vector2i(0, 1), Vector2i(1, 0), Vector2i(0, -1), Vector2i(-1, 0)][rot % 4]
+
+
+func slot_tiles(f: Furn) -> Array:
+	var out: Array = []
+	var fd := front_dir(f.rot)
+	var cx: int = f.x0 + f.nx / 2
+	var cz: int = f.z0 + f.nz / 2
+	var tiles := tiles_of(f)
+	var ring: Array = []
+	for t in tiles:
+		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var q: Vector2i = (t as Vector2i) + (d as Vector2i)
+			if not tiles.has(q) and not ring.has(q):
+				ring.append(q)
+	ring.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+		var sa: int = (a.x - cx) * fd.x + (a.y - cz) * fd.y
+		var sb: int = (b.x - cx) * fd.x + (b.y - cz) * fd.y
+		return sa > sb)
+	for q in ring:
+		if q.x >= 0 and q.y >= 0 and q.x < GW and q.y < GH:
+			out.append(q)
+	return out
+
+
+# ============================================================ НАВІГАЦІЯ
+
+func tile_free(t: Vector2i) -> bool:
+	return t.x >= 0 and t.y >= 0 and t.x < GW and t.y < GH and not occ.has(t)
+
+
+func _orth_ok(a: Vector2i, b: Vector2i) -> bool:
+	return tile_free(b) and not edge_blocks(a, b)
+
+
+func rebuild_nav() -> void:
+	nav_dirty = false
+	astar.clear()
+	for z in GH:
+		for x in GW:
+			astar.add_point(z * GW + x, Vector2(x, z))
+	for z in GH:
+		for x in GW:
+			var p := Vector2i(x, z)
+			if occ.has(p):
+				astar.set_point_disabled(z * GW + x, true)
+				continue
+			for d in [Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(1, -1)]:
+				var q: Vector2i = p + (d as Vector2i)
+				if q.x < 0 or q.y < 0 or q.x >= GW or q.y >= GH or not tile_free(q):
+					continue
+				var ok := false
+				if d.x == 0 or d.y == 0:
+					ok = _orth_ok(p, q)
+				else:
+					var m1 := Vector2i(p.x + d.x, p.y)
+					var m2 := Vector2i(p.x, p.y + d.y)
+					ok = _orth_ok(p, m1) and _orth_ok(p, m2) and _orth_ok(m1, q) and _orth_ok(m2, q)
+				if ok:
+					astar.connect_points(z * GW + x, q.y * GW + q.x)
+
+
+func find_path(from: Vector2i, to: Vector2i) -> Array:
+	if nav_dirty:
+		rebuild_nav()
+	var a := clampi(from.y, 0, GH - 1) * GW + clampi(from.x, 0, GW - 1)
+	var b := clampi(to.y, 0, GH - 1) * GW + clampi(to.x, 0, GW - 1)
+	if astar.is_point_disabled(a):
+		a = astar.get_closest_point(Vector2(from), false)
+	if astar.is_point_disabled(b):
+		return []
+	var pts := astar.get_point_path(a, b)
+	var out: Array = []
+	for p in pts:
+		out.append(Vector2i(roundi(p.x), roundi(p.y)))
+	return out
+
+
+func nearest_free(t: Vector2i) -> Vector2i:
+	for r in range(0, 8):
+		for dz in range(-r, r + 1):
+			for dx in range(-r, r + 1):
+				var q := Vector2i(t.x + dx, t.y + dz)
+				if tile_free(q):
+					return q
+	return t
+
+
+func is_indoor(t: Vector2i) -> bool:
+	return floors.has(t) and floors[t] != "lawn"
+
+
+func comfort_at(t: Vector2i) -> float:
+	var sc := 0.0
+	for f: Furn in furn:
+		var dx: float = absf(float(f.x0) - float(t.x))
+		var dz: float = absf(float(f.z0) - float(t.y))
+		if dx + dz <= 7.0:
+			sc += Data_comfort(f.id)
+	var base := 30.0 if is_indoor(t) else 22.0
+	return clampf(base + minf(sc, 48.0), 0.0, 100.0)
+
+
+func Data_comfort(id: String) -> float:
+	return preload("res://scripts/data.gd").comfort_value(id)
+
+
+# ============================================================ ЗБЕРЕЖЕННЯ
+
+func to_dict() -> Dictionary:
+	var fl: Array = []
+	for t in floors:
+		fl.append([(t as Vector2i).x, (t as Vector2i).y, floors[t]])
+	var ed: Array = []
+	for k in edges:
+		ed.append([(k as Vector3i).x, (k as Vector3i).y, (k as Vector3i).z, edges[k]["type"], edges[k]["col"]])
+	var fu: Array = []
+	for f: Furn in furn:
+		fu.append([f.id, f.x0, f.z0, f.rot, f.tint.to_html()])
+	return {"floors": fl, "edges": ed, "furn": fu, "walls_mode": walls_mode}
+
+
+func clear_all() -> void:
+	for f: Furn in furn.duplicate():
+		if f in furn:
+			remove(f)
+	for k in wall_nodes.keys():
+		(wall_nodes[k] as Node).queue_free()
+	wall_nodes.clear()
+	edges.clear()
+	floors.clear()
+	occ.clear()
+	tops.clear()
+	furn.clear()
+	lamp_lights.clear()
+	_floors_dirty = true
+	nav_dirty = true
+
+
+func from_dict(d: Dictionary) -> void:
+	clear_all()
+	for a in d.get("floors", []):
+		floors[Vector2i(int(a[0]), int(a[1]))] = str(a[2])
+	for a in d.get("edges", []):
+		var key := Vector3i(int(a[0]), int(a[1]), int(a[2]))
+		edges[key] = {"type": str(a[3]), "col": int(a[4])}
+		_make_edge(key)
+	walls_mode = int(d.get("walls_mode", 0))
+	apply_walls_mode()
+	# спочатку великі, потім предмети на столах
+	var items: Array = d.get("furn", [])
+	for pass_i in 2:
+		for a in items:
+			var id := str(a[0])
+			var small := is_small(id)
+			if (pass_i == 0) == small:
+				continue
+			if ResourceLoader.exists("res://assets/models/furniture.glb") or Catalog.ITEMS.has(id):
+				place(id, int(a[1]), int(a[2]), int(a[3]), Color(str(a[4])))
+	rebuild_floors()
+	nav_dirty = true
+
+
+func _process(_dt: float) -> void:
+	if _floors_dirty:
+		rebuild_floors()

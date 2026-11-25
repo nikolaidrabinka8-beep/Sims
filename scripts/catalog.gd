@@ -1,0 +1,388 @@
+extends RefCounted
+## Каталог мебели и процедурные модели.
+
+# id -> название, цена, габариты (ширина, глубина), высота
+const ITEMS := {
+	"bed": {"name": "Ліжко", "price": 120, "w": 1.845, "d": 2.253, "h": 1.022},
+	"sofa": {"name": "Диван", "price": 140, "w": 1.854, "d": 0.872, "h": 0.761},
+	"table": {"name": "Стіл", "price": 80, "w": 1.2, "d": 0.8, "h": 0.75},
+	"chair": {"name": "Стілець", "price": 40, "w": 0.526, "d": 0.452, "h": 0.636},
+	"wardrobe": {"name": "Шафа", "price": 110, "w": 1.09, "d": 0.497, "h": 1.927},
+	"counter": {"name": "Кухонний блок", "price": 150, "w": 1.828, "d": 1.186, "h": 1.77},
+	"toilet": {"name": "Унітаз", "price": 90, "w": 0.5, "d": 0.7, "h": 0.75},
+	"bathtub": {"name": "Ванна", "price": 200, "w": 0.761, "d": 1.45, "h": 0.476},
+	"tv": {"name": "ТВ-тумба", "price": 90, "w": 1.2, "d": 0.4, "h": 1.1},
+	"plant": {"name": "Рослина", "price": 25, "w": 0.434, "d": 0.396, "h": 0.385},
+	"fridge": {"name": "Холодильник", "price": 170, "w": 0.798, "d": 0.527, "h": 1.982},
+	"stove": {"name": "Плита", "price": 130, "w": 0.7, "d": 0.7, "h": 0.9},
+	"sink": {"name": "Раковина", "price": 100, "w": 1.03, "d": 0.491, "h": 1.186},
+	"bookshelf": {"name": "Книжкова полиця", "price": 95, "w": 1.087, "d": 0.331, "h": 2.3},
+	"desk": {"name": "Письмовий стіл", "price": 110, "w": 1.3, "d": 0.65, "h": 0.75},
+	"armchair": {"name": "Крісло", "price": 85, "w": 0.966, "d": 0.714, "h": 0.751},
+	"rug": {"name": "Килим", "price": 60, "w": 2.0, "d": 1.4, "h": 0.03},
+	"lamp": {"name": "Торшер", "price": 45, "w": 0.404, "d": 0.625, "h": 1.994},
+	"nightstand": {"name": "Тумбочка", "price": 50, "w": 0.399, "d": 0.344, "h": 0.608},
+	"office_chair": {"name": "Офісне крісло", "price": 70, "w": 0.608, "d": 0.638, "h": 0.847},
+	"dresser": {"name": "Комод", "price": 120, "w": 1.83, "d": 0.427, "h": 1.06},
+	"table_lamp": {"name": "Настільна лампа", "price": 30, "w": 0.401, "d": 0.401, "h": 0.568},
+	"crib": {"name": "Дитяче ліжечко", "price": 110, "w": 1.277, "d": 0.669, "h": 1.535},
+	"plant2": {"name": "Кімнатна квітка", "price": 35, "w": 0.543, "d": 0.518, "h": 0.53},
+	"vitrine": {"name": "Вітрина", "price": 150, "w": 1.065, "d": 0.435, "h": 1.98},
+	"guitar": {"name": "Гітара", "price": 80, "w": 0.373, "d": 0.118, "h": 0.979},
+	"armchair_1": {"name": "Крісло 1", "price": 25, "w": 0.911, "d": 0.701, "h": 0.755},
+	"armchair_2": {"name": "Крісло 2", "price": 20, "w": 0.819, "d": 0.647, "h": 0.441},
+	"armchair_3": {"name": "Крісло 3", "price": 25, "w": 0.739, "d": 0.623, "h": 0.726},
+	"armchair_4": {"name": "Крісло 4", "price": 25, "w": 0.912, "d": 0.747, "h": 0.733},
+	"bath_1": {"name": "Сантехніка 1", "price": 15, "w": 0.536, "d": 0.168, "h": 0.401},
+	"bath_2": {"name": "Сантехніка 2", "price": 15, "w": 0.238, "d": 0.106, "h": 0.471},
+	"bath_3": {"name": "Сантехніка 3", "price": 15, "w": 0.266, "d": 0.232, "h": 0.146},
+	"bath_4": {"name": "Сантехніка 4", "price": 20, "w": 0.513, "d": 0.807, "h": 0.743},
+	"bath_5": {"name": "Сантехніка 5", "price": 15, "w": 0.933, "d": 0.13, "h": 0.661},
+	"bath_6": {"name": "Сантехніка 6", "price": 15, "w": 0.287, "d": 0.453, "h": 0.297},
+	"bath_7": {"name": "Сантехніка 7", "price": 120, "w": 1.185, "d": 1.249, "h": 2.3},
+	"bed_1": {"name": "Ліжко 1", "price": 300, "w": 2.994, "d": 1.537, "h": 2.3},
+	"bed_2": {"name": "Ліжко 2", "price": 125, "w": 1.575, "d": 2.45, "h": 1.147},
+	"bed_3": {"name": "Ліжко 3", "price": 40, "w": 0.93, "d": 1.962, "h": 0.54},
+	"books_1": {"name": "Книги 1", "price": 15, "w": 0.236, "d": 0.153, "h": 0.096},
+	"books_2": {"name": "Книги 2", "price": 15, "w": 0.546, "d": 0.153, "h": 0.239},
+	"books_3": {"name": "Книги 3", "price": 15, "w": 0.541, "d": 0.162, "h": 0.205},
+	"books_4": {"name": "Книги 4", "price": 15, "w": 0.737, "d": 0.165, "h": 0.257},
+	"books_5": {"name": "Книги 5", "price": 15, "w": 0.764, "d": 0.189, "h": 0.225},
+	"cabinet_1": {"name": "Шафка 1", "price": 110, "w": 4.973, "d": 0.427, "h": 1.789},
+	"cabinet_2": {"name": "Шафка 2", "price": 20, "w": 0.799, "d": 0.462, "h": 0.82},
+	"cabinet_3": {"name": "Шафка 3", "price": 20, "w": 0.591, "d": 0.305, "h": 0.649},
+	"cabinet_4": {"name": "Шафка 4", "price": 20, "w": 1.522, "d": 0.417, "h": 0.434},
+	"chair_1": {"name": "Стілець 1", "price": 20, "w": 0.595, "d": 0.704, "h": 0.665},
+	"chair_2": {"name": "Стілець 2", "price": 20, "w": 0.481, "d": 0.494, "h": 0.945},
+	"chair_3": {"name": "Стілець 3", "price": 25, "w": 0.645, "d": 0.654, "h": 0.745},
+	"chair_4": {"name": "Стілець 4", "price": 20, "w": 0.546, "d": 0.5, "h": 0.79},
+	"curtain_1": {"name": "Штори 1", "price": 20, "w": 1.892, "d": 0.041, "h": 2.051},
+	"curtain_2": {"name": "Штори 2", "price": 20, "w": 1.974, "d": 0.031, "h": 1.908},
+	"curtain_3": {"name": "Штори 3", "price": 20, "w": 1.614, "d": 0.041, "h": 1.809},
+	"curtain_4": {"name": "Штори 4", "price": 15, "w": 2.096, "d": 0.046, "h": 0.494},
+	"door_1": {"name": "Двері 1", "price": 20, "w": 0.918, "d": 0.088, "h": 1.993},
+	"door_2": {"name": "Двері 2", "price": 20, "w": 0.922, "d": 0.16, "h": 1.951},
+	"door_3": {"name": "Двері 3", "price": 20, "w": 0.94, "d": 0.163, "h": 1.988},
+	"door_4": {"name": "Двері 4", "price": 25, "w": 1.543, "d": 0.104, "h": 1.978},
+	"gym_1": {"name": "Спорт-інвентар 1", "price": 15, "w": 1.355, "d": 0.267, "h": 0.267},
+	"gym_2": {"name": "Спорт-інвентар 2", "price": 15, "w": 0.655, "d": 0.655, "h": 0.097},
+	"gym_3": {"name": "Спорт-інвентар 3", "price": 20, "w": 0.522, "d": 0.524, "h": 0.522},
+	"gym_4": {"name": "Спорт-інвентар 4", "price": 35, "w": 0.671, "d": 1.436, "h": 0.908},
+	"gym_5": {"name": "Спорт-інвентар 5", "price": 20, "w": 0.516, "d": 0.518, "h": 0.509},
+	"med_1": {"name": "Мед. предмет 1", "price": 20, "w": 0.334, "d": 0.666, "h": 0.669},
+	"med_2": {"name": "Мед. предмет 2", "price": 20, "w": 0.435, "d": 0.432, "h": 1.117},
+	"med_3": {"name": "Мед. предмет 3", "price": 15, "w": 0.247, "d": 0.272, "h": 0.484},
+	"med_4": {"name": "Мед. предмет 4", "price": 15, "w": 0.403, "d": 0.156, "h": 0.32},
+	"med_5": {"name": "Мед. предмет 5", "price": 30, "w": 0.781, "d": 0.781, "h": 0.946},
+	"med_6": {"name": "Мед. предмет 6", "price": 15, "w": 0.753, "d": 0.037, "h": 0.833},
+	"lamp_1": {"name": "Лампа 1", "price": 15, "w": 0.1, "d": 0.125, "h": 0.264},
+	"lamp_2": {"name": "Лампа 2", "price": 15, "w": 0.162, "d": 0.158, "h": 0.198},
+	"lamp_3": {"name": "Лампа 3", "price": 15, "w": 0.151, "d": 0.158, "h": 0.331},
+	"lamp_4": {"name": "Лампа 4", "price": 15, "w": 0.211, "d": 0.276, "h": 0.49},
+	"music_1": {"name": "Музика 1", "price": 15, "w": 0.341, "d": 0.178, "h": 0.26},
+	"music_2": {"name": "Музика 2", "price": 15, "w": 0.122, "d": 0.184, "h": 0.216},
+	"music_3": {"name": "Музика 3", "price": 15, "w": 0.299, "d": 0.281, "h": 0.524},
+	"music_4": {"name": "Музика 4", "price": 20, "w": 0.528, "d": 0.507, "h": 0.99},
+	"ochair_1": {"name": "Офісне крісло 1", "price": 20, "w": 0.592, "d": 0.483, "h": 0.814},
+	"planter_1": {"name": "Вазон 1", "price": 15, "w": 0.281, "d": 0.281, "h": 0.108},
+	"planter_2": {"name": "Вазон 2", "price": 15, "w": 0.284, "d": 0.284, "h": 0.235},
+	"planter_3": {"name": "Вазон 3", "price": 15, "w": 0.24, "d": 0.243, "h": 0.251},
+	"prop_1": {"name": "Декор 1", "price": 15, "w": 0.336, "d": 0.44, "h": 0.272},
+	"prop_2": {"name": "Декор 2", "price": 15, "w": 0.112, "d": 0.114, "h": 0.172},
+	"prop_3": {"name": "Декор 3", "price": 15, "w": 0.296, "d": 0.054, "h": 0.141},
+	"prop_4": {"name": "Декор 4", "price": 15, "w": 0.164, "d": 0.162, "h": 0.108},
+	"prop_5": {"name": "Декор 5", "price": 15, "w": 0.111, "d": 0.114, "h": 0.155},
+	"prop_6": {"name": "Декор 6", "price": 15, "w": 0.297, "d": 0.282, "h": 0.172},
+	"prop_7": {"name": "Декор 7", "price": 15, "w": 0.075, "d": 0.258, "h": 0.353},
+	"prop_8": {"name": "Декор 8", "price": 15, "w": 0.278, "d": 0.198, "h": 0.518},
+	"prop_9": {"name": "Декор 9", "price": 15, "w": 0.096, "d": 0.096, "h": 0.191},
+	"prop_10": {"name": "Декор 10", "price": 15, "w": 0.071, "d": 0.081, "h": 0.251},
+	"prop_11": {"name": "Декор 11", "price": 15, "w": 0.093, "d": 0.095, "h": 0.208},
+	"prop_12": {"name": "Декор 12", "price": 15, "w": 0.233, "d": 0.083, "h": 0.149},
+	"prop_13": {"name": "Декор 13", "price": 15, "w": 0.136, "d": 0.136, "h": 0.226},
+	"shelf_1": {"name": "Полиця 1", "price": 30, "w": 1.221, "d": 0.396, "h": 1.202},
+	"shelf_2": {"name": "Полиця 2", "price": 25, "w": 1.367, "d": 0.365, "h": 0.896},
+	"shelf_3": {"name": "Полиця 3", "price": 15, "w": 0.721, "d": 0.149, "h": 0.923},
+	"shelf_4": {"name": "Полиця 4", "price": 15, "w": 0.415, "d": 0.207, "h": 0.434},
+	"sofa_1": {"name": "Диван 1", "price": 40, "w": 1.856, "d": 0.903, "h": 0.65},
+	"sofa_2": {"name": "Диван 2", "price": 30, "w": 1.42, "d": 0.708, "h": 0.527},
+	"ktable_1": {"name": "Кухонний стіл 1", "price": 30, "w": 1.763, "d": 0.565, "h": 0.66},
+	"kitem_1": {"name": "Кухонний предмет 1", "price": 15, "w": 0.34, "d": 0.272, "h": 0.538},
+	"kitem_2": {"name": "Кухонний предмет 2", "price": 15, "w": 0.646, "d": 0.057, "h": 0.434},
+	"kitem_3": {"name": "Кухонний предмет 3", "price": 15, "w": 0.168, "d": 0.331, "h": 0.193},
+	"kitem_4": {"name": "Кухонний предмет 4", "price": 15, "w": 0.113, "d": 0.106, "h": 0.152},
+	"kitem_5": {"name": "Кухонний предмет 5", "price": 15, "w": 0.092, "d": 0.087, "h": 0.105},
+	"kitem_6": {"name": "Кухонний предмет 6", "price": 15, "w": 0.085, "d": 0.08, "h": 0.114},
+	"kitem_7": {"name": "Кухонний предмет 7", "price": 15, "w": 0.113, "d": 0.106, "h": 0.152},
+	"kitem_8": {"name": "Кухонний предмет 8", "price": 15, "w": 0.108, "d": 0.11, "h": 0.092},
+	"kitem_9": {"name": "Кухонний предмет 9", "price": 15, "w": 0.06, "d": 0.06, "h": 0.138},
+	"kitem_10": {"name": "Кухонний предмет 10", "price": 15, "w": 0.059, "d": 0.059, "h": 0.136},
+	"kitem_11": {"name": "Кухонний предмет 11", "price": 15, "w": 0.114, "d": 0.114, "h": 0.155},
+	"pillow_1": {"name": "Подушка 1", "price": 15, "w": 0.405, "d": 0.224, "h": 0.362},
+	"pillow_2": {"name": "Подушка 2", "price": 15, "w": 0.392, "d": 0.237, "h": 0.31},
+	"pillow_3": {"name": "Подушка 3", "price": 15, "w": 0.474, "d": 0.198, "h": 0.325},
+	"pillow_4": {"name": "Подушка 4", "price": 15, "w": 0.468, "d": 0.221, "h": 0.244},
+}
+
+const SHOP_ORDER := ["bed", "sofa", "table", "chair", "wardrobe", "counter", "toilet", "bathtub", "tv", "plant", "fridge", "stove", "sink", "bookshelf", "desk", "armchair", "rug", "lamp", "nightstand", "office_chair", "dresser", "table_lamp", "crib", "plant2", "vitrine", "guitar", "armchair_1", "armchair_2", "armchair_3", "armchair_4", "bath_1", "bath_2", "bath_3", "bath_4", "bath_5", "bath_6", "bath_7", "bed_1", "bed_2", "bed_3", "books_1", "books_2", "books_3", "books_4", "books_5", "cabinet_1", "cabinet_2", "cabinet_3", "cabinet_4", "chair_1", "chair_2", "chair_3", "chair_4", "curtain_1", "curtain_2", "curtain_3", "curtain_4", "door_1", "door_2", "door_3", "door_4", "gym_1", "gym_2", "gym_3", "gym_4", "gym_5", "med_1", "med_2", "med_3", "med_4", "med_5", "med_6", "lamp_1", "lamp_2", "lamp_3", "lamp_4", "music_1", "music_2", "music_3", "music_4", "ochair_1", "planter_1", "planter_2", "planter_3", "prop_1", "prop_2", "prop_3", "prop_4", "prop_5", "prop_6", "prop_7", "prop_8", "prop_9", "prop_10", "prop_11", "prop_12", "prop_13", "shelf_1", "shelf_2", "shelf_3", "shelf_4", "sofa_1", "sofa_2", "ktable_1", "kitem_1", "kitem_2", "kitem_3", "kitem_4", "kitem_5", "kitem_6", "kitem_7", "kitem_8", "kitem_9", "kitem_10", "kitem_11", "pillow_1", "pillow_2", "pillow_3", "pillow_4"]
+
+
+const CATEGORIES := ["Усі", "Дивани й крісла", "Ліжка", "Столи", "Кухня", "Ванна", "Шафи й полиці", "Освітлення", "Рослини", "Декор", "Двері й штори"]
+
+
+static func category(id: String) -> String:
+	if id.begins_with("door_") or id.begins_with("curtain_"):
+		return "Двері й штори"
+	if id.begins_with("lamp") or id == "table_lamp":
+		return "Освітлення"
+	if id.begins_with("plant"):
+		return "Рослини"
+	if id.begins_with("sofa") or id.begins_with("armchair") or id.begins_with("chair") or id.begins_with("ochair") or id == "office_chair":
+		return "Дивани й крісла"
+	if id.begins_with("bed") or id == "crib":
+		return "Ліжка"
+	if id == "table" or id == "desk":
+		return "Столи"
+	if id in ["counter", "fridge", "stove"] or id.begins_with("kcab") or id.begins_with("kitem") or id.begins_with("ktable"):
+		return "Кухня"
+	if id in ["toilet", "bathtub", "sink"] or id.begins_with("bath"):
+		return "Ванна"
+	if id in ["wardrobe", "bookshelf", "dresser", "vitrine", "nightstand"] or id.begins_with("cabinet") or id.begins_with("shelf") or id.begins_with("med_"):
+		return "Шафи й полиці"
+	return "Декор"
+
+
+static func mount_kind(id: String) -> String:
+	if id.begins_with("door_"):
+		return "door"
+	if id.begins_with("curtain_"):
+		return "curtain"
+	return ""
+
+
+static func info(id: String) -> Dictionary:
+	return ITEMS[id]
+
+
+static func default_tint(id: String) -> Color:
+	match id:
+		"bed":
+			return Color("c9a27a")
+		"sofa":
+			return Color("5f8a9a")
+		"table":
+			return Color("b58a5a")
+		"chair":
+			return Color("c9a27a")
+		"wardrobe":
+			return Color("d8c8a8")
+		"counter":
+			return Color("e8e2d4")
+		"toilet":
+			return Color("f4f4f0")
+		"bathtub":
+			return Color("f4f4f0")
+		"tv":
+			return Color("6b4a32")
+		"plant":
+			return Color("4f8a4f")
+		"fridge":
+			return Color("e8ecee")
+		"stove":
+			return Color("d8dcdf")
+		"sink":
+			return Color("f4f4f0")
+		"bookshelf":
+			return Color("a8774a")
+		"desk":
+			return Color("b58a5a")
+		"armchair":
+			return Color("b0654a")
+		"rug":
+			return Color("c76f5b")
+		"lamp":
+			return Color("f0d9a0")
+		"nightstand":
+			return Color("c9a27a")
+	return Color.WHITE
+
+
+static var _grain: ImageTexture = null
+
+
+## Светлая текстура древесных волокон: умножается на цвет детали.
+static func _grain_tex() -> ImageTexture:
+	if _grain == null:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 7
+		var img := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+		for y in 64:
+			for x in 64:
+				var v := 0.9 + 0.06 * sin(x * 0.5 + sin(y * 0.15) * 2.0) + rng.randf_range(-0.03, 0.03)
+				img.set_pixel(x, y, Color(v, v, v))
+		img.generate_mipmaps()
+		_grain = ImageTexture.create_from_image(img)
+	return _grain
+
+
+static func _mat(c: Color, rough := 0.8) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = c
+	m.roughness = rough
+	if rough >= 0.7:
+		m.albedo_texture = _grain_tex()
+	return m
+
+
+static func _box(parent: Node, size: Vector3, pos: Vector3, c: Color, rough := 0.8) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = size
+	mi.mesh = bm
+	mi.position = pos
+	mi.material_override = _mat(c, rough)
+	parent.add_child(mi)
+	return mi
+
+
+static func _cyl(parent: Node, r_top: float, r_bot: float, h: float, pos: Vector3, c: Color, rough := 0.8) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = r_top
+	cm.bottom_radius = r_bot
+	cm.height = h
+	cm.radial_segments = 14
+	mi.mesh = cm
+	mi.position = pos
+	mi.material_override = _mat(c, rough)
+	parent.add_child(mi)
+	return mi
+
+
+## Возвращает визуальную модель мебели. Перед фронтом (+Z) пользователь, начало координат у пола по центру.
+static var _tpl: Node = null
+
+
+static func _furniture_tpl() -> Node:
+	if _tpl == null and ResourceLoader.exists("res://assets/models/furniture.glb"):
+		var res: Resource = load("res://assets/models/furniture.glb")
+		if res is PackedScene:
+			_tpl = (res as PackedScene).instantiate()
+	return _tpl
+
+
+static func build(id: String, tint: Color) -> Node3D:
+	# Моделі з assets/models/furniture.glb (вузол = id предмета, передом +Z, початок на підлозі).
+	var tpl := _furniture_tpl()
+	if tpl != null and tpl.has_node(id):
+		var wrap := Node3D.new()
+		wrap.add_child(tpl.get_node(id).duplicate())
+		return wrap
+	var n := Node3D.new()
+	var dark := tint.darkened(0.35)
+	match id:
+		"bed":
+			_box(n, Vector3(2.0, 0.28, 1.4), Vector3(0, 0.2, 0), tint)
+			_box(n, Vector3(0.1, 0.7, 1.4), Vector3(-0.95, 0.35, 0), dark)
+			_box(n, Vector3(1.85, 0.2, 1.3), Vector3(0.05, 0.42, 0), Color("ece6d8"))
+			_box(n, Vector3(0.45, 0.12, 0.9), Vector3(-0.65, 0.58, 0), Color("f7f3ea"))
+			_box(n, Vector3(1.0, 0.06, 1.32), Vector3(0.4, 0.54, 0), tint.lightened(0.15))
+		"sofa":
+			_box(n, Vector3(2.0, 0.4, 0.9), Vector3(0, 0.25, 0), tint)
+			_box(n, Vector3(2.0, 0.5, 0.2), Vector3(0, 0.6, -0.35), dark)
+			_box(n, Vector3(0.2, 0.3, 0.9), Vector3(-0.9, 0.55, 0), dark)
+			_box(n, Vector3(0.2, 0.3, 0.9), Vector3(0.9, 0.55, 0), dark)
+			_box(n, Vector3(1.55, 0.12, 0.6), Vector3(0, 0.5, 0.08), tint.lightened(0.12))
+		"table":
+			_box(n, Vector3(1.2, 0.07, 0.8), Vector3(0, 0.71, 0), tint)
+			for sx in [-1.0, 1.0]:
+				for sz in [-1.0, 1.0]:
+					_box(n, Vector3(0.07, 0.7, 0.07), Vector3(0.52 * sx, 0.35, 0.32 * sz), dark)
+		"chair":
+			_box(n, Vector3(0.5, 0.05, 0.5), Vector3(0, 0.45, 0), tint)
+			for sx in [-1.0, 1.0]:
+				for sz in [-1.0, 1.0]:
+					_box(n, Vector3(0.05, 0.45, 0.05), Vector3(0.21 * sx, 0.225, 0.21 * sz), dark)
+			_box(n, Vector3(0.5, 0.45, 0.05), Vector3(0, 0.7, -0.225), tint)
+		"wardrobe":
+			_box(n, Vector3(1.0, 2.0, 0.6), Vector3(0, 1.0, 0), tint)
+			_box(n, Vector3(0.015, 1.8, 0.01), Vector3(0, 1.0, 0.305), dark)
+			_box(n, Vector3(0.05, 0.12, 0.04), Vector3(-0.08, 1.0, 0.31), Color("d6a84a"), 0.3)
+			_box(n, Vector3(0.05, 0.12, 0.04), Vector3(0.08, 1.0, 0.31), Color("d6a84a"), 0.3)
+		"counter":
+			_box(n, Vector3(1.8, 0.9, 0.7), Vector3(0, 0.45, 0), tint)
+			_box(n, Vector3(1.84, 0.05, 0.74), Vector3(0, 0.925, 0), Color("6b6b6b"), 0.4)
+			_box(n, Vector3(0.5, 0.02, 0.4), Vector3(-0.4, 0.955, 0), Color("c9ced2"), 0.2)
+			for i in 3:
+				_box(n, Vector3(0.5, 0.6, 0.01), Vector3(-0.6 + i * 0.6, 0.45, 0.355), tint.darkened(0.1))
+		"toilet":
+			_box(n, Vector3(0.38, 0.4, 0.5), Vector3(0, 0.2, 0.08), tint, 0.3)
+			_box(n, Vector3(0.4, 0.4, 0.18), Vector3(0, 0.6, -0.25), tint, 0.3)
+			_box(n, Vector3(0.36, 0.04, 0.46), Vector3(0, 0.42, 0.08), tint.darkened(0.05), 0.3)
+		"bathtub":
+			_box(n, Vector3(1.7, 0.6, 0.8), Vector3(0, 0.3, 0), tint, 0.3)
+			_box(n, Vector3(1.5, 0.04, 0.6), Vector3(0, 0.6, 0), Color("9fd0e6"), 0.1)
+			_box(n, Vector3(0.06, 0.2, 0.06), Vector3(-0.75, 0.7, 0), Color("c9ced2"), 0.2)
+		"tv":
+			_box(n, Vector3(1.2, 0.5, 0.4), Vector3(0, 0.25, 0), tint)
+			_box(n, Vector3(1.0, 0.6, 0.05), Vector3(0, 0.85, 0.0), Color("1c1c20"), 0.2)
+			_box(n, Vector3(0.9, 0.52, 0.01), Vector3(0, 0.85, 0.03), Color("2b3b52"), 0.1)
+		"plant":
+			_cyl(n, 0.16, 0.12, 0.28, Vector3(0, 0.14, 0), Color("b5683f"))
+			var leaves := MeshInstance3D.new()
+			var sm := SphereMesh.new()
+			sm.radius = 0.28
+			sm.height = 0.56
+			leaves.mesh = sm
+			leaves.position = Vector3(0, 0.6, 0)
+			leaves.material_override = _mat(tint)
+			n.add_child(leaves)
+		"fridge":
+			_box(n, Vector3(0.7, 1.8, 0.7), Vector3(0, 0.9, 0), tint, 0.4)
+			_box(n, Vector3(0.66, 0.015, 0.01), Vector3(0, 1.2, 0.355), dark)
+			_box(n, Vector3(0.04, 0.4, 0.04), Vector3(0.25, 1.5, 0.37), Color("9aa0a6"), 0.3)
+			_box(n, Vector3(0.04, 0.3, 0.04), Vector3(0.25, 0.8, 0.37), Color("9aa0a6"), 0.3)
+		"stove":
+			_box(n, Vector3(0.7, 0.9, 0.7), Vector3(0, 0.45, 0), tint, 0.4)
+			_box(n, Vector3(0.6, 0.4, 0.02), Vector3(0, 0.4, 0.355), Color("2b2b30"), 0.2)
+			for sx in [-1.0, 1.0]:
+				for sz in [-1.0, 1.0]:
+					_cyl(n, 0.1, 0.1, 0.02, Vector3(0.17 * sx, 0.91, 0.17 * sz), Color("25252a"), 0.3)
+		"sink":
+			_box(n, Vector3(0.7, 0.85, 0.5), Vector3(0, 0.425, 0), tint, 0.5)
+			_box(n, Vector3(0.5, 0.03, 0.34), Vector3(0, 0.87, 0), Color("c9ced2"), 0.2)
+			_box(n, Vector3(0.04, 0.2, 0.04), Vector3(0, 0.98, -0.17), Color("9aa0a6"), 0.2)
+		"bookshelf":
+			_box(n, Vector3(1.0, 1.8, 0.35), Vector3(0, 0.9, 0), tint)
+			for i in 4:
+				_box(n, Vector3(0.92, 0.03, 0.34), Vector3(0, 0.3 + i * 0.4, 0.01), dark)
+				for j in 5:
+					var bc := Color.from_hsv(float(i * 5 + j) * 0.13, 0.45, 0.8)
+					_box(n, Vector3(0.12, 0.28, 0.2), Vector3(-0.36 + j * 0.17, 0.46 + i * 0.4, 0.04), bc)
+		"desk":
+			_box(n, Vector3(1.3, 0.05, 0.65), Vector3(0, 0.73, 0), tint)
+			_box(n, Vector3(0.4, 0.68, 0.6), Vector3(-0.42, 0.34, 0), dark)
+			_box(n, Vector3(0.05, 0.7, 0.55), Vector3(0.6, 0.35, 0), dark)
+		"armchair":
+			_box(n, Vector3(0.8, 0.35, 0.8), Vector3(0, 0.22, 0), tint)
+			_box(n, Vector3(0.8, 0.55, 0.18), Vector3(0, 0.6, -0.31), dark)
+			_box(n, Vector3(0.14, 0.3, 0.8), Vector3(-0.33, 0.5, 0), dark)
+			_box(n, Vector3(0.14, 0.3, 0.8), Vector3(0.33, 0.5, 0), dark)
+		"rug":
+			_box(n, Vector3(2.0, 0.03, 1.4), Vector3(0, 0.015, 0), tint, 1.0)
+			_box(n, Vector3(1.7, 0.035, 1.1), Vector3(0, 0.017, 0), tint.lightened(0.25), 1.0)
+		"lamp":
+			_cyl(n, 0.14, 0.14, 0.03, Vector3(0, 0.015, 0), Color("3a3a3e"))
+			_cyl(n, 0.02, 0.02, 1.3, Vector3(0, 0.65, 0), Color("3a3a3e"))
+			var sh := _cyl(n, 0.12, 0.2, 0.3, Vector3(0, 1.45, 0), tint, 1.0)
+			var em := StandardMaterial3D.new()
+			em.albedo_color = tint
+			em.emission_enabled = true
+			em.emission = tint
+			em.emission_energy_multiplier = 0.6
+			sh.material_override = em
+		"nightstand":
+			_box(n, Vector3(0.45, 0.5, 0.4), Vector3(0, 0.25, 0), tint)
+			_box(n, Vector3(0.38, 0.02, 0.01), Vector3(0, 0.3, 0.205), dark)
+			_box(n, Vector3(0.06, 0.03, 0.03), Vector3(0, 0.36, 0.215), Color("d6a84a"), 0.3)
+	return n

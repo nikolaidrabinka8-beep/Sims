@@ -1,0 +1,716 @@
+extends Node3D
+## Персонаж: зовнішність, потреби, навички, дії та рух.
+
+const Data = preload("res://scripts/data.gd")
+const Furn = preload("res://scripts/furn.gd")
+
+static var _scenes: Dictionary = {}
+
+var info: Dictionary = {}
+var needs: Dictionary = {}
+var skill_lvl: Dictionary = {}
+var skill_xp: Dictionary = {}
+var career: Dictionary = {"id": "", "level": 0, "perf": 0.0, "tasks": [], "task_day": -1}
+var rel: Dictionary = {}
+var is_npc := false
+var ctx: Node = null
+var parts: Dictionary = {}
+var tile := Vector2i(0, 0)
+var pose := "stand"
+var phase := 0.0
+var path: Array = []
+var queue: Array = []
+var cur: Dictionary = {}
+var away := false
+var away_left := 0.0
+var idle_t := 0.0
+var yaw := 0.0
+var ring: MeshInstance3D
+var nameplate: Label3D
+var bubble: Label3D
+var lie := 0.0
+var seat_y := 0.0
+var enter_t := 1.0
+var enter_from := Vector3.ZERO
+var enter_to := Vector3.ZERO
+var visit_left := 0.0
+var aspiration_done := false
+var shift_start := -1
+
+
+func setup(i: Dictionary, npc: bool) -> void:
+	info = i
+	is_npc = npc
+	for n in Data.NEEDS:
+		needs[n] = 75.0
+	needs["comfort"] = 50.0
+	for s in Data.SKILLS:
+		skill_lvl[s] = 0
+		skill_xp[s] = 0.0
+	_build_model()
+	ring = MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 0.5
+	cm.bottom_radius = 0.5
+	cm.height = 0.03
+	ring.mesh = cm
+	var rm := StandardMaterial3D.new()
+	rm.albedo_color = Color(0.4, 1.0, 0.5, 0.55)
+	rm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	rm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ring.material_override = rm
+	ring.position.y = 0.04
+	ring.visible = false
+	add_child(ring)
+	nameplate = Label3D.new()
+	nameplate.text = str(info["name"])
+	nameplate.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	nameplate.no_depth_test = true
+	nameplate.fixed_size = true
+	nameplate.pixel_size = 0.0009
+	nameplate.font_size = 28
+	nameplate.outline_size = 8
+	nameplate.position.y = 2.1
+	add_child(nameplate)
+	bubble = Label3D.new()
+	bubble.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	bubble.no_depth_test = true
+	bubble.fixed_size = true
+	bubble.pixel_size = 0.0009
+	bubble.font_size = 26
+	bubble.outline_size = 8
+	bubble.modulate = Color("ffe08a")
+	bubble.position.y = 2.45
+	add_child(bubble)
+
+
+static func _scene(gender: String) -> PackedScene:
+	if not _scenes.has(gender):
+		var p := "res://assets/models/char_%s.glb" % ("female" if gender == "f" else "male")
+		_scenes[gender] = load(p)
+	return _scenes[gender]
+
+
+func _build_model() -> void:
+	for c in get_children():
+		if c.has_meta("model"):
+			c.queue_free()
+	var root := _scene(str(info["gender"])).instantiate() as Node3D
+	root.set_meta("model", true)
+	add_child(root)
+	parts.clear()
+	for k in ["torso", "head", "armL", "armR", "legL", "legR"]:
+		parts[k] = root.find_child("part_" + k, true, false)
+	apply_look()
+
+
+func apply_look() -> void:
+	var skin: Color = Data.SKIN_TONES[int(info["skin"]) % Data.SKIN_TONES.size()]
+	var hair: Color = Data.HAIR_COLORS[int(info["hair"]) % Data.HAIR_COLORS.size()]
+	var shirt: Color = Data.SHIRT_COLORS[int(info["shirt"]) % Data.SHIRT_COLORS.size()]
+	var pants: Color = Data.PANTS_COLORS[int(info["pants"]) % Data.PANTS_COLORS.size()]
+	var cols := {"skin": skin, "hair": hair, "shirt": shirt, "pants": pants, "shoes": Color("26211f"), "eyes": Color("15110f"), "white": Color("f0f0f0")}
+	var cache: Dictionary = {}
+	for mi in _meshes(self):
+		for s in mi.mesh.get_surface_count():
+			var m: Material = mi.mesh.surface_get_material(s)
+			var nm := m.resource_name if m != null else "skin"
+			var c: Color = cols.get(nm, skin)
+			if not cache.has(nm):
+				var sm := StandardMaterial3D.new()
+				sm.albedo_color = c
+				sm.roughness = 0.85
+				cache[nm] = sm
+			mi.set_surface_override_material(s, cache[nm])
+	var g := str(info["gender"])
+	var style := int(info["style"])
+	var beard := int(info["beard"])
+	var head := int(info["head"])
+	var vis: Dictionary = {}
+	if g == "m":
+		vis["acc_Hair"] = style == 1 and head == 0
+		vis["acc_Cap_Hair"] = head == 1 and style == 1
+		vis["acc_Cap"] = head == 1 and style == 0
+		vis["acc_Beard"] = beard == 1
+		vis["acc_BeardFull"] = beard == 2
+		vis["acc_Moustache"] = beard == 3
+	else:
+		vis["acc_ShortHair_1"] = style == 1
+		vis["acc_ShortHair_2"] = style == 2
+		vis["acc_PonyTail"] = style == 3
+		vis["acc_Hat"] = head == 1
+	for k in vis:
+		var n := find_child(k, true, false) as Node3D
+		if n != null:
+			n.visible = bool(vis[k])
+
+
+func _meshes(n: Node) -> Array:
+	var out: Array = []
+	for c in n.get_children():
+		if c is MeshInstance3D:
+			out.append(c)
+		out.append_array(_meshes(c))
+	return out
+
+
+# ============================================================ ПОТРЕБИ
+
+func level(s: String) -> int:
+	return int(skill_lvl.get(s, 0))
+
+
+func has_trait(t: String) -> bool:
+	return (info.get("traits", []) as Array).has(t)
+
+
+func mood() -> float:
+	var sum := 0.0
+	var low := 0.0
+	for n in Data.NEEDS:
+		var v: float = needs[n]
+		sum += v
+		if v < 20.0:
+			low += 8.0
+	return clampf(sum / 6.0 - low, 0.0, 100.0)
+
+
+func emotion() -> String:
+	var lows := {"hunger": "Голодний", "energy": "Виснажений", "hygiene": "Неохайний", "fun": "Нудьгує", "social": "Самотній", "comfort": "Незатишно"}
+	var wn := "energy"
+	var wv := 100.0
+	for n in Data.NEEDS:
+		if float(needs[n]) < wv:
+			wv = float(needs[n])
+			wn = n
+	if wv < 22.0:
+		return lows[wn]
+	var m := mood()
+	if m >= 82.0:
+		return "Щасливий"
+	if m >= 62.0:
+		return "Бадьорий"
+	if m >= 42.0:
+		return "Спокійний"
+	return "Пригнічений"
+
+
+func mood_color() -> Color:
+	var m := mood()
+	if m >= 62.0:
+		return Color("5fd37a")
+	if m >= 42.0:
+		return Color("e8c14a")
+	return Color("e8574a")
+
+
+func mood_mult() -> float:
+	return 0.6 + mood() / 100.0 * 0.8
+
+
+func decay(dm: float) -> void:
+	var h := dm / 60.0
+	var k := 1.0
+	if pose == "sleep":
+		k = 0.4
+	if away:
+		k = 0.6
+	for n in Data.DECAY:
+		var f := 1.0
+		if n == "energy" and has_trait("active"):
+			f = 0.8
+		if n == "hunger" and has_trait("foodie"):
+			f = 1.25
+		if n == "hygiene" and has_trait("neat"):
+			f = 1.3
+		if n == "social" and has_trait("social"):
+			f = 1.3
+		needs[n] = clampf(float(needs[n]) - float(Data.DECAY[n]) * h * f * k, 0.0, 100.0)
+	var target: float = ctx.world.comfort_at(tile) if ctx != null else 40.0
+	var cv: float = needs["comfort"]
+	needs["comfort"] = clampf(cv + clampf(target - cv, -6.0 * h, 6.0 * h), 0.0, 100.0)
+	if is_npc:
+		for n in Data.NEEDS:
+			needs[n] = 70.0
+
+
+func add_need(n: String, v: float) -> void:
+	needs[n] = clampf(float(needs[n]) + v, 0.0, 100.0)
+
+
+func add_xp(s: String, amt: float) -> void:
+	var mult := mood_mult()
+	if (s == "fitness" and has_trait("active")) or (s == "creativity" and has_trait("creative")) or (s == "logic" and has_trait("smart")) or (s == "cooking" and has_trait("foodie")):
+		mult *= 1.3
+	if str(info.get("asp", "")) != "" and Data.ASPIRATIONS.get(str(info["asp"]), {}).get("skill", "") == s:
+		mult *= 1.15
+	skill_xp[s] = float(skill_xp[s]) + amt * mult
+	var lv: int = int(skill_lvl[s])
+	while lv < 10 and float(skill_xp[s]) >= Data.xp_needed(lv):
+		skill_xp[s] = float(skill_xp[s]) - Data.xp_needed(lv)
+		lv += 1
+		skill_lvl[s] = lv
+		if ctx != null:
+			ctx.toast("%s: навичка «%s» — рівень %d!" % [str(info["name"]), str(Data.SKILLS[s]), lv])
+			ctx.sfx_ding()
+	if lv >= 10:
+		skill_xp[s] = 0.0
+
+
+# ============================================================ ДІЇ
+
+func is_idle() -> bool:
+	return cur.is_empty() and queue.is_empty() and path.is_empty() and not away
+
+
+func enqueue(act: Dictionary) -> void:
+	queue.append(act)
+
+
+func cancel_all() -> void:
+	queue.clear()
+	_finish_cur(false)
+	path.clear()
+
+
+func _tile_pos(t: Vector2i) -> Vector3:
+	return Vector3(float(t.x) + 0.5, 0.0, float(t.y) + 0.5)
+
+
+func place_at(t: Vector2i) -> void:
+	tile = t
+	position = _tile_pos(t)
+	path.clear()
+
+
+func _cur_tile() -> Vector2i:
+	return Vector2i(floori(position.x), floori(position.z))
+
+
+func _set_path_to(t: Vector2i) -> bool:
+	var w = ctx.world
+	var from := _cur_tile()
+	var p: Array = w.find_path(from, t)
+	if p.is_empty():
+		return false
+	path.clear()
+	for i in range(1, p.size()):
+		path.append(_tile_pos(p[i]))
+	return true
+
+
+func _start_next() -> void:
+	if queue.is_empty():
+		return
+	cur = queue.pop_front()
+	cur["state"] = "start"
+	if not cur.has("left"):
+		cur["left"] = 30.0
+
+
+func _finish_cur(done: bool) -> void:
+	if cur.is_empty():
+		return
+	var a := cur
+	cur = {}
+	if a.get("kind", "") == "act" and a.get("f") != null:
+		(a["f"] as Furn).user = null
+	pose = "stand"
+	lie = 0.0
+	seat_y = 0.0
+	rotation.x = 0.0
+	position.y = 0.0
+	if a.get("kind", "") == "talk":
+		return
+	if done and ctx != null:
+		ctx.on_action_done(self, a)
+	elif not done and a.get("kind", "") == "social" and a.get("other") != null:
+		var o: Node3D = a["other"]
+		if o.cur.get("kind", "") == "talk":
+			o.cur = {}
+			o.pose = "stand"
+
+
+func _face_point(p: Vector3) -> void:
+	var d := p - position
+	if absf(d.x) + absf(d.z) > 0.01:
+		yaw = atan2(d.x, d.z)
+
+
+func _process(dt: float) -> void:
+	if ctx == null:
+		return
+	var sp: float = ctx.speed_factor()
+	var sdt := dt * sp
+	if away:
+		return
+	if sp > 0.0:
+		_run(sdt, ctx.dm_of(dt))
+	_animate(sdt)
+	var d := angle_difference(rotation.y, yaw)
+	rotation.y += d * clampf(dt * 10.0, 0.0, 1.0)
+	if bubble != null:
+		bubble.text = bubble_text()
+
+
+func bubble_text() -> String:
+	if cur.is_empty():
+		return ""
+	if cur.get("kind", "") == "act":
+		var a: Dictionary = Data.ACTIONS.get(str(cur.get("id", "")), {})
+		if cur.get("state", "") == "do":
+			return str(a.get("name", ""))
+	elif cur.get("kind", "") == "social" or cur.get("kind", "") == "talk":
+		return "Розмова"
+	return ""
+
+
+func _run(sdt: float, dm: float) -> void:
+	# автономія
+	if cur.is_empty() and queue.is_empty() and path.is_empty():
+		idle_t += sdt
+		if not is_npc and idle_t > 6.0 and ctx.autonomy_on():
+			idle_t = 0.0
+			ctx.autonomy(self)
+		if is_npc and visit_left > 0.0:
+			visit_left -= dm
+			if visit_left <= 0.0:
+				ctx.npc_leave(self)
+	else:
+		idle_t = 0.0
+	if cur.is_empty() and path.is_empty():
+		_start_next()
+	if cur.is_empty():
+		_walk(sdt)
+		return
+	var st: String = cur.get("state", "start")
+	var kind: String = cur.get("kind", "")
+	if kind == "talk":
+		pose = "talk"
+		cur["left"] = float(cur["left"]) - dm
+		if float(cur["left"]) <= 0.0:
+			cur = {}
+			pose = "stand"
+		return
+	match st:
+		"start":
+			_begin(kind)
+		"walk":
+			if path.is_empty():
+				cur["state"] = "enter" if kind == "act" else "do"
+				_arrive(kind)
+			else:
+				_walk(sdt)
+		"enter":
+			enter_t += sdt * 2.2
+			var k := clampf(enter_t, 0.0, 1.0)
+			position = enter_from.lerp(enter_to, k)
+			if k >= 1.0:
+				cur["state"] = "do"
+		"do":
+			_do(dm)
+		"exit":
+			enter_t += sdt * 2.2
+			var k2 := clampf(enter_t, 0.0, 1.0)
+			position = enter_from.lerp(enter_to, k2)
+			if k2 >= 1.0:
+				tile = _cur_tile()
+				_finish_cur(true)
+
+
+func _begin(kind: String) -> void:
+	if kind == "go":
+		var t: Vector2i = cur["tile"]
+		if _set_path_to(t) or _cur_tile() == t:
+			cur["state"] = "walk"
+		else:
+			ctx.toast("%s не може туди пройти" % str(info["name"]))
+			cur = {}
+		return
+	if kind == "leave":
+		if _set_path_to(ctx.entrance_tile()):
+			cur["state"] = "walk"
+		else:
+			cur = {}
+		return
+	if kind == "act":
+		var f: Furn = cur.get("f")
+		if f != null:
+			if f.user != null and f.user != self:
+				ctx.toast("Зайнято")
+				cur = {}
+				return
+			var ok := false
+			for q in ctx.world.slot_tiles(f):
+				if ctx.world.tile_free(q) and (_cur_tile() == q or _set_path_to(q)):
+					cur["slot"] = q
+					ok = true
+					break
+			if not ok:
+				ctx.toast("%s не може дістатися" % str(info["name"]))
+				cur = {}
+				return
+			f.user = self
+			cur["state"] = "walk"
+		else:
+			cur["state"] = "do"
+		return
+	if kind == "social":
+		var o: Node3D = cur["other"]
+		if o == null or not is_instance_valid(o) or o.away:
+			cur = {}
+			return
+		var ot: Vector2i = o._cur_tile()
+		var ok2 := false
+		for d in [Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 0), Vector2i(-1, 0), Vector2i(1, 1), Vector2i(-1, -1)]:
+			var q: Vector2i = ot + (d as Vector2i)
+			if ctx.world.tile_free(q) and (_cur_tile() == q or _set_path_to(q)):
+				ok2 = true
+				break
+		if ok2:
+			cur["state"] = "walk"
+		else:
+			cur = {}
+
+
+func _arrive(kind: String) -> void:
+	tile = _cur_tile()
+	if kind == "leave":
+		cur = {}
+		ctx.sim_left_lot(self)
+		return
+	if kind == "go":
+		cur = {}
+		return
+	if kind == "social":
+		var o: Node3D = cur["other"]
+		if o == null or not is_instance_valid(o):
+			cur = {}
+			return
+		_face_point(o.position)
+		o._face_point(position)
+		o.cancel_all()
+		o.cur = {"kind": "talk", "left": float(cur["left"]) + 1.0, "with": self}
+		pose = "talk"
+		cur["state"] = "do"
+		return
+	if kind == "act":
+		var f: Furn = cur.get("f")
+		var a: Dictionary = Data.ACTIONS[str(cur["id"])]
+		var ps: String = a["pose"]
+		var fc := Vector3(float(f.x0) + float(f.nx) / 2.0, f.y, float(f.z0) + float(f.nz) / 2.0)
+		enter_t = 0.0
+		enter_from = position
+		pose = ps
+		if ps == "sit" or ps == "sleep":
+			var fd: Vector2i = ctx.world.front_dir(f.rot)
+			var fv := Vector3(float(fd.x), 0, float(fd.y))
+			var h: float = float(ctx.world_item_h(f.id))
+			if ps == "sit":
+				seat_y = -(1.0 - clampf(h * 0.55, 0.38, 0.52))
+				enter_to = fc - fv * 0.08 + Vector3(0, seat_y, 0)
+				yaw = atan2(fv.x, fv.z)
+			else:
+				enter_to = fc + fv * 0.85 + Vector3(0, 0.62, 0)
+				yaw = atan2(fv.x, fv.z)
+		else:
+			var dirv := fc - position
+			dirv.y = 0
+			if dirv.length() > 0.01:
+				enter_to = position + dirv.normalized() * minf(0.35, dirv.length() * 0.4)
+			else:
+				enter_to = position
+			_face_point(fc)
+		cur["state"] = "enter"
+
+
+func _do(dm: float) -> void:
+	var kind: String = cur.get("kind", "")
+	if kind == "social":
+		pose = "talk"
+		cur["left"] = float(cur["left"]) - dm
+		var sd: Dictionary = Data.SOCIAL[str(cur["id"])]
+		add_need("social", float(sd["soc"]) * dm / maxf(float(sd["min"]), 1.0))
+		var o: Node3D = cur["other"]
+		if o != null and is_instance_valid(o):
+			o.add_need("social", float(sd["soc"]) * dm / maxf(float(sd["min"]), 1.0))
+		if float(cur["left"]) <= 0.0:
+			if o != null and is_instance_valid(o) and o.cur.get("kind", "") == "talk":
+				o.cur = {}
+				o.pose = "stand"
+			_finish_cur(true)
+		return
+	var a: Dictionary = Data.ACTIONS[str(cur["id"])]
+	pose = a["pose"]
+	var h := dm / 60.0
+	var eff: Dictionary = a.get("eff", {})
+	for n in eff:
+		var v: float = float(eff[n]) * h
+		if n == "hunger" and v > 0.0:
+			v *= 1.0 + 0.06 * float(level("cooking"))
+		if n == "hygiene" and v > 0.0 and has_trait("neat"):
+			v *= 1.25
+		add_need(n, v)
+	var sk: Dictionary = a.get("sk", {})
+	for s in sk:
+		add_xp(s, float(sk[s]) * h)
+	cur["left"] = float(cur["left"]) - dm
+	var done := float(cur["left"]) <= 0.0
+	if a.has("until"):
+		if float(needs[str(a["until"])]) >= 99.0:
+			done = true
+	if done:
+		cur["state"] = "exit"
+		enter_t = 0.0
+		enter_from = position
+		var q: Vector2i = cur.get("slot", _cur_tile())
+		enter_to = _tile_pos(q)
+		pose = "stand"
+		rotation.x = 0.0
+		lie = 0.0
+
+
+func _walk(sdt: float) -> void:
+	if path.is_empty():
+		return
+	var tgt: Vector3 = path[0]
+	var d := tgt - position
+	d.y = 0
+	var spd := 1.9
+	if float(needs["energy"]) < 20.0:
+		spd = 1.3
+	var step := spd * sdt
+	if d.length() <= step:
+		position = Vector3(tgt.x, 0.0, tgt.z)
+		path.pop_front()
+		tile = _cur_tile()
+	else:
+		position += d.normalized() * step
+		yaw = atan2(d.x, d.z)
+	position.y = 0.0
+	pose = "walk"
+	if path.is_empty() and cur.is_empty():
+		pose = "stand"
+
+
+# ============================================================ АНІМАЦІЯ
+
+func _animate(sdt: float) -> void:
+	if parts.is_empty():
+		return
+	phase += sdt
+	var p := pose
+	if p == "walk" and path.is_empty():
+		p = "stand"
+	var tl: Node3D = parts["torso"]
+	var hd: Node3D = parts["head"]
+	var al: Node3D = parts["armL"]
+	var ar: Node3D = parts["armR"]
+	var ll: Node3D = parts["legL"]
+	var lr: Node3D = parts["legR"]
+	var la := 0.0
+	var ra := 0.0
+	var lla := 0.0
+	var lra := 0.0
+	var hx := 0.0
+	var ty := 0.0
+	var lift := 0.0
+	rotation.x = 0.0
+	match p:
+		"walk":
+			var s := sin(phase * 7.5)
+			lla = s * 0.65
+			lra = -s * 0.65
+			la = -s * 0.5
+			ra = s * 0.5
+			lift = absf(s) * 0.03
+		"sit":
+			lla = -1.3
+			lra = -1.3
+			la = -0.35
+			ra = -0.35
+			position.y = seat_y
+		"sleep":
+			rotation.x = -PI / 2.0
+			position.y = enter_to.y
+		"stand_watch":
+			hx = 0.05
+			la = -0.1
+			ra = -0.1
+		"cook":
+			la = -1.0 + sin(phase * 5.0) * 0.25
+			ra = -1.0 + sin(phase * 5.0 + 1.5) * 0.25
+			hx = 0.25
+		"eat":
+			ra = -1.5 + sin(phase * 3.0) * 0.45
+			la = -0.3
+			hx = 0.1
+		"wash":
+			la = -1.2 + sin(phase * 9.0) * 0.2
+			ra = -1.2 + sin(phase * 9.0 + 2.0) * 0.2
+			hx = 0.3
+		"read":
+			la = -1.0
+			ra = -1.0
+			hx = 0.35
+		"play":
+			la = -1.0
+			ra = -0.9 + sin(phase * 9.0) * 0.35
+			ty = sin(phase * 3.0) * 0.1
+		"dance":
+			la = -2.4 + sin(phase * 5.0) * 0.5
+			ra = -2.4 - sin(phase * 5.0) * 0.5
+			lla = sin(phase * 5.0) * 0.4
+			lra = -sin(phase * 5.0) * 0.4
+			ty = sin(phase * 2.5) * 0.35
+			lift = absf(sin(phase * 5.0)) * 0.08
+		"workout":
+			var w := 0.5 + 0.5 * sin(phase * 4.5)
+			la = -2.6 * w
+			ra = -2.6 * w
+			lift = absf(sin(phase * 4.5)) * 0.06
+		"talk":
+			ra = -0.7 + sin(phase * 4.0) * 0.45
+			la = -0.2 + sin(phase * 3.3 + 1.0) * 0.2
+			hx = sin(phase * 2.0) * 0.08
+		_:
+			hx = 0.0
+			la = 0.0
+			ra = 0.0
+			tl.scale.y = 1.0 + sin(phase * 1.6) * 0.006
+	if p != "sit" and p != "sleep":
+		if not (cur.get("state", "") == "enter" or cur.get("state", "") == "exit"):
+			position.y = lift
+	al.rotation.x = la
+	ar.rotation.x = ra
+	ll.rotation.x = lla
+	lr.rotation.x = lra
+	hd.rotation.x = hx
+	tl.rotation.y = ty
+	if ring != null:
+		ring.position.y = 0.04 - position.y
+
+
+func set_selected(on: bool) -> void:
+	if ring != null:
+		ring.visible = on
+
+
+# ============================================================ ЗБЕРЕЖЕННЯ
+
+func to_dict() -> Dictionary:
+	return {"info": info, "needs": needs, "lvl": skill_lvl, "xp": skill_xp, "career": career, "rel": rel,
+		"tile": [tile.x, tile.y], "asp_done": aspiration_done}
+
+
+func from_dict(d: Dictionary) -> void:
+	for k in (d.get("needs", {}) as Dictionary):
+		needs[k] = float(d["needs"][k])
+	for k in (d.get("lvl", {}) as Dictionary):
+		skill_lvl[k] = int(d["lvl"][k])
+	for k in (d.get("xp", {}) as Dictionary):
+		skill_xp[k] = float(d["xp"][k])
+	var c: Dictionary = d.get("career", {})
+	career = {"id": str(c.get("id", "")), "level": int(c.get("level", 0)), "perf": float(c.get("perf", 0.0)), "tasks": c.get("tasks", []), "task_day": int(c.get("task_day", -1))}
+	rel = d.get("rel", {})
+	aspiration_done = bool(d.get("asp_done", false))
