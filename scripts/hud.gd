@@ -24,6 +24,8 @@ var place_price: Label
 var buy_bar: HBoxContainer
 var mode_btns: Dictionary = {}
 var walls_btn: Button
+var level_btn: Button
+var roof_btn: Button
 var toast_box: VBoxContainer
 var popup: PanelContainer
 var popup_body: VBoxContainer
@@ -199,6 +201,8 @@ func build_ui() -> void:
 	tr.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	tr.add_theme_constant_override("separation", 8)
 	top.add_child(tr)
+	level_btn = _btn(tr, "Поверх 1", _on_level, 0.0, 54.0, 18)
+	roof_btn = _btn(tr, "Дах: так", _on_roof, 0.0, 54.0, 18)
 	walls_btn = _btn(tr, "Стіни: повні", _on_walls, 0.0, 54.0, 18)
 	_btn(tr, "Меню", _open_menu, 110.0, 54.0, 22)
 	# ---- нижній шар
@@ -422,6 +426,19 @@ func mark_target(_t: Vector2i) -> void:
 func _on_speed(i: int) -> void:
 	game.speed_idx = i
 	refresh()
+
+
+func _on_level() -> void:
+	game.toggle_level()
+
+
+func _on_roof() -> void:
+	game.toggle_roof()
+
+
+func on_level() -> void:
+	level_btn.text = "Поверх %d" % (game.world.cur_lv + 1)
+	roof_btn.text = "Дах: так" if game.world.roof_on else "Дах: ні"
 
 
 func _on_walls() -> void:

@@ -40,15 +40,32 @@ var sel_mark: MeshInstance3D
 var lamp_lights: Array = []
 var mat_cache := {}
 var night := 0.0
+const LEVEL_H := 2.8
+const MAX_LEVELS := 2
+var lvls: Array = []
+var cur_lv := 0
+var roof_on := true
+var roof_mi: MeshInstance3D
+var loading := false
+var _lv_stack: Array = []
 
 
 func _ready() -> void:
-	floor_root = Node3D.new()
-	add_child(floor_root)
-	wall_root = Node3D.new()
-	add_child(wall_root)
-	furn_root = Node3D.new()
-	add_child(furn_root)
+	for i in MAX_LEVELS:
+		var root := Node3D.new()
+		root.position.y = float(i) * LEVEL_H
+		add_child(root)
+		var fr := Node3D.new()
+		root.add_child(fr)
+		var wr := Node3D.new()
+		root.add_child(wr)
+		var fu := Node3D.new()
+		root.add_child(fu)
+		var ur := Node3D.new()
+		root.add_child(ur)
+		lvls.append({"root": root, "floors": {}, "edges": {}, "furn": [], "occ": {}, "tops": {}, "wall_nodes": {}, "floor_mi": {},
+			"astar": AStar2D.new(), "nav_dirty": true, "floor_root": fr, "wall_root": wr, "furn_root": fu, "unit_root": ur})
+	_bind(0)
 	_build_ground()
 	sel_mark = MeshInstance3D.new()
 	var bm := BoxMesh.new()
@@ -61,6 +78,132 @@ func _ready() -> void:
 	sel_mark.material_override = sm
 	sel_mark.visible = false
 	add_child(sel_mark)
+
+
+# ============================================================ РІВНІ (ПОВЕРХИ)
+
+func _bind(i: int) -> void:
+	if not lvls.is_empty() and cur_lv < lvls.size():
+		lvls[cur_lv]["nav_dirty"] = nav_dirty
+	cur_lv = i
+	var d: Dictionary = lvls[i]
+	floors = d["floors"]
+	edges = d["edges"]
+	furn = d["furn"]
+	occ = d["occ"]
+	tops = d["tops"]
+	wall_nodes = d["wall_nodes"]
+	floor_mi = d["floor_mi"]
+	astar = d["astar"]
+	nav_dirty = bool(d["nav_dirty"])
+	floor_root = d["floor_root"]
+	wall_root = d["wall_root"]
+	furn_root = d["furn_root"]
+
+
+func push_level(i: int) -> void:
+	_lv_stack.append(cur_lv)
+	if i != cur_lv:
+		_bind(i)
+
+
+func pop_level() -> void:
+	var p: int = _lv_stack.pop_back()
+	if p != cur_lv:
+		_bind(p)
+
+
+func unit_root(i: int) -> Node3D:
+	return lvls[i]["unit_root"]
+
+
+func set_view(i: int) -> void:
+	i = clampi(i, 0, MAX_LEVELS - 1)
+	_bind(i)
+	for j in lvls.size():
+		(lvls[j]["root"] as Node3D).visible = j <= i
+	sel_mark.visible = false
+	_update_roof()
+
+
+func top_level() -> int:
+	var t := 0
+	for i in lvls.size():
+		if not (lvls[i]["floors"] as Dictionary).is_empty():
+			t = i
+	return t
+
+
+func stairs_info(f: Furn) -> Dictionary:
+	var d := front_dir(f.rot)
+	var landing := Vector2i(f.x0 + (f.nx if d.x > 0 else (-1 if d.x < 0 else 0)), f.z0 + (f.nz if d.y > 0 else (-1 if d.y < 0 else 0)))
+	var entry := Vector2i(f.x0 + (-1 if d.x > 0 else (f.nx if d.x < 0 else 0)), f.z0 + (-1 if d.y > 0 else (f.nz if d.y < 0 else 0)))
+	return {"entry": entry, "landing": landing}
+
+
+func find_stairs(level: int) -> Furn:
+	# сходи, що ведуть між level і level+1 (розташовані на нижчому рівні)
+	var lo: int = mini(level, 1)
+	for f: Furn in (lvls[lo]["furn"] as Array):
+		if str(f.id) == "stairs":
+			return f
+	return null
+
+
+func _update_roof() -> void:
+	if roof_mi != null:
+		roof_mi.queue_free()
+		roof_mi = null
+	var top := top_level()
+	var fl: Dictionary = lvls[top]["floors"]
+	if fl.is_empty() or not roof_on or walls_mode != 0 or cur_lv != top:
+		return
+	var x0 := 999
+	var x1 := -999
+	var z0 := 999
+	var z1 := -999
+	for t in fl:
+		var tt: Vector2i = t
+		x0 = mini(x0, tt.x)
+		x1 = maxi(x1, tt.x + 1)
+		z0 = mini(z0, tt.y)
+		z1 = maxi(z1, tt.y + 1)
+	var ov := 0.45
+	var ax := float(x0) - ov
+	var bx := float(x1) + ov
+	var az := float(z0) - ov
+	var bz := float(z1) + ov
+	var y0 := float(top) * LEVEL_H + WALL_H
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rh := minf(maxf(bx - ax, bz - az) * 0.32, 2.2)
+	if bx - ax >= bz - az:
+		# гребінь уздовж X
+		var mz := (az + bz) / 2.0
+		var yr := y0 + rh
+		_quad(st, Vector3(ax, y0, az), Vector3(bx, y0, az), Vector3(bx, yr, mz), Vector3(ax, yr, mz), Vector3(0, rh, -(bz - az) / 2.0).normalized())
+		_quad(st, Vector3(ax, y0, bz), Vector3(bx, y0, bz), Vector3(bx, yr, mz), Vector3(ax, yr, mz), Vector3(0, rh, (bz - az) / 2.0).normalized())
+		_tri(st, Vector3(ax, y0, az), Vector3(ax, y0, bz), Vector3(ax, yr, mz), Vector3.LEFT)
+		_tri(st, Vector3(bx, y0, az), Vector3(bx, y0, bz), Vector3(bx, yr, mz), Vector3.RIGHT)
+	else:
+		var mx := (ax + bx) / 2.0
+		var yr2 := y0 + rh
+		_quad(st, Vector3(ax, y0, az), Vector3(ax, y0, bz), Vector3(mx, yr2, bz), Vector3(mx, yr2, az), Vector3(-rh, (bx - ax) / 2.0, 0).normalized())
+		_quad(st, Vector3(bx, y0, az), Vector3(bx, y0, bz), Vector3(mx, yr2, bz), Vector3(mx, yr2, az), Vector3(rh, (bx - ax) / 2.0, 0).normalized())
+		_tri(st, Vector3(ax, y0, az), Vector3(bx, y0, az), Vector3(mx, yr2, az), Vector3.FORWARD)
+		_tri(st, Vector3(ax, y0, bz), Vector3(bx, y0, bz), Vector3(mx, yr2, bz), Vector3.BACK)
+	roof_mi = MeshInstance3D.new()
+	roof_mi.mesh = st.commit()
+	roof_mi.material_override = mat(Color("a8503c"), 0.8)
+	add_child(roof_mi)
+
+
+func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, outward: Vector3) -> void:
+	var n := (b - a).cross(c - a)
+	var v := [a, c, b] if n.dot(outward) > 0.0 else [a, b, c]
+	for p in v:
+		st.set_normal(outward)
+		st.add_vertex(p)
 
 
 func mat(c: Color, rough := 0.85) -> StandardMaterial3D:
@@ -223,9 +366,15 @@ func rebuild_floors() -> void:
 				_quad(fs, Vector3(x0, 0, z0), Vector3(x0, 0, z0 + 1), Vector3(x0, h, z0 + 1), Vector3(x0, h, z0), Vector3.LEFT)
 			else:
 				_quad(fs, Vector3(x0 + 1, 0, z0), Vector3(x0 + 1, 0, z0 + 1), Vector3(x0 + 1, h, z0 + 1), Vector3(x0 + 1, h, z0), Vector3.RIGHT)
+	if cur_lv > 0:
+		for t in floors:
+			var sx := float((t as Vector2i).x)
+			var sz := float((t as Vector2i).y)
+			_sbox(fs, Vector3(sx, -0.2, sz), Vector3(sx + 1.0, 0.0, sz + 1.0))
+			any = true
 	for k in edges:
 		var ed: Dictionary = edges[k]
-		if str(ed["type"]) != "door" and str(ed["type"]) != "arch":
+		if cur_lv > 0 or (str(ed["type"]) != "door" and str(ed["type"]) != "arch"):
 			continue
 		var key: Vector3i = k
 		var ta: Vector2i
@@ -337,8 +486,10 @@ func _make_edge(key: Vector3i) -> void:
 
 func apply_walls_mode() -> void:
 	var s := wall_scale()
-	for k in wall_nodes:
-		(wall_nodes[k] as Node3D).scale.y = s
+	for i in lvls.size():
+		for k in (lvls[i]["wall_nodes"] as Dictionary):
+			((lvls[i]["wall_nodes"] as Dictionary)[k] as Node3D).scale.y = s
+	_update_roof()
 
 
 func edge_between(a: Vector2i, b: Vector2i) -> Vector3i:
@@ -390,7 +541,7 @@ func surface_h(id: String) -> float:
 
 
 func base_h(t: Vector2i) -> float:
-	if floors.has(t) and str(floors[t]) != "lawn":
+	if cur_lv == 0 and floors.has(t) and str(floors[t]) != "lawn":
 		return FOUND_H
 	return 0.0
 
@@ -435,6 +586,16 @@ func can_place(id: String, x0: int, z0: int, rot: int, ignore: Furn = null, slot
 	var fp := footprint(id, rot)
 	if x0 < 0 or z0 < 0 or x0 + fp.x > GW or z0 + fp.y > GH:
 		return false
+	if id == "stairs":
+		if cur_lv != 0:
+			return false
+		var d0 := front_dir(rot)
+		var ld := Vector2i(x0 + (fp.x if d0.x > 0 else (-1 if d0.x < 0 else 0)), z0 + (fp.y if d0.y > 0 else (-1 if d0.y < 0 else 0)))
+		var en := Vector2i(x0 + (-1 if d0.x > 0 else (fp.x if d0.x < 0 else 0)), z0 + (-1 if d0.y > 0 else (fp.y if d0.y < 0 else 0)))
+		if ld.x < 0 or ld.y < 0 or ld.x >= GW or ld.y >= GH or en.x < 0 or en.y < 0 or en.x >= GW or en.y >= GH:
+			return false
+		if find_stairs(0) != null and find_stairs(0) != ignore:
+			return false
 	if fp.x == 1 and fp.y == 1 and is_small(id):
 		var t := Vector2i(x0, z0)
 		if occ.has(t) and occ[t] != ignore:
@@ -489,6 +650,7 @@ func place(id: String, x0: int, z0: int, rot: int, tint: Color = Color.WHITE, sl
 	f.nx = fp.x
 	f.nz = fp.y
 	f.tint = tint
+	f.level = cur_lv
 	var node := Catalog.build(id, Catalog.default_tint(id))
 	apply_tint(node, tint)
 	furn_root.add_child(node)
@@ -508,6 +670,14 @@ func place(id: String, x0: int, z0: int, rot: int, tint: Color = Color.WHITE, sl
 	furn.append(f)
 	_add_lamp_light(f)
 	nav_dirty = true
+	if id == "stairs":
+		node.scale.y = (LEVEL_H - base_h(Vector2i(x0, z0))) / 2.6
+		if not loading:
+			var lt: Vector2i = stairs_info(f)["landing"]
+			var uf: Dictionary = lvls[1]["floors"]
+			if not uf.has(lt):
+				uf[lt] = "wood"
+				_floors_dirty = true
 	return f
 
 
@@ -641,10 +811,11 @@ func furn_at(t: Vector2i) -> Furn:
 func pick_furn(ro: Vector3, rd: Vector3) -> Furn:
 	var best: Furn = null
 	var bd := 1e9
+	ro = ro - Vector3(0, float(cur_lv) * LEVEL_H, 0)
 	for f: Furn in furn:
 		var inf: Dictionary = Catalog.info(f.id)
 		var h: float = maxf(float(inf["h"]), 0.3)
-		var bb := AABB(Vector3(float(f.x0), float(f.y), float(f.z0)), Vector3(float(f.nx), h, float(f.nz)))
+		var bb := AABB(Vector3(float(f.x0), float(f.y) + base_h(Vector2i(f.x0, f.z0)), float(f.z0)), Vector3(float(f.nx), h, float(f.nz)))
 		var hit: Variant = bb.intersects_ray(ro, rd)
 		if hit != null:
 			var dd: float = ro.distance_to(hit as Vector3)
@@ -660,7 +831,7 @@ func show_sel(f: Furn) -> void:
 		return
 	sel_mark.visible = true
 	sel_mark.scale = Vector3(float(f.nx) + 0.1, 1, float(f.nz) + 0.1)
-	sel_mark.position = Vector3(float(f.x0) + float(f.nx) / 2.0, 0.06, float(f.z0) + float(f.nz) / 2.0)
+	sel_mark.position = Vector3(float(f.x0) + float(f.nx) / 2.0, float(cur_lv) * LEVEL_H + base_h(Vector2i(f.x0, f.z0)) + 0.06, float(f.z0) + float(f.nz) / 2.0)
 
 
 # сторони: 0 перед (+Z локально) ...
@@ -727,6 +898,13 @@ func rebuild_nav() -> void:
 					astar.connect_points(z * GW + x, q.y * GW + q.x)
 
 
+func find_path_l(level: int, from: Vector2i, to: Vector2i) -> Array:
+	push_level(level)
+	var r := find_path(from, to)
+	pop_level()
+	return r
+
+
 func find_path(from: Vector2i, to: Vector2i) -> Array:
 	if nav_dirty:
 		rebuild_nav()
@@ -774,7 +952,7 @@ func Data_comfort(id: String) -> float:
 
 # ============================================================ ЗБЕРЕЖЕННЯ
 
-func to_dict() -> Dictionary:
+func _level_dict() -> Dictionary:
 	var fl: Array = []
 	for t in floors:
 		fl.append([(t as Vector2i).x, (t as Vector2i).y, floors[t]])
@@ -784,10 +962,20 @@ func to_dict() -> Dictionary:
 	var fu: Array = []
 	for f: Furn in furn:
 		fu.append([f.id, f.x0, f.z0, f.rot, f.tint.to_html(), f.slot])
-	return {"floors": fl, "edges": ed, "furn": fu, "walls_mode": walls_mode}
+	return {"floors": fl, "edges": ed, "furn": fu}
 
 
-func clear_all() -> void:
+func to_dict() -> Dictionary:
+	var keep := cur_lv
+	var out: Array = []
+	for i in lvls.size():
+		_bind(i)
+		out.append(_level_dict())
+	_bind(keep)
+	return {"levels": out, "walls_mode": walls_mode, "roof": roof_on}
+
+
+func _clear_level() -> void:
 	for f: Furn in furn.duplicate():
 		if f in furn:
 			remove(f)
@@ -799,22 +987,26 @@ func clear_all() -> void:
 	occ.clear()
 	tops.clear()
 	furn.clear()
-	lamp_lights.clear()
-	_floors_dirty = true
 	nav_dirty = true
 
 
-func from_dict(d: Dictionary) -> void:
-	clear_all()
+func clear_all() -> void:
+	var keep := cur_lv
+	for i in lvls.size():
+		_bind(i)
+		_clear_level()
+	_bind(keep)
+	lamp_lights.clear()
+	_floors_dirty = true
+
+
+func _level_load(d: Dictionary) -> void:
 	for a in d.get("floors", []):
 		floors[Vector2i(int(a[0]), int(a[1]))] = str(a[2])
 	for a in d.get("edges", []):
 		var key := Vector3i(int(a[0]), int(a[1]), int(a[2]))
 		edges[key] = {"type": str(a[3]), "col": int(a[4])}
 		_make_edge(key)
-	walls_mode = int(d.get("walls_mode", 0))
-	apply_walls_mode()
-	# спочатку великі, потім предмети на столах
 	var items: Array = d.get("furn", [])
 	for pass_i in 2:
 		for a in items:
@@ -822,12 +1014,39 @@ func from_dict(d: Dictionary) -> void:
 			var small := is_small(id)
 			if (pass_i == 0) == small:
 				continue
-			if ResourceLoader.exists("res://assets/models/furniture.glb") or Catalog.ITEMS.has(id):
+			if Catalog.ITEMS.has(id):
 				place(id, int(a[1]), int(a[2]), int(a[3]), Color(str(a[4])), int(a[5]) if a.size() > 5 else -1)
-	rebuild_floors()
-	nav_dirty = true
+
+
+func from_dict(d: Dictionary) -> void:
+	clear_all()
+	loading = true
+	walls_mode = int(d.get("walls_mode", 0))
+	roof_on = bool(d.get("roof", true))
+	if d.has("levels"):
+		var ls: Array = d["levels"]
+		for i in mini(ls.size(), lvls.size()):
+			_bind(i)
+			_level_load(ls[i])
+	else:
+		_bind(0)
+		_level_load(d)
+	_bind(0)
+	loading = false
+	for i in lvls.size():
+		_bind(i)
+		rebuild_floors()
+		nav_dirty = true
+	_bind(0)
+	apply_walls_mode()
+	set_view(0)
 
 
 func _process(_dt: float) -> void:
 	if _floors_dirty:
-		rebuild_floors()
+		var keep := cur_lv
+		for i in lvls.size():
+			_bind(i)
+			rebuild_floors()
+		_bind(keep)
+		_update_roof()

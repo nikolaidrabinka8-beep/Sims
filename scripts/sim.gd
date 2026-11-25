@@ -33,6 +33,11 @@ var nameplate: Label3D
 var bubble: Label3D
 var lie := 0.0
 var seat_y := 0.0
+var lv := 0
+var climb_from := Vector3.ZERO
+var climb_to := Vector3.ZERO
+var climb_y0 := 0.0
+var climb_y1 := 0.0
 var buffs: Array = []
 var wishes: Array = []
 var enter_t := 1.0
@@ -266,7 +271,11 @@ func decay(dm: float) -> void:
 		if n == "social" and has_trait("social"):
 			f = 1.3
 		needs[n] = clampf(float(needs[n]) - float(Data.DECAY[n]) * h * f * k, 0.0, 100.0)
-	var target: float = ctx.world.comfort_at(tile) if ctx != null else 40.0
+	var target := 40.0
+	if ctx != null:
+		ctx.world.push_level(lv)
+		target = float(ctx.world.comfort_at(tile))
+		ctx.world.pop_level()
 	var cv: float = needs["comfort"]
 	needs["comfort"] = clampf(cv + clampf(target - cv, -6.0 * h, 6.0 * h), 0.0, 100.0)
 	if is_npc:
@@ -330,7 +339,7 @@ func _cur_tile() -> Vector2i:
 func _set_path_to(t: Vector2i) -> bool:
 	var w = ctx.world
 	var from := _cur_tile()
-	var p: Array = w.find_path(from, t)
+	var p: Array = w.find_path_l(lv, from, t)
 	if p.is_empty():
 		return false
 	path.clear()
@@ -405,7 +414,43 @@ func bubble_text() -> String:
 	return ""
 
 
+func planned_level() -> int:
+	var p := lv
+	if not cur.is_empty() and cur.get("kind", "") == "climb":
+		p = 1 if bool(cur["up"]) else 0
+	for q in queue:
+		if q.get("kind", "") == "climb":
+			p = 1 if bool(q["up"]) else 0
+	return p
+
+
+func set_level(nl: int) -> void:
+	lv = nl
+	var p := get_parent()
+	var root: Node3D = ctx.world.unit_root(nl)
+	if p != root:
+		if p != null:
+			p.remove_child(self)
+		root.add_child(self)
+
+
 func _run(sdt: float, dm: float) -> void:
+	ctx.world.push_level(lv)
+	_run_inner(sdt, dm)
+	ctx.world.pop_level()
+
+
+func _finish_climb() -> void:
+	var up: bool = bool(cur["up"])
+	var dest := Vector2i(floori(climb_to.x), floori(climb_to.z))
+	set_level(1 if up else 0)
+	position = Vector3(climb_to.x, 0.0, climb_to.z)
+	tile = dest
+	_finish_cur(true)
+	ctx.on_sim_level_changed(self)
+
+
+func _run_inner(sdt: float, dm: float) -> void:
 	# автономія
 	if cur.is_empty() and queue.is_empty() and path.is_empty():
 		idle_t += sdt
@@ -447,6 +492,13 @@ func _run(sdt: float, dm: float) -> void:
 			position = enter_from.lerp(enter_to, k)
 			if k >= 1.0:
 				cur["state"] = "do"
+		"climb":
+			enter_t += sdt * 0.4
+			var kc := clampf(enter_t, 0.0, 1.0)
+			var pc := climb_from.lerp(climb_to, kc)
+			position = Vector3(pc.x, lerpf(climb_y0, climb_y1, kc), pc.z)
+			if kc >= 1.0:
+				_finish_climb()
 		"do":
 			_do(dm)
 		"exit":
@@ -466,6 +518,20 @@ func _begin(kind: String) -> void:
 		else:
 			ctx.toast("%s не може туди пройти" % str(info["name"]))
 			cur = {}
+		return
+	if kind == "climb":
+		var stf: Furn = cur["f"]
+		var inf: Dictionary = ctx.world.stairs_info(stf)
+		var from_t: Vector2i = inf["entry"] if bool(cur["up"]) else inf["landing"]
+		if bool(cur["up"]) == (lv == 1):
+			cur = {}
+			return
+		if _cur_tile() == from_t or _set_path_to(from_t):
+			cur["state"] = "walk"
+		else:
+			ctx.toast("%s не може дістатися до сходів" % str(info["name"]))
+			cur = {}
+			queue.clear()
 		return
 	if kind == "leave":
 		if _set_path_to(ctx.entrance_tile()):
@@ -497,7 +563,7 @@ func _begin(kind: String) -> void:
 		return
 	if kind == "social":
 		var o: Node3D = cur["other"]
-		if o == null or not is_instance_valid(o) or o.away:
+		if o == null or not is_instance_valid(o) or o.away or o.lv != lv:
 			cur = {}
 			return
 		var ot: Vector2i = o._cur_tile()
@@ -515,6 +581,21 @@ func _begin(kind: String) -> void:
 
 func _arrive(kind: String) -> void:
 	tile = _cur_tile()
+	if kind == "climb":
+		var stf2: Furn = cur["f"]
+		var inf2: Dictionary = ctx.world.stairs_info(stf2)
+		var up2: bool = bool(cur["up"])
+		var ta: Vector2i = inf2["entry"] if up2 else inf2["landing"]
+		var tb: Vector2i = inf2["landing"] if up2 else inf2["entry"]
+		climb_from = _tile_pos(ta)
+		climb_to = _tile_pos(tb)
+		var bh: float = float(ctx.world.base_h(ta)) if lv == 0 else 0.0
+		climb_y0 = bh if up2 else 0.0
+		climb_y1 = 2.8 if up2 else -2.8
+		enter_t = 0.0
+		_face_point(climb_to)
+		cur["state"] = "climb"
+		return
 	if kind == "leave":
 		cur = {}
 		ctx.sim_left_lot(self)
@@ -640,7 +721,7 @@ func _animate(sdt: float) -> void:
 		return
 	phase += sdt
 	var p := pose
-	if p == "walk" and path.is_empty():
+	if p == "walk" and path.is_empty() and cur.get("state", "") != "climb":
 		p = "stand"
 	var la := 0.0
 	var ra := 0.0
@@ -730,10 +811,12 @@ func _animate(sdt: float) -> void:
 			la = sin(phase * 1.6) * 0.03
 			ra = -sin(phase * 1.6) * 0.03
 	if p != "sit" and p != "sleep":
-		if not (cur.get("state", "") == "enter" or cur.get("state", "") == "exit"):
+		if not (cur.get("state", "") == "enter" or cur.get("state", "") == "exit" or cur.get("state", "") == "climb"):
 			position.y = lift
 	if model_root != null and ctx != null:
+		ctx.world.push_level(lv)
 		var tgt: float = float(ctx.world.base_h(Vector2i(floori(position.x), floori(position.z))))
+		ctx.world.pop_level()
 		model_root.position.y = lerpf(model_root.position.y, tgt, minf(1.0, sdt * 10.0))
 	var k := minf(1.0, sdt * 12.0)
 	var tg := {"la": la, "ra": ra, "lla": lla, "lra": lra, "hx": hx, "ty": ty, "lean": lean, "roll": roll, "yaw": yaw, "hy": hy}
@@ -772,7 +855,7 @@ func set_selected(on: bool) -> void:
 
 func to_dict() -> Dictionary:
 	return {"info": info, "needs": needs, "lvl": skill_lvl, "xp": skill_xp, "career": career, "rel": rel,
-		"tile": [tile.x, tile.y], "asp_done": aspiration_done, "buffs": buffs, "wishes": wishes}
+		"tile": [tile.x, tile.y], "lv": lv, "asp_done": aspiration_done, "buffs": buffs, "wishes": wishes}
 
 
 func from_dict(d: Dictionary) -> void:
@@ -786,5 +869,7 @@ func from_dict(d: Dictionary) -> void:
 	career = {"id": str(c.get("id", "")), "level": int(c.get("level", 0)), "perf": float(c.get("perf", 0.0)), "tasks": c.get("tasks", []), "task_day": int(c.get("task_day", -1))}
 	rel = d.get("rel", {})
 	aspiration_done = bool(d.get("asp_done", false))
+	if int(d.get("lv", 0)) != lv:
+		set_level(int(d.get("lv", 0)))
 	buffs = d.get("buffs", [])
 	wishes = d.get("wishes", [])

@@ -239,9 +239,36 @@ func select_sim(i: int) -> void:
 		(sims[j] as Sim).set_selected(j == sel)
 	var s: Sim = cur_sim()
 	if s != null and not s.away:
-		focus = Vector3(s.position.x, 0, s.position.z)
+		if s.lv != world.cur_lv:
+			set_view_level(s.lv)
+		focus = Vector3(s.position.x, float(world.cur_lv) * World.LEVEL_H, s.position.z)
 		_update_cam()
 	hud.refresh()
+
+
+func set_view_level(i: int) -> void:
+	if placing != "":
+		cancel_place()
+	world.set_view(i)
+	focus.y = float(world.cur_lv) * World.LEVEL_H
+	sel_furn = null
+	_update_cam()
+	hud.on_level()
+
+
+func toggle_level() -> void:
+	set_view_level((world.cur_lv + 1) % World.MAX_LEVELS)
+
+
+func toggle_roof() -> void:
+	world.roof_on = not world.roof_on
+	world._update_roof()
+	hud.on_level()
+
+
+func on_sim_level_changed(s: Sim) -> void:
+	if s == cur_sim() and s.lv != world.cur_lv:
+		set_view_level(s.lv)
 
 
 func _process(dt: float) -> void:
@@ -325,10 +352,12 @@ func _update_sky() -> void:
 
 func _add_household_sim(info: Dictionary, t: Vector2i) -> Node3D:
 	var s := Sim.new()
-	add_child(s)
+	world.unit_root(0).add_child(s)
 	s.ctx = self
 	s.setup(info, false)
+	world.push_level(0)
 	var ft := world.nearest_free(t)
+	world.pop_level()
 	s.place_at(ft)
 	sims.append(s)
 	return s
@@ -473,7 +502,7 @@ func _pinch_update() -> void:
 func ground_at(p: Vector2) -> Variant:
 	var o := cam.project_ray_origin(p)
 	var d := cam.project_ray_normal(p)
-	return Plane(Vector3.UP, 0.0).intersects_ray(o, d)
+	return Plane(Vector3.UP, float(world.cur_lv) * World.LEVEL_H).intersects_ray(o, d)
 
 
 func tile_at(p: Vector2) -> Vector2i:
@@ -537,8 +566,8 @@ func _tap(p: Vector2) -> void:
 	var all: Array = sims.duplicate()
 	all.append_array(visitors)
 	for s in all:
-		if (s as Node3D).visible and not (s as Sim).away:
-			var sp := cam.unproject_position((s as Node3D).position + Vector3(0, 0.9, 0))
+		if (s as Node3D).is_visible_in_tree() and not (s as Sim).away:
+			var sp := cam.unproject_position((s as Node3D).global_position + Vector3(0, 0.9, 0))
 			var dd := sp.distance_to(p)
 			if dd < bd:
 				bd = dd
@@ -667,18 +696,18 @@ func _update_preview() -> void:
 		if absi(dx) >= absi(dz):
 			var x0 := minf(float(a.x), float(b.x))
 			prev_mi.scale = Vector3(absf(float(dx)) + 0.2, 1, 0.2)
-			prev_mi.position = Vector3(x0 + absf(float(dx)) / 2.0, 0.1, float(a.y))
+			prev_mi.position = Vector3(x0 + absf(float(dx)) / 2.0, 0.1 + float(world.cur_lv) * World.LEVEL_H, float(a.y))
 		else:
 			var z0 := minf(float(a.y), float(b.y))
 			prev_mi.scale = Vector3(0.2, 1, absf(float(dz)) + 0.2)
-			prev_mi.position = Vector3(float(a.x), 0.1, z0 + absf(float(dz)) / 2.0)
+			prev_mi.position = Vector3(float(a.x), 0.1 + float(world.cur_lv) * World.LEVEL_H, z0 + absf(float(dz)) / 2.0)
 	else:
 		var x0 := mini(drag_a.x, drag_b.x)
 		var x1 := maxi(drag_a.x, drag_b.x)
 		var z0 := mini(drag_a.y, drag_b.y)
 		var z1 := maxi(drag_a.y, drag_b.y)
 		prev_mi.scale = Vector3(float(x1 - x0 + 1), 1, float(z1 - z0 + 1))
-		prev_mi.position = Vector3(float(x0) + float(x1 - x0 + 1) / 2.0, 0.1, float(z0) + float(z1 - z0 + 1) / 2.0)
+		prev_mi.position = Vector3(float(x0) + float(x1 - x0 + 1) / 2.0, 0.1 + float(world.cur_lv) * World.LEVEL_H, float(z0) + float(z1 - z0 + 1) / 2.0)
 
 
 func _build_release(p: Vector2, is_tap: bool) -> void:
@@ -919,7 +948,7 @@ func _update_ghost() -> void:
 		var host: Furn = world.occ[t0]
 		y += maxf(world.surface_h(host.id), 0.0)
 		off = world.slot_pos(place_slot)
-	ghost.position = Vector3(float(place_x) + float(fp.x) / 2.0 + off.x, y, float(place_z) + float(fp.y) / 2.0 + off.y)
+	ghost.position = Vector3(float(place_x) + float(fp.x) / 2.0 + off.x, y + float(world.cur_lv) * World.LEVEL_H, float(place_z) + float(fp.y) / 2.0 + off.y)
 	ghost.rotation.y = float(place_rot) * PI / 2.0
 	var price := int(Catalog.info(placing)["price"])
 	var afford := place_move != null or money >= price
@@ -994,9 +1023,23 @@ func command_action(s: Sim, aid: String, f: Furn) -> void:
 		toast("Черга заповнена")
 		return
 	var left := float(a["min"])
+	if not _route(s, f.level):
+		return
 	s.enqueue({"kind": "act", "id": aid, "f": f, "left": left})
 	if sfx != null:
 		sfx.play("click")
+
+
+func _route(s: Sim, target_level: int) -> bool:
+	var cur_l := s.planned_level()
+	if cur_l == target_level:
+		return true
+	var st: Furn = world.find_stairs(0)
+	if st == null:
+		toast("Потрібні сходи між поверхами")
+		return false
+	s.enqueue({"kind": "climb", "f": st, "up": target_level > cur_l})
+	return true
 
 
 func cancel_current(s: Sim) -> void:
@@ -1008,6 +1051,8 @@ func command_social(s: Sim, other: Sim, sid: String) -> void:
 	if s == null or other == null or s.away:
 		return
 	var sd: Dictionary = Data.SOCIAL[sid]
+	if not _route(s, other.lv):
+		return
 	s.enqueue({"kind": "social", "id": sid, "other": other, "left": float(sd["min"])})
 
 
@@ -1116,6 +1161,10 @@ func _resolve_social(s: Sim, a: Dictionary) -> void:
 # ---------------------------------------------------------------- автономія
 
 func autonomy(s: Sim) -> void:
+	_autonomy_inner(s)
+
+
+func _autonomy_inner(s: Sim) -> void:
 	var worst := ""
 	var wv := 28.0
 	for n in ["energy", "hunger", "hygiene", "fun", "social", "comfort"]:
@@ -1127,9 +1176,9 @@ func autonomy(s: Sim) -> void:
 	if worst == "social":
 		var cands: Array = []
 		for o in sims:
-			if o != s and not o.away:
+			if o != s and not o.away and o.lv == s.lv:
 				cands.append(o)
-		cands.append_array(visitors)
+		cands.append_array(visitors if s.lv == 0 else [])
 		if not cands.is_empty():
 			var o2: Sim = cands[randi() % cands.size()]
 			s.enqueue({"kind": "social", "id": "chat", "other": o2, "left": 15.0})
@@ -1137,25 +1186,30 @@ func autonomy(s: Sim) -> void:
 	var best: Furn = null
 	var best_a := ""
 	var best_sc := -1e9
-	for f: Furn in world.furn:
-		if f.user != null:
+	for li in World.MAX_LEVELS:
+		var pen := 0.0 if li == s.lv else 12.0
+		if li != s.lv and world.find_stairs(0) == null:
 			continue
-		for aid in Data.furn_actions(f.id):
-			if aid == "outfit":
+		for f: Furn in (world.lvls[li]["furn"] as Array):
+			if f.user != null or str(f.id) == "stairs":
 				continue
-			var ad: Dictionary = Data.ACTIONS[aid]
-			var gain: float = float((ad.get("eff", {}) as Dictionary).get(worst, 0.0))
-			if gain <= 0.0:
-				continue
-			var dist := absf(float(f.x0) - float(s.tile.x)) + absf(float(f.z0) - float(s.tile.y))
-			var sc := gain * 3.0 - dist
-			if sc > best_sc:
-				best_sc = sc
-				best = f
-				best_a = aid
+			for aid in Data.furn_actions(f.id):
+				if aid == "outfit":
+					continue
+				var ad: Dictionary = Data.ACTIONS[aid]
+				var gain: float = float((ad.get("eff", {}) as Dictionary).get(worst, 0.0))
+				if gain <= 0.0:
+					continue
+				var dist := absf(float(f.x0) - float(s.tile.x)) + absf(float(f.z0) - float(s.tile.y)) + pen
+				var sc := gain * 3.0 - dist
+				if sc > best_sc:
+					best_sc = sc
+					best = f
+					best_a = aid
 	if best != null:
 		var ad2: Dictionary = Data.ACTIONS[best_a]
-		s.enqueue({"kind": "act", "id": best_a, "f": best, "left": float(ad2["min"])})
+		if _route(s, best.level):
+			s.enqueue({"kind": "act", "id": best_a, "f": best, "left": float(ad2["min"])})
 
 
 # ---------------------------------------------------------------- сусіди
@@ -1174,7 +1228,7 @@ func invite_neighbor(name: String, random_visit: bool) -> void:
 	var info := {"name": name, "gender": def["gender"], "skin": def["skin"], "hair": def["hair"], "style": def["style"], "beard": def["beard"],
 		"shirt": def["shirt"], "pants": def["pants"], "head": def["head"], "traits": [], "asp": ""}
 	var v := Sim.new()
-	add_child(v)
+	world.unit_root(0).add_child(v)
 	v.ctx = self
 	v.setup(info, true)
 	v.place_at(Vector2i(World.GW / 2 - 2, World.GH))
@@ -1182,10 +1236,12 @@ func invite_neighbor(name: String, random_visit: bool) -> void:
 	v.visit_left = 240.0
 	visitors.append(v)
 	var gate := entrance_tile()
+	world.push_level(0)
 	var target := world.nearest_free(Vector2i(gate.x, gate.y - 6))
 	var s: Sim = cur_sim()
-	if s != null and not s.away:
+	if s != null and not s.away and s.lv == 0:
 		target = world.nearest_free(Vector2i(s.tile.x + 2, s.tile.y))
+	world.pop_level()
 	v.path = [Vector3(float(gate.x) + 0.5, 0, float(gate.y) + 0.5)]
 	v.enqueue({"kind": "go", "tile": target})
 	if random_visit:
@@ -1232,6 +1288,8 @@ func go_work(s: Sim) -> void:
 		toast("Сьогодні ви вже працювали")
 		return
 	s.cancel_all()
+	if not _route(s, 0):
+		return
 	s.enqueue({"kind": "leave"})
 	s.career["go_day"] = day()
 
@@ -1239,7 +1297,10 @@ func go_work(s: Sim) -> void:
 func _finish_shift(s: Sim) -> void:
 	s.away = false
 	s.visible = true
+	s.set_level(0)
+	world.push_level(0)
 	s.place_at(world.nearest_free(Vector2i(World.GW / 2, World.GH - 3)))
+	world.pop_level()
 	s.position.y = 0.0
 	var cdef: Dictionary = Data.CAREERS[str(s.career["id"])]
 	var lv: int = int(s.career["level"])

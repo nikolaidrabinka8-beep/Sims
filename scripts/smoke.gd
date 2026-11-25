@@ -2,6 +2,7 @@ extends Node
 ## Димовий тест для CI: запускає гру без UI, виконує дії, виходить.
 
 const Data = preload("res://scripts/data.gd")
+const Furn = preload("res://scripts/furn.gd")
 
 var game: Node3D
 var t := 0.0
@@ -57,11 +58,30 @@ func _process(dt: float) -> void:
 				break
 		game.world.set_floor(Vector2i(2, 2), "wood")
 		game.world.rebuild_floors()
+		game.set_view_level(1)
+		for x in range(3, 9):
+			for z in range(3, 8):
+				game.world.set_floor(Vector2i(x, z), "wood")
+		game.world.set_edge(Vector3i(3, 0, 3), "wall", 0)
+		game.world.set_edge(Vector3i(4, 0, 3), "window", 0)
+		game.world.place("bed", 5, 5, 0)
+		var f_up: Furn = null
+		for uf in game.world.furn:
+			f_up = uf
+		game.set_view_level(0)
+		game.world.set_floor(Vector2i(12, 20), "wood")
+		var okst: bool = game.world.can_place("stairs", 12, 17, 0)
+		print("SMOKE stairs can_place=%s" % str(okst))
+		if okst:
+			var stf: Furn = game.world.place("stairs", 12, 17, 0)
+			game.world.rebuild_floors()
+			game._route(s, 1)
+			print("SMOKE route queued=%d" % s.queue.size())
 		game._pay_bills()
 		game._wish_event(s, "act", "shower")
 		print("SMOKE wishes=%d buffs=%d" % [s.wishes.size(), s.buffs.size()])
 		game.set_mode("live")
-	if step == 2 and t > 12.0:
+	if step == 2 and t > 25.0:
 		step = 3
 		game.save_game()
 		print("SMOKE ok day=%d money=%d" % [game.day(), game.money])
