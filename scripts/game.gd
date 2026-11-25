@@ -261,6 +261,11 @@ func _process(dt: float) -> void:
 		last_day = day()
 		_gen_tasks_all()
 		toast("Новий день: %s, день %d" % [Data.DAYS[weekday()], day()])
+		if day() % 3 == 0:
+			_pay_bills()
+		if money < 0:
+			for s in sims:
+				s.add_buff("Борги", -10.0, 1440.0)
 	world_t -= dt
 	if world_t <= 0.0:
 		world_t = 0.3
@@ -290,6 +295,8 @@ func _tick_hour(dm: float) -> void:
 		return
 	_hour_acc -= 60.0
 	_check_aspiration()
+	for s in sims:
+		_wish_event(s, "tick", "")
 	# випадкові візити сусідів
 	var h := int(clock_min() / 60.0)
 	if h >= 10 and h <= 20 and visitors.is_empty() and randf() < 0.12:
@@ -950,6 +957,8 @@ func confirm_place() -> void:
 	if not spend(price):
 		return
 	world.place(id, place_x, place_z, place_rot, place_tint, place_slot)
+	for sm_ in sims:
+		sm_.add_buff("Нова річ в домі", 4.0, 120.0)
 	if sfx != null:
 		sfx.play("place")
 	_update_ghost()
@@ -1023,6 +1032,7 @@ func on_action_done(s: Sim, a: Dictionary) -> void:
 	if kind == "social":
 		_resolve_social(s, a)
 		_task_event(s, "social", "")
+		_wish_event(s, "social", "")
 		return
 	if kind == "act":
 		var id: String = a["id"]
@@ -1035,6 +1045,16 @@ func on_action_done(s: Sim, a: Dictionary) -> void:
 			_task_event(s, "meal", "")
 		if id == "sleep":
 			toast("%s виспався(лась)" % str(s.info["name"]))
+			s.add_buff("Виспався", 10.0, 480.0)
+		if id in ["cook", "dine"]:
+			s.add_buff("Смачна їжа", 8.0, 240.0)
+		if id in ["shower", "bath"]:
+			s.add_buff("Свіжий після води", 8.0, 240.0)
+		if id in ["guitar", "drums", "dance", "write", "puzzle"]:
+			s.add_buff("Творчий підйом", 6.0, 240.0)
+		if id in ["lift", "train", "ball"]:
+			s.add_buff("Енергія після спорту", 6.0, 240.0)
+		_wish_event(s, "act", id)
 
 
 func _resolve_social(s: Sim, a: Dictionary) -> void:
@@ -1084,8 +1104,10 @@ func _resolve_social(s: Sim, a: Dictionary) -> void:
 		rr["ro"] = clampi(int(rr["ro"]) + dro, 0, 100)
 	if ok:
 		s.add_xp("charisma", 8.0)
+		s.add_buff("Приємна розмова", 6.0, 180.0)
 		toast("%s: «%s» — вдало! Дружба з %s: %d" % [str(s.info["name"]), str(sd["name"]), n, int(r["fr"])])
 	else:
+		s.add_buff("Незручна розмова", -6.0, 180.0)
 		toast("%s: «%s» — не вийшло. Дружба з %s: %d" % [str(s.info["name"]), str(sd["name"]), n, int(r["fr"])])
 	if sfx != null:
 		sfx.play("click" if ok else "error")
@@ -1380,3 +1402,67 @@ func _notification(what: int) -> void:
 func leave_to_menu() -> void:
 	save_game()
 	emit_signal("exit_to_menu")
+
+
+# ============================================================ ПОБАЖАННЯ, РАХУНКИ
+
+const WISH_ACTS := ["shower", "cook", "dine", "read", "guitar", "dance", "lift", "puzzle", "tv", "mirror", "nap", "drums", "ball"]
+const WISH_REWARD := 150
+
+
+func _wish_pool(s: Sim) -> Array:
+	var pool: Array = []
+	for a in WISH_ACTS:
+		if Data.ACTIONS.has(a):
+			pool.append({"kind": "act", "id": a, "text": "Хочу: %s" % str(Data.ACTIONS[a]["name"]).to_lower()})
+	pool.append({"kind": "social", "id": "", "text": "Хочу поспілкуватися з кимось"})
+	for sk in Data.SKILLS:
+		var lv: int = s.level(str(sk))
+		if lv < 10:
+			pool.append({"kind": "skill", "id": str(sk), "target": lv + 1, "text": "Хочу покращити «%s» до %d" % [str(Data.SKILLS[sk]), lv + 1]})
+	return pool
+
+
+func _fill_wishes(s: Sim) -> void:
+	var pool := _wish_pool(s)
+	pool.shuffle()
+	for w in pool:
+		if s.wishes.size() >= 2:
+			break
+		var dup := false
+		for e in s.wishes:
+			if str(e["text"]) == str(w["text"]):
+				dup = true
+		if not dup:
+			s.wishes.append(w)
+
+
+func _wish_event(s: Sim, kind: String, id: String) -> void:
+	if s.is_npc:
+		return
+	_fill_wishes(s)
+	for i in range(s.wishes.size() - 1, -1, -1):
+		var w: Dictionary = s.wishes[i]
+		var done := false
+		if str(w["kind"]) == "act" and kind == "act" and str(w["id"]) == id:
+			done = true
+		elif str(w["kind"]) == "social" and kind == "social":
+			done = true
+		elif str(w["kind"]) == "skill" and s.level(str(w["id"])) >= int(w["target"]):
+			done = true
+		if done:
+			s.wishes.remove_at(i)
+			money += WISH_REWARD
+			s.add_buff("Бажання здійснилось", 12.0, 360.0)
+			toast("%s: бажання здійснилось! +§%d" % [str(s.info["name"]), WISH_REWARD])
+			if sfx != null:
+				sfx.play("cash")
+	_fill_wishes(s)
+
+
+func _pay_bills() -> void:
+	var bill := 30 + 3 * world.furn.size() + 25 * sims.size()
+	money -= bill
+	toast("Комунальні рахунки: −§%d" % bill)
+	if sfx != null:
+		sfx.play("error" if money < 0 else "click")

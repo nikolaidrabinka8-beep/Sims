@@ -33,6 +33,8 @@ var nameplate: Label3D
 var bubble: Label3D
 var lie := 0.0
 var seat_y := 0.0
+var buffs: Array = []
+var wishes: Array = []
 var enter_t := 1.0
 var enter_from := Vector3.ZERO
 var enter_to := Vector3.ZERO
@@ -195,7 +197,10 @@ func mood() -> float:
 		sum += v
 		if v < 20.0:
 			low += 8.0
-	return clampf(sum / 6.0 - low, 0.0, 100.0)
+	var bf := 0.0
+	for b in buffs:
+		bf += float(b["v"])
+	return clampf(sum / 6.0 - low + bf, 0.0, 100.0)
 
 
 func emotion() -> String:
@@ -231,7 +236,19 @@ func mood_mult() -> float:
 	return 0.6 + mood() / 100.0 * 0.8
 
 
+func add_buff(text: String, v: float, mins: float) -> void:
+	for b in buffs:
+		if str(b["t"]) == text:
+			b["left"] = mins
+			return
+	buffs.append({"t": text, "v": v, "left": mins})
+
+
 func decay(dm: float) -> void:
+	for i in range(buffs.size() - 1, -1, -1):
+		buffs[i]["left"] = float(buffs[i]["left"]) - dm
+		if float(buffs[i]["left"]) <= 0.0:
+			buffs.remove_at(i)
 	var h := dm / 60.0
 	var k := 1.0
 	if pose == "sleep":
@@ -755,7 +772,7 @@ func set_selected(on: bool) -> void:
 
 func to_dict() -> Dictionary:
 	return {"info": info, "needs": needs, "lvl": skill_lvl, "xp": skill_xp, "career": career, "rel": rel,
-		"tile": [tile.x, tile.y], "asp_done": aspiration_done}
+		"tile": [tile.x, tile.y], "asp_done": aspiration_done, "buffs": buffs, "wishes": wishes}
 
 
 func from_dict(d: Dictionary) -> void:
@@ -769,3 +786,5 @@ func from_dict(d: Dictionary) -> void:
 	career = {"id": str(c.get("id", "")), "level": int(c.get("level", 0)), "perf": float(c.get("perf", 0.0)), "tasks": c.get("tasks", []), "task_day": int(c.get("task_day", -1))}
 	rel = d.get("rel", {})
 	aspiration_done = bool(d.get("asp_done", false))
+	buffs = d.get("buffs", [])
+	wishes = d.get("wishes", [])

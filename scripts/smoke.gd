@@ -57,6 +57,9 @@ func _process(dt: float) -> void:
 				break
 		game.world.set_floor(Vector2i(2, 2), "wood")
 		game.world.rebuild_floors()
+		game._pay_bills()
+		game._wish_event(s, "act", "shower")
+		print("SMOKE wishes=%d buffs=%d" % [s.wishes.size(), s.buffs.size()])
 		game.set_mode("live")
 	if step == 2 and t > 12.0:
 		step = 3

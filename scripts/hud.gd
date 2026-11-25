@@ -9,6 +9,7 @@ const World = preload("res://scripts/world.gd")
 var game: Node
 var needs_bars: Dictionary = {}
 var mood_label: Label
+var wish_labels: Array = []
 var time_label: Label
 var money_label: Label
 var speed_btns: Array = []
@@ -184,6 +185,12 @@ func build_ui() -> void:
 		pb.add_theme_stylebox_override("fill", _sb(Color(str(Data.NEED_COLORS[n])), Color(0, 0, 0, 0), 0, 6))
 		row.add_child(pb)
 		needs_bars[n] = pb
+	for wi in 2:
+		var wl := _label(np, "", 16)
+		wl.add_theme_color_override("font_color", Color("ffd27a"))
+		wl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		wl.custom_minimum_size = Vector2(250, 0)
+		wish_labels.append(wl)
 	var spc := Control.new()
 	spc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	spc.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -312,6 +319,8 @@ func refresh() -> void:
 	for n in Data.NEEDS:
 		(needs_bars[n] as ProgressBar).value = float(s.needs[n])
 	mood_label.text = "%s: %s" % [str(s.info["name"]), str(s.emotion())]
+	for wi in wish_labels.size():
+		(wish_labels[wi] as Label).text = ("★ " + str(s.wishes[wi]["text"])) if wi < s.wishes.size() else ""
 	mood_label.add_theme_color_override("font_color", s.mood_color())
 	var cm: float = game.clock_min()
 	time_label.text = "%s %s  День %d" % [Data.DAYS[game.weekday()], Data.hour_str(cm), game.day()]
@@ -715,6 +724,11 @@ func show_sim_info() -> void:
 	var body := _open_modal("%s" % str(s.info["name"]))
 	var l := _label(body, "Настрій: %s (%d)" % [str(s.emotion()), int(s.mood())], 24)
 	l.add_theme_color_override("font_color", s.mood_color())
+	if not s.buffs.is_empty():
+		var bl: Array = []
+		for b in s.buffs:
+			bl.append("%s (%+d)" % [str(b["t"]), int(b["v"])])
+		_label(body, "Настрій: " + ", ".join(PackedStringArray(bl)), 19)
 	var tr := "Риси: "
 	var tl: Array = []
 	for t in (s.info.get("traits", []) as Array):
