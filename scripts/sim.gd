@@ -14,7 +14,8 @@ var career: Dictionary = {"id": "", "level": 0, "perf": 0.0, "tasks": [], "task_
 var rel: Dictionary = {}
 var is_npc := false
 var ctx: Node = null
-var parts: Dictionary = {}
+var skel: Skeleton3D
+var bone: Dictionary = {}
 var tile := Vector2i(0, 0)
 var pose := "stand"
 var phase := 0.0
@@ -102,10 +103,28 @@ func _build_model() -> void:
 	add_child(root)
 	model_root = root
 	sm.clear()
-	parts.clear()
-	for k in ["torso", "head", "armL", "armR", "legL", "legR"]:
-		parts[k] = root.find_child("part_" + k, true, false)
+	skel = _find_skel(root)
+	bone.clear()
+	if skel != null:
+		for bn in ["Hips", "Spine", "Neck", "Head", "LeftArm", "LeftForeArm", "RightArm", "RightForeArm", "LeftUpLeg", "LeftLeg", "RightUpLeg", "RightLeg", "LeftFoot", "RightFoot"]:
+			bone[bn] = skel.find_bone(bn)
 	apply_look()
+
+
+func _find_skel(n: Node) -> Skeleton3D:
+	if n is Skeleton3D:
+		return n as Skeleton3D
+	for c in n.get_children():
+		var r := _find_skel(c)
+		if r != null:
+			return r
+	return null
+
+
+func _bp(bn: String, q: Basis) -> void:
+	var i: int = int(bone.get(bn, -1))
+	if i >= 0:
+		skel.set_bone_pose_rotation(i, q.get_rotation_quaternion())
 
 
 func apply_look() -> void:
@@ -600,18 +619,12 @@ func _walk(sdt: float) -> void:
 # ============================================================ АНІМАЦІЯ
 
 func _animate(sdt: float) -> void:
-	if parts.is_empty():
+	if skel == null:
 		return
 	phase += sdt
 	var p := pose
 	if p == "walk" and path.is_empty():
 		p = "stand"
-	var tl: Node3D = parts["torso"]
-	var hd: Node3D = parts["head"]
-	var al: Node3D = parts["armL"]
-	var ar: Node3D = parts["armR"]
-	var ll: Node3D = parts["legL"]
-	var lr: Node3D = parts["legR"]
 	var la := 0.0
 	var ra := 0.0
 	var lla := 0.0
@@ -695,7 +708,7 @@ func _animate(sdt: float) -> void:
 			hx = 0.0
 			la = 0.0
 			ra = 0.0
-			tl.scale.y = 1.0 + sin(phase * 1.6) * 0.006
+			lean = sin(phase * 1.6) * 0.012
 			hy = sin(phase * 0.45) * 0.35 * maxf(0.0, sin(phase * 0.17))
 			la = sin(phase * 1.6) * 0.03
 			ra = -sin(phase * 1.6) * 0.03
@@ -706,17 +719,26 @@ func _animate(sdt: float) -> void:
 	var tg := {"la": la, "ra": ra, "lla": lla, "lra": lra, "hx": hx, "ty": ty, "lean": lean, "roll": roll, "yaw": yaw, "hy": hy}
 	for key in tg:
 		sm[key] = lerpf(float(sm.get(key, 0.0)), float(tg[key]), k)
-	al.rotation.x = float(sm["la"])
-	ar.rotation.x = float(sm["ra"])
-	ll.rotation.x = float(sm["lla"])
-	lr.rotation.x = float(sm["lra"])
-	hd.rotation.x = float(sm["hx"])
-	hd.rotation.y = float(sm["hy"])
-	tl.rotation.y = float(sm["ty"])
-	if model_root != null:
-		model_root.rotation.x = float(sm["lean"])
-		model_root.rotation.z = float(sm["roll"])
-		model_root.rotation.y = float(sm["yaw"])
+	var la_s: float = sm["la"]
+	var ra_s: float = sm["ra"]
+	var ll_s: float = sm["lla"]
+	var lr_s: float = sm["lra"]
+	var a0 := deg_to_rad(72.0)
+	var ebl: float = clampf(-la_s * 0.55, 0.0, 1.5) + 0.12
+	var ebr: float = clampf(-ra_s * 0.55, 0.0, 1.5) + 0.12
+	_bp("LeftArm", Basis(Vector3.RIGHT, la_s) * Basis(Vector3.BACK, -a0))
+	_bp("RightArm", Basis(Vector3.RIGHT, ra_s) * Basis(Vector3.BACK, a0))
+	_bp("LeftForeArm", Basis(Vector3.BACK, a0) * Basis(Vector3.RIGHT, -ebl) * Basis(Vector3.BACK, -a0))
+	_bp("RightForeArm", Basis(Vector3.BACK, -a0) * Basis(Vector3.RIGHT, -ebr) * Basis(Vector3.BACK, a0))
+	_bp("LeftUpLeg", Basis(Vector3.RIGHT, ll_s))
+	_bp("RightUpLeg", Basis(Vector3.RIGHT, lr_s))
+	var kl: float = -ll_s * (1.0 if p == "sit" else 0.45) if ll_s < 0.0 else ll_s * 0.7
+	var kr: float = -lr_s * (1.0 if p == "sit" else 0.45) if lr_s < 0.0 else lr_s * 0.7
+	_bp("LeftLeg", Basis(Vector3.RIGHT, kl))
+	_bp("RightLeg", Basis(Vector3.RIGHT, kr))
+	_bp("Spine", Basis(Vector3.UP, float(sm["yaw"]) + float(sm["ty"])) * Basis(Vector3.BACK, float(sm["roll"])) * Basis(Vector3.RIGHT, float(sm["lean"])))
+	_bp("Neck", Basis(Vector3.UP, float(sm["hy"]) * 0.5) * Basis(Vector3.RIGHT, float(sm["hx"]) * 0.5))
+	_bp("Head", Basis(Vector3.UP, float(sm["hy"]) * 0.5) * Basis(Vector3.RIGHT, float(sm["hx"]) * 0.5))
 	if ring != null:
 		ring.position.y = 0.04 - position.y
 

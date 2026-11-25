@@ -148,6 +148,8 @@ func _rebuild_sim() -> void:
 
 
 func _process(dt: float) -> void:
+	if sim != null and is_instance_valid(sim):
+		sim._animate(dt)
 	if pivot != null:
 		pivot.rotation.y += dt * 0.5 * (1.0 if spin == 0.0 else 0.0)
 
