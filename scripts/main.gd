@@ -57,8 +57,9 @@ func _show_menu() -> void:
 	layer = CanvasLayer.new()
 	add_child(layer)
 	var root := Control.new()
-	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	layer.add_child(root)
+	root.size = get_viewport().get_visible_rect().size
 	cur = null
 	var bg := ColorRect.new()
 	bg.color = Color("1a2030")

@@ -114,8 +114,15 @@ func _s() -> Node:
 
 # ============================================================ ПОБУДОВА
 
+func _fit() -> void:
+	position = Vector2.ZERO
+	size = get_viewport_rect().size
+
+
 func build_ui() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_preset(Control.PRESET_TOP_LEFT)
+	_fit()
+	get_viewport().size_changed.connect(_fit)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var th := Theme.new()
 	th.default_font_size = 22
@@ -291,6 +298,8 @@ func build_ui() -> void:
 # ============================================================ ОНОВЛЕННЯ
 
 func refresh() -> void:
+	if size != get_viewport_rect().size:
+		_fit()
 	var s: Node = _s()
 	if s == null:
 		return

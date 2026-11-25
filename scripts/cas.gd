@@ -19,7 +19,8 @@ var rng := RandomNumberGenerator.new()
 
 func _ready() -> void:
 	rng.randomize()
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_preset(Control.PRESET_TOP_LEFT)
+	size = get_viewport().get_visible_rect().size
 	_randomize_info("f" if rng.randf() < 0.5 else "m")
 	_build()
 	_rebuild_sim()
