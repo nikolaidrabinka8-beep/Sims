@@ -54,6 +54,11 @@ jobs:
       - name: Import project
         run: godot --headless --verbose --import || true
 
+      - name: Smoke test
+        run: |
+          godot --headless --quit-after 1500 -- --smoke 2>&1 | tee smoke.log || true
+          grep -E "SCRIPT ERROR|ERROR|SMOKE" smoke.log | head -60
+
       - name: Export APK
         run: |
           mkdir -p build/android

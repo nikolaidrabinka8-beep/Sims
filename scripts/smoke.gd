@@ -1,0 +1,54 @@
+extends Node
+## Димовий тест для CI: запускає гру без UI, виконує дії, виходить.
+
+const Data = preload("res://scripts/data.gd")
+
+var game: Node3D
+var t := 0.0
+var step := 0
+
+
+func run(g: Node3D) -> void:
+	game = g
+	print("SMOKE start")
+
+
+func _process(dt: float) -> void:
+	if game == null:
+		return
+	t += dt
+	var s: Node3D = game.cur_sim()
+	if step == 0 and t > 1.0:
+		step = 1
+		game.speed_idx = 3
+		var n := 0
+		for f in game.world.furn:
+			for a in Data.furn_actions(f.id):
+				if n < 6:
+					game.command_action(s, str(a), f)
+					n += 1
+		print("SMOKE queued %d actions, furniture %d" % [n, game.world.furn.size()])
+		game.hud.show_sim_info()
+		game.hud.show_career()
+		game.hud.show_neighbors()
+		game.hud.open_shop()
+		game.hud.show_settings()
+		game.hud.show_outfit(s)
+	if step == 1 and t > 3.0:
+		step = 2
+		game.invite_neighbor("Леся", false)
+		game.choose_career(s, "cooking")
+		game.set_mode("build")
+		for tool in ["room", "wall", "floor", "door", "window", "arch", "paint", "erase"]:
+			game.set_tool(tool)
+		game.set_mode("buy")
+		game.start_place("sofa_1")
+		game.rotate_place()
+		game.confirm_place()
+		game.cancel_place()
+		game.set_mode("live")
+	if step == 2 and t > 12.0:
+		step = 3
+		game.save_game()
+		print("SMOKE ok day=%d money=%d" % [game.day(), game.money])
+		get_tree().quit()

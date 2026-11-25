@@ -23,6 +23,10 @@ func _ready() -> void:
 	sfx = SfxScript.new()
 	add_child(sfx)
 	settings.apply(get_viewport())
+	if OS.get_cmdline_user_args().has("--smoke"):
+		pending_type = "house"
+		_start_game(true, {"name": "Тест", "gender": "f", "skin": 1, "hair": 2, "style": 1, "beard": 0, "head": 0, "shirt": 1, "pants": 1, "traits": ["active", "neat"], "asp": "chef"})
+		return
 	_show_menu()
 
 
@@ -213,6 +217,11 @@ func _start_game(new_game: bool, info: Dictionary) -> void:
 	game.exit_to_menu.connect(_show_menu)
 	game.new_sim_requested.connect(_on_new_sim)
 	game.start(new_game, pending_type, info, sfx, settings)
+	if OS.get_cmdline_user_args().has("--smoke"):
+		var sm := Node.new()
+		sm.set_script(preload("res://scripts/smoke.gd"))
+		add_child(sm)
+		sm.run(game)
 
 
 func _on_new_sim() -> void:
