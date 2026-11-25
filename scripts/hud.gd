@@ -177,16 +177,17 @@ func build_ui() -> void:
 	add_child(tr)
 	walls_btn = _btn(tr, "Стіни: повні", _on_walls, 0.0, 54.0, 18)
 	_btn(tr, "Меню", _open_menu, 110.0, 54.0, 22)
-	# праворуч: режими
-	var rc := VBoxContainer.new()
-	rc.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
+	# праворуч знизу: режими
+	var rc := HBoxContainer.new()
+	rc.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	rc.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	rc.grow_vertical = Control.GROW_DIRECTION_BOTH
+	rc.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	rc.offset_right = -12
-	rc.add_theme_constant_override("separation", 10)
+	rc.offset_bottom = -10
+	rc.add_theme_constant_override("separation", 8)
 	add_child(rc)
 	for m in [["live", "Жити"], ["build", "Будувати"], ["buy", "Купити"]]:
-		var mb := _btn(rc, str(m[1]), _on_mode.bind(str(m[0])), 140.0, 64.0, 24)
+		var mb := _btn(rc, str(m[1]), _on_mode.bind(str(m[0])), 150.0, 56.0, 22)
 		mode_btns[m[0]] = mb
 	# ліворуч знизу: швидкі панелі
 	var bl := HBoxContainer.new()
@@ -203,7 +204,7 @@ func build_ui() -> void:
 	var bc := VBoxContainer.new()
 	bc.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	bc.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	bc.offset_bottom = -10
+	bc.offset_bottom = -76
 	bc.alignment = BoxContainer.ALIGNMENT_END
 	bc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(bc)
@@ -274,7 +275,7 @@ func build_ui() -> void:
 	popup.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	popup.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	popup.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	popup.offset_bottom = -120
+	popup.offset_bottom = -90
 	popup.visible = false
 	add_child(popup)
 	var pm := MarginContainer.new()

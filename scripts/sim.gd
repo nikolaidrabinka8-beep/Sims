@@ -18,6 +18,8 @@ var parts: Dictionary = {}
 var tile := Vector2i(0, 0)
 var pose := "stand"
 var phase := 0.0
+var model_root: Node3D
+var sm := {}
 var path: Array = []
 var queue: Array = []
 var cur: Dictionary = {}
@@ -98,6 +100,8 @@ func _build_model() -> void:
 	var root := _scene(str(info["gender"])).instantiate() as Node3D
 	root.set_meta("model", true)
 	add_child(root)
+	model_root = root
+	sm.clear()
 	parts.clear()
 	for k in ["torso", "head", "armL", "armR", "legL", "legR"]:
 		parts[k] = root.find_child("part_" + k, true, false)
@@ -615,6 +619,10 @@ func _animate(sdt: float) -> void:
 	var hx := 0.0
 	var ty := 0.0
 	var lift := 0.0
+	var lean := 0.0
+	var roll := 0.0
+	var yaw := 0.0
+	var hy := 0.0
 	rotation.x = 0.0
 	match p:
 		"walk":
@@ -624,6 +632,10 @@ func _animate(sdt: float) -> void:
 			la = -s * 0.5
 			ra = s * 0.5
 			lift = absf(s) * 0.03
+			lean = 0.07
+			roll = s * 0.05
+			yaw = s * 0.1
+			hy = -s * 0.1
 		"sit":
 			lla = -1.3
 			lra = -1.3
@@ -657,36 +669,54 @@ func _animate(sdt: float) -> void:
 			la = -1.0
 			ra = -0.9 + sin(phase * 9.0) * 0.35
 			ty = sin(phase * 3.0) * 0.1
+			lean = 0.1
 		"dance":
 			la = -2.4 + sin(phase * 5.0) * 0.5
 			ra = -2.4 - sin(phase * 5.0) * 0.5
 			lla = sin(phase * 5.0) * 0.4
 			lra = -sin(phase * 5.0) * 0.4
 			ty = sin(phase * 2.5) * 0.35
+			roll = sin(phase * 2.5) * 0.12
+			yaw = sin(phase * 2.5) * 0.25
 			lift = absf(sin(phase * 5.0)) * 0.08
 		"workout":
 			var w := 0.5 + 0.5 * sin(phase * 4.5)
 			la = -2.6 * w
 			ra = -2.6 * w
 			lift = absf(sin(phase * 4.5)) * 0.06
+			lean = 0.12 * w
 		"talk":
 			ra = -0.7 + sin(phase * 4.0) * 0.45
 			la = -0.2 + sin(phase * 3.3 + 1.0) * 0.2
 			hx = sin(phase * 2.0) * 0.08
+			hy = sin(phase * 1.3) * 0.2
+			yaw = sin(phase * 1.3) * 0.08
 		_:
 			hx = 0.0
 			la = 0.0
 			ra = 0.0
 			tl.scale.y = 1.0 + sin(phase * 1.6) * 0.006
+			hy = sin(phase * 0.45) * 0.35 * maxf(0.0, sin(phase * 0.17))
+			la = sin(phase * 1.6) * 0.03
+			ra = -sin(phase * 1.6) * 0.03
 	if p != "sit" and p != "sleep":
 		if not (cur.get("state", "") == "enter" or cur.get("state", "") == "exit"):
 			position.y = lift
-	al.rotation.x = la
-	ar.rotation.x = ra
-	ll.rotation.x = lla
-	lr.rotation.x = lra
-	hd.rotation.x = hx
-	tl.rotation.y = ty
+	var k := minf(1.0, sdt * 12.0)
+	var tg := {"la": la, "ra": ra, "lla": lla, "lra": lra, "hx": hx, "ty": ty, "lean": lean, "roll": roll, "yaw": yaw, "hy": hy}
+	for key in tg:
+		sm[key] = lerpf(float(sm.get(key, 0.0)), float(tg[key]), k)
+	al.rotation.x = float(sm["la"])
+	ar.rotation.x = float(sm["ra"])
+	ll.rotation.x = float(sm["lla"])
+	lr.rotation.x = float(sm["lra"])
+	hd.rotation.x = float(sm["hx"])
+	hd.rotation.y = float(sm["hy"])
+	tl.rotation.y = float(sm["ty"])
+	if model_root != null:
+		model_root.rotation.x = float(sm["lean"])
+		model_root.rotation.z = float(sm["roll"])
+		model_root.rotation.y = float(sm["yaw"])
 	if ring != null:
 		ring.position.y = 0.04 - position.y
 
