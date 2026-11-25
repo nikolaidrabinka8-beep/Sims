@@ -214,39 +214,39 @@ func _fill() -> void:
 	_lbl("Тон шкіри")
 	var r1 := _row()
 	for i in Data.SKIN_TONES.size():
-		_swatch(r1, Data.SKIN_TONES[i], _set.bind("skin", i), int(info["skin"]) == i)
+		_swatch(r1, Data.SKIN_TONES[i], _setv.bind("skin", i), int(info["skin"]) == i)
 	_lbl("Зачіска")
 	var r2 := _row()
 	if g == "m":
-		_chip(r2, "Лисий", _set.bind("style", 0), int(info["style"]) == 0)
-		_chip(r2, "Волосся", _set.bind("style", 1), int(info["style"]) == 1)
+		_chip(r2, "Лисий", _setv.bind("style", 0), int(info["style"]) == 0)
+		_chip(r2, "Волосся", _setv.bind("style", 1), int(info["style"]) == 1)
 	else:
-		_chip(r2, "Без", _set.bind("style", 0), int(info["style"]) == 0)
-		_chip(r2, "Каре", _set.bind("style", 1), int(info["style"]) == 1)
-		_chip(r2, "Коротка", _set.bind("style", 2), int(info["style"]) == 2)
-		_chip(r2, "Хвіст", _set.bind("style", 3), int(info["style"]) == 3)
+		_chip(r2, "Без", _setv.bind("style", 0), int(info["style"]) == 0)
+		_chip(r2, "Каре", _setv.bind("style", 1), int(info["style"]) == 1)
+		_chip(r2, "Коротка", _setv.bind("style", 2), int(info["style"]) == 2)
+		_chip(r2, "Хвіст", _setv.bind("style", 3), int(info["style"]) == 3)
 	_lbl("Колір волосся")
 	var r3 := _row()
 	for i in Data.HAIR_COLORS.size():
-		_swatch(r3, Data.HAIR_COLORS[i], _set.bind("hair", i), int(info["hair"]) == i)
+		_swatch(r3, Data.HAIR_COLORS[i], _setv.bind("hair", i), int(info["hair"]) == i)
 	if g == "m":
 		_lbl("Борода")
 		var r4 := _row()
 		var bn := ["Немає", "Борідка", "Повна", "Вуса"]
 		for i in 4:
-			_chip(r4, bn[i], _set.bind("beard", i), int(info["beard"]) == i)
+			_chip(r4, bn[i], _setv.bind("beard", i), int(info["beard"]) == i)
 	_lbl("Головний убір")
 	var r5 := _row()
-	_chip(r5, "Немає", _set.bind("head", 0), int(info["head"]) == 0)
-	_chip(r5, "Кепка" if g == "m" else "Капелюх", _set.bind("head", 1), int(info["head"]) == 1)
+	_chip(r5, "Немає", _setv.bind("head", 0), int(info["head"]) == 0)
+	_chip(r5, "Кепка" if g == "m" else "Капелюх", _setv.bind("head", 1), int(info["head"]) == 1)
 	_lbl("Сорочка")
 	var r6 := _row()
 	for i in Data.SHIRT_COLORS.size():
-		_swatch(r6, Data.SHIRT_COLORS[i], _set.bind("shirt", i), int(info["shirt"]) == i)
+		_swatch(r6, Data.SHIRT_COLORS[i], _setv.bind("shirt", i), int(info["shirt"]) == i)
 	_lbl("Штани")
 	var r7 := _row()
 	for i in Data.PANTS_COLORS.size():
-		_swatch(r7, Data.PANTS_COLORS[i], _set.bind("pants", i), int(info["pants"]) == i)
+		_swatch(r7, Data.PANTS_COLORS[i], _setv.bind("pants", i), int(info["pants"]) == i)
 	_lbl("Риси характеру (оберіть 2)")
 	var r8 := _row()
 	var tr: Array = info["traits"]
@@ -261,13 +261,13 @@ func _fill() -> void:
 	_lbl("Життєва мрія")
 	var r9 := _row()
 	for k in Data.ASPIRATIONS:
-		_chip(r9, str(Data.ASPIRATIONS[k]["name"]), _set.bind("asp", str(k)), str(info["asp"]) == str(k))
+		_chip(r9, str(Data.ASPIRATIONS[k]["name"]), _setv.bind("asp", str(k)), str(info["asp"]) == str(k))
 	var ad := _lbl("Мета: " + str(Data.ASPIRATIONS[str(info["asp"])]["desc"]), Color("c8d0e0"), 19)
 	ad.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	ad.custom_minimum_size = Vector2(760, 0)
 
 
-func _set(key: String, v: Variant) -> void:
+func _setv(key: String, v: Variant) -> void:
 	info[key] = v
 	_rebuild_sim()
 	_fill()
