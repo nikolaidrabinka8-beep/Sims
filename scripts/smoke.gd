@@ -27,6 +27,7 @@ func _process(dt: float) -> void:
 				if n < 6:
 					game.command_action(s, str(a), f)
 					n += 1
+		print("SMOKE skeleton=%s bones=%d" % [str(s.skel != null), s.skel.get_bone_count() if s.skel != null else 0])
 		print("SMOKE queued %d actions, furniture %d" % [n, game.world.furn.size()])
 		game.hud.show_sim_info()
 		game.hud.show_career()
