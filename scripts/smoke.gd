@@ -47,6 +47,16 @@ func _process(dt: float) -> void:
 		game.rotate_place()
 		game.confirm_place()
 		game.cancel_place()
+		for hf in game.world.furn:
+			if hf.id == "table" or hf.id == "desk" or hf.id == "nightstand":
+				var tl: Vector2i = Vector2i(hf.x0, hf.z0)
+				for sl in 4:
+					if game.world.can_place("kitem_4", tl.x, tl.y, 0, null, sl):
+						game.world.place("kitem_4", tl.x, tl.y, 0, Color.WHITE, sl)
+				print("SMOKE stacked on %s: %d tops" % [hf.id, game.world.tops.size()])
+				break
+		game.world.set_floor(Vector2i(2, 2), "wood")
+		game.world.rebuild_floors()
 		game.set_mode("live")
 	if step == 2 and t > 12.0:
 		step = 3

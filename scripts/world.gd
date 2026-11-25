@@ -16,7 +16,12 @@ const FLOOR_TYPES := {
 	"lawn": {"name": "Двір", "color": Color("a89a78"), "price": 3},
 }
 const WALL_COLORS := [Color("efe6d6"), Color("d9c7a3"), Color("b8d0e0"), Color("c9e0c0"), Color("e0b8b8"), Color("9a8ab8"), Color("6a7a8a"), Color("2f3a4a")]
-const SURFACE := {"table": 0.75, "desk": 0.75, "counter": 0.9, "ktable_1": 0.9}
+const SURFACE := {"table": 0.75, "desk": 0.75, "counter": 0.9, "ktable_1": 0.9, "nightstand": 0.61, "dresser": 1.06,
+	"cabinet_2": 0.82, "cabinet_3": 0.65, "cabinet_4": 0.43, "shelf_1": 1.2, "shelf_2": 0.9, "shelf_3": 0.92, "tv": 0.55}
+const FOUND_H := 0.2
+const SLOT_OFF := 0.22
+const SMALL_PREFIX := ["books_", "kitem_", "prop_", "planter_", "lamp_", "pillow_", "music_1", "music_2", "music_3", "bath_1", "bath_2", "bath_3", "bath_6", "med_1", "med_3", "med_4", "gym_3", "gym_5", "shelf_4"]
+const SMALL_IDS := ["plant", "plant2", "table_lamp"]
 
 var floors := {}
 var edges := {}
@@ -145,6 +150,29 @@ func set_floor(t: Vector2i, type: String) -> void:
 var _floors_dirty := false
 
 
+func _quad(st: SurfaceTool, p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3, outward: Vector3) -> void:
+	var n := (p1 - p0).cross(p2 - p0)
+	var idx: Array = [0, 2, 1, 0, 3, 2] if n.dot(outward) > 0.0 else [0, 1, 2, 0, 2, 3]
+	var v := [p0, p1, p2, p3]
+	for i in idx:
+		st.set_normal(outward)
+		st.add_vertex(v[i])
+
+
+func _sbox(st: SurfaceTool, a: Vector3, b: Vector3) -> void:
+	var x0: float = minf(a.x, b.x)
+	var x1: float = maxf(a.x, b.x)
+	var y0: float = minf(a.y, b.y)
+	var y1: float = maxf(a.y, b.y)
+	var z0: float = minf(a.z, b.z)
+	var z1: float = maxf(a.z, b.z)
+	_quad(st, Vector3(x0, y1, z0), Vector3(x0, y1, z1), Vector3(x1, y1, z1), Vector3(x1, y1, z0), Vector3.UP)
+	_quad(st, Vector3(x0, y0, z0), Vector3(x1, y0, z0), Vector3(x1, y1, z0), Vector3(x0, y1, z0), Vector3.FORWARD)
+	_quad(st, Vector3(x0, y0, z1), Vector3(x1, y0, z1), Vector3(x1, y1, z1), Vector3(x0, y1, z1), Vector3.BACK)
+	_quad(st, Vector3(x0, y0, z0), Vector3(x0, y0, z1), Vector3(x0, y1, z1), Vector3(x0, y1, z0), Vector3.LEFT)
+	_quad(st, Vector3(x1, y0, z0), Vector3(x1, y0, z1), Vector3(x1, y1, z1), Vector3(x1, y1, z0), Vector3.RIGHT)
+
+
 func rebuild_floors() -> void:
 	_floors_dirty = false
 	for k in floor_mi:
@@ -162,10 +190,8 @@ func rebuild_floors() -> void:
 		for t in by[ty]:
 			var x0 := float((t as Vector2i).x)
 			var z0 := float((t as Vector2i).y)
-			var v := [Vector3(x0, 0.03, z0), Vector3(x0 + 1, 0.03, z0), Vector3(x0 + 1, 0.03, z0 + 1), Vector3(x0, 0.03, z0 + 1)]
-			for idx in [0, 2, 1, 0, 3, 2]:
-				st.set_normal(Vector3.UP)
-				st.add_vertex(v[idx])
+			var y := base_h(t) + 0.01 if ty != "lawn" else 0.03
+			_quad(st, Vector3(x0, y, z0), Vector3(x0 + 1, y, z0), Vector3(x0 + 1, y, z0 + 1), Vector3(x0, y, z0 + 1), Vector3.UP)
 		var mi := MeshInstance3D.new()
 		mi.mesh = st.commit()
 		var def: Dictionary = FLOOR_TYPES[ty]
@@ -173,6 +199,69 @@ func rebuild_floors() -> void:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		floor_root.add_child(mi)
 		floor_mi[ty] = mi
+	# фундамент: боки + сходинки біля дверей
+	var fs := SurfaceTool.new()
+	fs.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var any := false
+	var dirs := [Vector2i(0, -1), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(1, 0)]
+	for t in floors:
+		var tt: Vector2i = t
+		if base_h(tt) <= 0.0:
+			continue
+		any = true
+		var x0 := float(tt.x)
+		var z0 := float(tt.y)
+		var h := FOUND_H
+		for d: Vector2i in dirs:
+			if base_h(tt + d) > 0.0:
+				continue
+			if d == Vector2i(0, -1):
+				_quad(fs, Vector3(x0, 0, z0), Vector3(x0 + 1, 0, z0), Vector3(x0 + 1, h, z0), Vector3(x0, h, z0), Vector3.FORWARD)
+			elif d == Vector2i(0, 1):
+				_quad(fs, Vector3(x0, 0, z0 + 1), Vector3(x0 + 1, 0, z0 + 1), Vector3(x0 + 1, h, z0 + 1), Vector3(x0, h, z0 + 1), Vector3.BACK)
+			elif d == Vector2i(-1, 0):
+				_quad(fs, Vector3(x0, 0, z0), Vector3(x0, 0, z0 + 1), Vector3(x0, h, z0 + 1), Vector3(x0, h, z0), Vector3.LEFT)
+			else:
+				_quad(fs, Vector3(x0 + 1, 0, z0), Vector3(x0 + 1, 0, z0 + 1), Vector3(x0 + 1, h, z0 + 1), Vector3(x0 + 1, h, z0), Vector3.RIGHT)
+	for k in edges:
+		var ed: Dictionary = edges[k]
+		if str(ed["type"]) != "door" and str(ed["type"]) != "arch":
+			continue
+		var key: Vector3i = k
+		var ta: Vector2i
+		var tb: Vector2i
+		if key.y == 0:
+			ta = Vector2i(key.x, key.z - 1)
+			tb = Vector2i(key.x, key.z)
+		else:
+			ta = Vector2i(key.x - 1, key.z)
+			tb = Vector2i(key.x, key.z)
+		var fa := base_h(ta) > 0.0
+		var fb := base_h(tb) > 0.0
+		if fa == fb:
+			continue
+		any = true
+		var sgn := 1.0 if fa else -1.0
+		if key.y == 0:
+			var zl := float(key.z)
+			var xa := float(key.x) + 0.1
+			var xb := float(key.x) + 0.9
+			_sbox(fs, Vector3(xa, 0.0, zl), Vector3(xb, 0.14, zl + 0.3 * sgn))
+			_sbox(fs, Vector3(xa, 0.0, zl + 0.3 * sgn), Vector3(xb, 0.07, zl + 0.6 * sgn))
+		else:
+			var xl := float(key.x)
+			var za := float(key.z) + 0.1
+			var zb := float(key.z) + 0.9
+			_sbox(fs, Vector3(xl, 0.0, za), Vector3(xl + 0.3 * sgn, 0.14, zb))
+			_sbox(fs, Vector3(xl + 0.3 * sgn, 0.0, za), Vector3(xl + 0.6 * sgn, 0.07, zb))
+	if any:
+		var fm := MeshInstance3D.new()
+		fm.mesh = fs.commit()
+		fm.material_override = mat(Color("9d9a92"), 0.9)
+		floor_root.add_child(fm)
+		floor_mi["_foundation"] = fm
+	for f: Furn in furn:
+		_position_node(f)
 
 
 # ============================================================ СТІНИ
@@ -286,19 +375,63 @@ func tiles_of(f: Furn) -> Array:
 
 
 func is_small(id: String) -> bool:
-	var inf: Dictionary = Catalog.info(id)
-	return float(inf["w"]) * float(inf["d"]) <= 0.5 and float(inf["h"]) <= 0.8 and not id.begins_with("chair") and id != "chair"
+	if SMALL_IDS.has(id):
+		return true
+	for p in SMALL_PREFIX:
+		if id.begins_with(p):
+			return true
+	return false
 
 
 func surface_h(id: String) -> float:
 	if SURFACE.has(id):
 		return float(SURFACE[id])
-	if id == "nightstand" or id == "dresser" or id.begins_with("cabinet"):
-		return float(Catalog.info(id)["h"])
 	return -1.0
 
 
-func can_place(id: String, x0: int, z0: int, rot: int, ignore: Furn = null) -> bool:
+func base_h(t: Vector2i) -> float:
+	if floors.has(t) and str(floors[t]) != "lawn":
+		return FOUND_H
+	return 0.0
+
+
+func slot_pos(slot: int) -> Vector2:
+	return Vector2(float(slot % 2) * 2.0 - 1.0, float(slot / 2) * 2.0 - 1.0) * SLOT_OFF
+
+
+func free_slot(t: Vector2i, fx: float, fz: float, ignore: Furn) -> int:
+	var pref := (1 if fx >= 0.5 else 0) + (2 if fz >= 0.5 else 0)
+	var best := -1
+	var bd := 1e9
+	for sl in 4:
+		var o: Variant = tops.get(Vector3i(t.x, t.y, sl))
+		if o != null and o != ignore:
+			continue
+		var sp := slot_pos(sl)
+		var d := Vector2(fx - 0.5, fz - 0.5).distance_to(sp)
+		if sl == pref:
+			d -= 1.0
+		if d < bd:
+			bd = d
+			best = sl
+	return best
+
+
+func _tile_tops(t: Vector2i, ignore: Furn) -> bool:
+	for sl in 4:
+		var o: Variant = tops.get(Vector3i(t.x, t.y, sl))
+		if o != null and o != ignore:
+			return true
+	return false
+
+
+func _erase_tops(f: Furn) -> void:
+	for k in tops.keys():
+		if tops[k] == f:
+			tops.erase(k)
+
+
+func can_place(id: String, x0: int, z0: int, rot: int, ignore: Furn = null, slot := -2) -> bool:
 	var fp := footprint(id, rot)
 	if x0 < 0 or z0 < 0 or x0 + fp.x > GW or z0 + fp.y > GH:
 		return false
@@ -306,13 +439,18 @@ func can_place(id: String, x0: int, z0: int, rot: int, ignore: Furn = null) -> b
 		var t := Vector2i(x0, z0)
 		if occ.has(t) and occ[t] != ignore:
 			var host: Furn = occ[t]
-			return surface_h(host.id) >= 0.0 and not (tops.has(t) and tops[t] != ignore)
+			if surface_h(host.id) < 0.0:
+				return false
+			if slot >= 0:
+				var o: Variant = tops.get(Vector3i(t.x, t.y, slot))
+				return o == null or o == ignore
+			return free_slot(t, 0.5, 0.5, ignore) >= 0
 	for z in range(z0, z0 + fp.y):
 		for x in range(x0, x0 + fp.x):
 			var t := Vector2i(x, z)
 			if occ.has(t) and occ[t] != ignore:
 				return false
-			if tops.has(t) and tops[t] != ignore:
+			if _tile_tops(t, ignore):
 				return false
 			if x + 1 < x0 + fp.x and edge_blocks(t, Vector2i(x + 1, z)):
 				return false
@@ -341,7 +479,7 @@ func apply_tint(node: Node, c: Color) -> void:
 		apply_tint(ch, c)
 
 
-func place(id: String, x0: int, z0: int, rot: int, tint: Color = Color.WHITE) -> Furn:
+func place(id: String, x0: int, z0: int, rot: int, tint: Color = Color.WHITE, slot := -1) -> Furn:
 	var fp := footprint(id, rot)
 	var f := Furn.new()
 	f.id = id
@@ -361,7 +499,8 @@ func place(id: String, x0: int, z0: int, rot: int, tint: Color = Color.WHITE) ->
 		var host: Furn = occ[t0]
 		f.host = host
 		f.y = maxf(surface_h(host.id), 0.0)
-		tops[t0] = f
+		f.slot = slot if slot >= 0 else maxi(free_slot(t0, 0.5, 0.5, null), 0)
+		tops[Vector3i(t0.x, t0.y, f.slot)] = f
 	else:
 		for t in tiles_of(f):
 			occ[t] = f
@@ -374,7 +513,10 @@ func place(id: String, x0: int, z0: int, rot: int, tint: Color = Color.WHITE) ->
 
 func _position_node(f: Furn) -> void:
 	var n: Node3D = f.node
-	n.position = Vector3(float(f.x0) + float(f.nx) / 2.0, f.y, float(f.z0) + float(f.nz) / 2.0)
+	var off := Vector2.ZERO
+	if f.host != null and f.slot >= 0:
+		off = slot_pos(f.slot)
+	n.position = Vector3(float(f.x0) + float(f.nx) / 2.0 + off.x, f.y + base_h(Vector2i(f.x0, f.z0)), float(f.z0) + float(f.nz) / 2.0 + off.y)
 	n.rotation.y = float(f.rot) * PI / 2.0
 
 
@@ -382,8 +524,7 @@ func remove(f: Furn) -> void:
 	for t in tiles_of(f):
 		if occ.has(t) and occ[t] == f:
 			occ.erase(t)
-		if tops.has(t) and tops[t] == f:
-			tops.erase(t)
+	_erase_tops(f)
 	# предмети на цьому столі
 	var del: Array = []
 	for g: Furn in furn:
@@ -399,12 +540,19 @@ func remove(f: Furn) -> void:
 	nav_dirty = true
 
 
-func move_to(f: Furn, x0: int, z0: int, rot: int) -> void:
+func move_to(f: Furn, x0: int, z0: int, rot: int, slot := -1) -> void:
+	var ox := f.x0
+	var oz := f.z0
+	var orot := f.rot
 	for t in tiles_of(f):
 		if occ.has(t) and occ[t] == f:
 			occ.erase(t)
-		if tops.has(t) and tops[t] == f:
-			tops.erase(t)
+	_erase_tops(f)
+	var kids: Array = []
+	for g: Furn in furn:
+		if g.host == f:
+			kids.append(g)
+			_erase_tops(g)
 	var fp := footprint(str(f.id), rot)
 	f.x0 = x0
 	f.z0 = z0
@@ -412,23 +560,34 @@ func move_to(f: Furn, x0: int, z0: int, rot: int) -> void:
 	f.nx = fp.x
 	f.nz = fp.y
 	f.host = null
+	f.slot = -1
 	f.y = 0.0
 	var t0 := Vector2i(x0, z0)
 	if fp.x == 1 and fp.y == 1 and is_small(str(f.id)) and occ.has(t0):
 		var host: Furn = occ[t0]
 		f.host = host
 		f.y = maxf(surface_h(str(host.id)), 0.0)
-		tops[t0] = f
+		f.slot = slot if slot >= 0 else maxi(free_slot(t0, 0.5, 0.5, f), 0)
+		tops[Vector3i(t0.x, t0.y, f.slot)] = f
 	else:
 		for t in tiles_of(f):
 			occ[t] = f
 	_position_node(f)
-	for g: Furn in furn:
-		if g.host == f:
-			g.x0 = x0
-			g.z0 = z0
-			_position_node(g)
-	nav_dirty = true
+	var ht: Array = tiles_of(f)
+	var n := 0
+	for g in kids:
+		if rot == orot:
+			g.x0 += x0 - ox
+			g.z0 += z0 - oz
+		else:
+			var tt: Vector2i = ht[n % ht.size()]
+			g.x0 = tt.x
+			g.z0 = tt.y
+			g.slot = maxi(free_slot(tt, 0.5, 0.5, g), 0)
+			n += 1
+		tops[Vector3i(g.x0, g.z0, g.slot)] = g
+		g.y = maxf(surface_h(str(f.id)), 0.0)
+		_position_node(g)
 
 
 func recolor(f: Furn, c: Color) -> void:
@@ -470,8 +629,10 @@ func set_night(n: float) -> void:
 
 
 func furn_at(t: Vector2i) -> Furn:
-	if tops.has(t):
-		return tops[t]
+	for sl in 4:
+		var o: Variant = tops.get(Vector3i(t.x, t.y, sl))
+		if o != null:
+			return o as Furn
 	if occ.has(t):
 		return occ[t]
 	return null
@@ -622,7 +783,7 @@ func to_dict() -> Dictionary:
 		ed.append([(k as Vector3i).x, (k as Vector3i).y, (k as Vector3i).z, edges[k]["type"], edges[k]["col"]])
 	var fu: Array = []
 	for f: Furn in furn:
-		fu.append([f.id, f.x0, f.z0, f.rot, f.tint.to_html()])
+		fu.append([f.id, f.x0, f.z0, f.rot, f.tint.to_html(), f.slot])
 	return {"floors": fl, "edges": ed, "furn": fu, "walls_mode": walls_mode}
 
 
@@ -662,7 +823,7 @@ func from_dict(d: Dictionary) -> void:
 			if (pass_i == 0) == small:
 				continue
 			if ResourceLoader.exists("res://assets/models/furniture.glb") or Catalog.ITEMS.has(id):
-				place(id, int(a[1]), int(a[2]), int(a[3]), Color(str(a[4])))
+				place(id, int(a[1]), int(a[2]), int(a[3]), Color(str(a[4])), int(a[5]) if a.size() > 5 else -1)
 	rebuild_floors()
 	nav_dirty = true
 

@@ -619,7 +619,7 @@ func _furn_move(f: Furn) -> void:
 func _furn_rot(f: Furn) -> void:
 	var nr := (f.rot + 1) % 4
 	if game.world.can_place(f.id, f.x0, f.z0, nr, f):
-		game.world.move_to(f, f.x0, f.z0, nr)
+		game.world.move_to(f, f.x0, f.z0, nr, f.slot)
 		game.world.show_sel(f)
 	else:
 		toast("Немає місця для повороту")

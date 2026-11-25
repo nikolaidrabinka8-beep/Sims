@@ -59,6 +59,9 @@ var moved := false
 # розстановка
 var placing := ""
 var place_move: Furn = null
+var place_fx := 0.5
+var place_fz := 0.5
+var place_slot := -2
 var place_rot := 0
 var place_x := 0
 var place_z := 0
@@ -886,6 +889,8 @@ func _ghost_to(p: Vector2) -> void:
 	var fp := world.footprint(placing, place_rot)
 	place_x = clampi(roundi(v.x - float(fp.x) / 2.0), 0, World.GW - fp.x)
 	place_z = clampi(roundi(v.z - float(fp.y) / 2.0), 0, World.GH - fp.y)
+	place_fx = clampf(v.x - float(place_x), 0.0, 0.999)
+	place_fz = clampf(v.z - float(place_z), 0.0, 0.999)
 	_update_ghost()
 
 
@@ -895,13 +900,19 @@ func _update_ghost() -> void:
 	var fp := world.footprint(placing, place_rot)
 	place_x = clampi(place_x, 0, World.GW - fp.x)
 	place_z = clampi(place_z, 0, World.GH - fp.y)
-	place_ok = world.can_place(placing, place_x, place_z, place_rot, place_move)
-	var y := 0.0
 	var t0 := Vector2i(place_x, place_z)
-	if fp.x == 1 and fp.y == 1 and world.is_small(placing) and world.occ.has(t0) and place_ok:
+	place_slot = -2
+	var stack_try: bool = fp.x == 1 and fp.y == 1 and world.is_small(placing) and world.occ.has(t0) and world.occ[t0] != place_move
+	if stack_try:
+		place_slot = world.free_slot(t0, place_fx, place_fz, place_move)
+	place_ok = world.can_place(placing, place_x, place_z, place_rot, place_move, place_slot)
+	var y := world.base_h(t0)
+	var off := Vector2.ZERO
+	if stack_try and place_ok:
 		var host: Furn = world.occ[t0]
-		y = maxf(world.surface_h(host.id), 0.0)
-	ghost.position = Vector3(float(place_x) + float(fp.x) / 2.0, y, float(place_z) + float(fp.y) / 2.0)
+		y += maxf(world.surface_h(host.id), 0.0)
+		off = world.slot_pos(place_slot)
+	ghost.position = Vector3(float(place_x) + float(fp.x) / 2.0 + off.x, y, float(place_z) + float(fp.y) / 2.0 + off.y)
 	ghost.rotation.y = float(place_rot) * PI / 2.0
 	var price := int(Catalog.info(placing)["price"])
 	var afford := place_move != null or money >= price
@@ -931,14 +942,14 @@ func confirm_place() -> void:
 		return
 	var id := placing
 	if place_move != null:
-		world.move_to(place_move, place_x, place_z, place_rot)
+		world.move_to(place_move, place_x, place_z, place_rot, place_slot)
 		world.show_sel(place_move)
 		cancel_place()
 		return
 	var price := int(Catalog.info(id)["price"])
 	if not spend(price):
 		return
-	world.place(id, place_x, place_z, place_rot, place_tint)
+	world.place(id, place_x, place_z, place_rot, place_tint, place_slot)
 	if sfx != null:
 		sfx.play("place")
 	_update_ghost()

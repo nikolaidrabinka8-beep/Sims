@@ -715,6 +715,9 @@ func _animate(sdt: float) -> void:
 	if p != "sit" and p != "sleep":
 		if not (cur.get("state", "") == "enter" or cur.get("state", "") == "exit"):
 			position.y = lift
+	if model_root != null and ctx != null:
+		var tgt: float = float(ctx.world.base_h(Vector2i(floori(position.x), floori(position.z))))
+		model_root.position.y = lerpf(model_root.position.y, tgt, minf(1.0, sdt * 10.0))
 	var k := minf(1.0, sdt * 12.0)
 	var tg := {"la": la, "ra": ra, "lla": lla, "lra": lra, "hx": hx, "ty": ty, "lean": lean, "roll": roll, "yaw": yaw, "hy": hy}
 	for key in tg:
@@ -740,7 +743,7 @@ func _animate(sdt: float) -> void:
 	_bp("Neck", Basis(Vector3.UP, float(sm["hy"]) * 0.5) * Basis(Vector3.RIGHT, float(sm["hx"]) * 0.5))
 	_bp("Head", Basis(Vector3.UP, float(sm["hy"]) * 0.5) * Basis(Vector3.RIGHT, float(sm["hx"]) * 0.5))
 	if ring != null:
-		ring.position.y = 0.04 - position.y
+		ring.position.y = 0.04 - position.y + (model_root.position.y if model_root != null else 0.0)
 
 
 func set_selected(on: bool) -> void:

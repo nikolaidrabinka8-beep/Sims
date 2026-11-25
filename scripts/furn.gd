@@ -11,4 +11,5 @@ var tint: Color = Color.WHITE
 var node: Node3D = null
 var host: RefCounted = null
 var y: float = 0.0
+var slot: int = -1
 var user: Object = null
