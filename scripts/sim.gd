@@ -812,6 +812,213 @@ func _animate(sdt: float) -> void:
 			hy = sin(phase * 0.45) * 0.35 * maxf(0.0, sin(phase * 0.17))
 			la = sin(phase * 1.6) * 0.03
 			ra = -sin(phase * 1.6) * 0.03
+	var key := ""
+	var ck: String = str(cur.get("kind", ""))
+	if ck == "act" and str(cur.get("state", "")) == "do":
+		key = str(cur.get("id", ""))
+	elif ck == "social" and str(cur.get("state", "")) == "do":
+		key = "s_" + str(cur.get("id", ""))
+	elif ck == "talk":
+		var wth: Node3D = cur.get("with")
+		if wth != null and is_instance_valid(wth):
+			var wc: Dictionary = wth.cur
+			key = "r_" + str(wc.get("id", ""))
+	match key:
+		"toilet":
+			hx = 0.25
+			la = -0.25
+			ra = -0.25
+			lean = 0.05
+		"water":
+			var wv := sin(phase * 2.0)
+			ra = -1.3 + wv * 0.15
+			la = -0.2
+			hx = 0.3
+			lean = 0.22 + wv * 0.03
+		"outfit":
+			ra = -2.0 + sin(phase * 4.0) * 0.3
+			la = -2.0 - sin(phase * 4.0) * 0.3
+			yaw = sin(phase * 1.8) * 0.5
+			hy = sin(phase * 1.8) * 0.4
+		"tv":
+			var bt := maxf(0.0, sin(phase * 0.7))
+			la = -0.1 - 0.5 * bt
+			ra = -0.1 - 0.5 * bt
+			hx = 0.05 - 0.2 * bt
+			lean = sin(phase * 14.0) * 0.03 * bt
+		"mirror":
+			ra = -0.9 + sin(phase * 3.2) * 0.5
+			la = -0.6 + sin(phase * 2.4 + 1.0) * 0.4
+			hy = sin(phase * 1.1) * 0.25
+			hx = sin(phase * 2.2) * 0.1
+		"read":
+			la = -1.0
+			ra = -1.0 + maxf(0.0, sin(phase * 0.8)) * 0.4
+			hx = 0.35
+			hy = sin(phase * 0.6) * 0.1
+		"write":
+			la = -0.8
+			ra = -0.9 + sin(phase * 8.0) * 0.08
+			hx = 0.45
+			lean = 0.18
+			hy = sin(phase * 2.0) * 0.08
+		"research":
+			la = -0.9
+			ra = -1.9
+			hx = 0.15
+			hy = sin(phase * 0.9) * 0.3
+		"puzzle":
+			la = -0.9
+			ra = -1.7 + sin(phase * 1.4) * 0.15
+			hx = 0.2
+			hy = sin(phase * 0.7) * 0.15
+		"guitar":
+			la = -1.1
+			ra = -0.8 + sin(phase * 10.0) * 0.3
+			hx = 0.3
+			roll = sin(phase * 2.0) * 0.06
+			ty = sin(phase * 2.0) * 0.08
+		"drums":
+			la = -0.9 - 0.7 * absf(sin(phase * 8.0))
+			ra = -0.9 - 0.7 * absf(cos(phase * 8.0))
+			hx = absf(sin(phase * 4.0)) * 0.1
+			ty = sin(phase * 4.0) * 0.1
+			lift = absf(sin(phase * 4.0)) * 0.02
+		"lift":
+			var lw := 0.5 + 0.5 * sin(phase * 2.2)
+			la = -1.2 - 1.6 * lw
+			ra = -1.2 - 1.6 * lw
+			lean = -0.05 * lw
+			lift = 0.0
+		"train":
+			ra = -1.0 - 1.0 * maxf(0.0, sin(phase * 6.0))
+			la = -1.0 - 1.0 * maxf(0.0, -sin(phase * 6.0))
+			yaw = sin(phase * 3.0) * 0.25
+			lift = absf(sin(phase * 6.0)) * 0.03
+			lean = 0.1
+		"ball":
+			la = -1.0 - 0.9 * absf(sin(phase * 4.0))
+			ra = -1.0 - 0.9 * absf(sin(phase * 4.0))
+			lift = absf(sin(phase * 4.0)) * 0.12
+		"shower":
+			la = -2.3 + sin(phase * 6.0) * 0.25
+			ra = -2.3 - sin(phase * 6.0) * 0.25
+			hx = -0.15
+			hy = sin(phase * 3.0) * 0.3
+		"bath":
+			la = -0.8 + sin(phase * 2.0) * 0.4
+			ra = -0.8 - sin(phase * 2.0) * 0.4
+			hx = -0.05
+			roll = sin(phase * 1.2) * 0.05
+		"wash":
+			la = -1.5 + sin(phase * 5.0) * 0.3
+			ra = -1.5 - sin(phase * 5.0) * 0.3
+			hx = 0.45 + sin(phase * 5.0) * 0.1
+		"snack":
+			ra = -1.7 + sin(phase * 5.0) * 0.3
+			la = -0.3
+			hx = 0.1
+			hy = sin(phase * 10.0) * 0.05
+		"dine":
+			la = -0.9 - sin(phase * 1.8) * 0.2
+			ra = -1.5 + sin(phase * 1.8) * 0.5
+			hx = 0.2
+		"nap":
+			hx = 0.5 + sin(phase) * 0.05
+			lean = sin(phase * 1.2) * 0.03
+			la = -0.5
+			ra = -0.5
+		"sit":
+			hy = sin(phase * 0.5) * 0.4
+			la = -0.4 + sin(phase * 0.7) * 0.1
+			ra = -0.4 - sin(phase * 0.7) * 0.1
+		"sleep":
+			lean = sin(phase * 1.1) * 0.025
+			la = -0.2
+			ra = -0.2
+		"s_hi":
+			ra = -2.5 + sin(phase * 9.0) * 0.3
+			la = -0.1
+			hy = sin(phase * 2.0) * 0.15
+		"s_joke":
+			ra = -0.8 + sin(phase * 5.0) * 0.5
+			lean = sin(phase * 8.0) * 0.03
+		"s_compliment":
+			ra = -1.2
+			la = -0.2
+			hx = 0.15
+			hy = sin(phase * 1.5) * 0.2
+		"s_hug", "r_hug":
+			la = -1.5 - sin(phase * 1.2) * 0.1
+			ra = -1.5 - sin(phase * 1.2) * 0.1
+			lean = 0.2
+		"s_flirt":
+			ra = -1.9 + sin(phase * 3.0) * 0.15
+			roll = sin(phase * 2.0) * 0.1
+			hy = sin(phase * 1.5) * 0.3
+			hx = 0.1
+		"s_date":
+			la = -0.9
+			ra = -0.9
+			hy = sin(phase * 1.2) * 0.2
+			lean = 0.1
+			roll = sin(phase * 1.5) * 0.06
+		"s_kiss", "r_kiss":
+			lean = 0.25
+			hx = 0.15
+			la = -1.3
+			ra = -1.3
+		"s_tease":
+			ra = -1.4 + sin(phase * 7.0) * 0.35
+			la = -0.2
+			roll = sin(phase * 7.0) * 0.06
+		"s_prank":
+			la = 0.5
+			ra = 0.5
+			hx = 0.1
+			yaw = sin(phase * 12.0) * 0.1
+			lean = 0.1
+		"s_insult":
+			ra = -1.2 - 0.8 * maxf(0.0, sin(phase * 6.0))
+			la = -1.2 - 0.8 * maxf(0.0, -sin(phase * 6.0))
+			lean = 0.15
+			hx = -0.1
+		"r_hi":
+			ra = -2.4 + sin(phase * 9.0) * 0.3
+			la = -0.1
+		"r_joke":
+			la = -0.6
+			ra = -0.6
+			hx = -0.2
+			lean = sin(phase * 14.0) * 0.04
+			lift = absf(sin(phase * 7.0)) * 0.03
+		"r_compliment":
+			la = -1.7
+			ra = -1.7
+			hy = sin(phase * 1.5) * 0.2
+			roll = sin(phase * 2.0) * 0.1
+			hx = 0.2
+		"r_flirt", "r_date":
+			la = -0.6
+			ra = -0.6
+			roll = sin(phase * 2.0) * 0.08
+			hx = 0.15
+			hy = sin(phase * 1.5) * 0.25
+		"r_tease":
+			la = -0.3
+			ra = -0.3
+			yaw = sin(phase * 3.0) * 0.1
+			hy = sin(phase * 5.0) * 0.3
+		"r_prank":
+			la = -1.3
+			ra = -1.3
+			hx = -0.2
+			lift = absf(sin(phase * 10.0)) * 0.04
+		"r_insult":
+			hx = 0.5
+			la = -0.4
+			ra = -0.4
+			lean = 0.12
 	if p != "sit" and p != "sleep":
 		if not (cur.get("state", "") == "enter" or cur.get("state", "") == "exit" or cur.get("state", "") == "climb"):
 			position.y = lift

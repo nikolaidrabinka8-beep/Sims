@@ -90,6 +90,24 @@ func _process(dt: float) -> void:
 			game.world.set_view(game.world.top_level())
 			game.world._update_roof()
 		print("SMOKE roof style=%d" % game.world.roof_style)
+		var an_sim: Sim = game.sims[0]
+		var an_n := 0
+		var an_old: Dictionary = an_sim.cur
+		for aid in Data.ACTIONS:
+			an_sim.cur = {"kind": "act", "state": "do", "id": aid}
+			an_sim.pose = str(Data.ACTIONS[aid]["pose"])
+			for i in 5:
+				an_sim._animate(0.1)
+			an_n += 1
+		for sid in Data.SOCIAL:
+			an_sim.cur = {"kind": "social", "state": "do", "id": sid}
+			an_sim.pose = "talk"
+			for i in 5:
+				an_sim._animate(0.1)
+			an_n += 1
+		an_sim.cur = an_old
+		an_sim.pose = "stand"
+		print("SMOKE anims=%d" % an_n)
 		game.set_view_level(0)
 		game._pay_bills()
 		game.throw_party()
