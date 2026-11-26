@@ -277,11 +277,14 @@ static func _furniture_tpl() -> Node:
 static func build(id: String, tint: Color) -> Node3D:
 	if id == "stairs":
 		return _stairs_node()
-	# Моделі з assets/models/furniture.glb (вузол = id предмета, передом +Z, початок на підлозі).
+	# Моделі з assets/models/furniture.glb (вузол = id предмета, у файлі передом -Z, тут розвертаються на 180°; початок на підлозі).
 	var tpl := _furniture_tpl()
 	if tpl != null and tpl.has_node(id):
 		var wrap := Node3D.new()
-		wrap.add_child(tpl.get_node(id).duplicate())
+		var flip := Node3D.new()
+		flip.rotation.y = PI  # у furniture.glb перед дивиться в -Z, у грі перед = +Z
+		flip.add_child(tpl.get_node(id).duplicate())
+		wrap.add_child(flip)
 		return wrap
 	var n := Node3D.new()
 	var dark := tint.darkened(0.35)
