@@ -625,7 +625,7 @@ func _arrive(kind: String) -> void:
 		enter_t = 0.0
 		enter_from = position
 		pose = ps
-		if ps == "sit" or ps == "sleep":
+		if ps == "sit" or ps == "sleep" or ps == "bathe":
 			var fd: Vector2i = ctx.world.front_dir(f.rot)
 			var fv := Vector3(float(fd.x), 0, float(fd.y))
 			var h: float = float(ctx.world_item_h(f.id))
@@ -633,6 +633,11 @@ func _arrive(kind: String) -> void:
 				seat_y = -(1.0 - clampf(h * 0.55, 0.38, 0.52))
 				enter_to = fc - fv * 0.08 + Vector3(0, seat_y, 0)
 				yaw = atan2(fv.x, fv.z)
+			elif ps == "bathe":
+				var lax := Vector3(1, 0, 0) if f.nx >= f.nz else Vector3(0, 0, 1)
+				seat_y = -0.62
+				enter_to = fc - lax * 0.4 + Vector3(0, seat_y, 0)
+				yaw = atan2(lax.x, lax.z)
 			else:
 				enter_to = fc + fv * 0.85 + Vector3(0, 0.62, 0)
 				yaw = atan2(fv.x, fv.z)
@@ -754,6 +759,14 @@ func _animate(sdt: float) -> void:
 			lra = -1.3
 			la = -0.35
 			ra = -0.35
+			position.y = seat_y
+		"bathe":
+			lla = -1.45
+			lra = -1.45
+			la = -0.5
+			ra = -0.5
+			lean = -0.25
+			hx = -0.1
 			position.y = seat_y
 		"sleep":
 			rotation.x = -PI / 2.0
@@ -1019,9 +1032,10 @@ func _animate(sdt: float) -> void:
 			la = -0.4
 			ra = -0.4
 			lean = 0.12
-	if p != "sit" and p != "sleep":
+	if p != "sit" and p != "sleep" and p != "bathe":
 		if not (cur.get("state", "") == "enter" or cur.get("state", "") == "exit" or cur.get("state", "") == "climb"):
 			position.y = lift
+	_sync_props(akey, sdt)
 	if model_root != null and ctx != null:
 		ctx.world.push_level(lv)
 		var tgt: float = float(ctx.world.base_h(Vector2i(floori(position.x), floori(position.z))))
@@ -1053,6 +1067,210 @@ func _animate(sdt: float) -> void:
 	_bp("Head", Basis(Vector3.UP, float(sm["hy"]) * 0.5) * Basis(Vector3.RIGHT, float(sm["hx"]) * 0.5))
 	if ring != null:
 		ring.position.y = 0.04 - position.y + (model_root.position.y if model_root != null else 0.0)
+
+
+# ============================================================ ПРЕДМЕТИ В РУКАХ І ЕФЕКТИ
+
+const PROP_OF := {"guitar": "guitar", "read": "book", "research": "book", "write": "notebook", "cook": "pan",
+	"snack": "plate", "dine": "plate", "lift": "barbell", "ball": "ball", "water": "can", "drums": "sticks", "train": "gloves"}
+const FX_OF := {"shower": "shower", "wash": "tap", "bath": "bath", "cook": "steam", "sleep": "zzz", "nap": "zzz",
+	"dance": "notes", "guitar": "notes", "drums": "notes", "water": "can_drops"}
+
+var prop: Node3D = null
+var prop_id := ""
+var fx: Node3D = null
+var fx_id := ""
+var fx_t := 0.0
+
+
+func _pr_m(mesh: Mesh, pos: Vector3, col: Color, rot := Vector3.ZERO) -> MeshInstance3D:
+	var m := MeshInstance3D.new()
+	m.mesh = mesh
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = col
+	if col.a < 1.0:
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.material_override = mat
+	m.position = pos
+	m.rotation = rot
+	return m
+
+
+func _pr_box(sz: Vector3) -> BoxMesh:
+	var b := BoxMesh.new()
+	b.size = sz
+	return b
+
+
+func _pr_cyl(r: float, h: float) -> CylinderMesh:
+	var c := CylinderMesh.new()
+	c.top_radius = r
+	c.bottom_radius = r
+	c.height = h
+	return c
+
+
+func _pr_sph(r: float) -> SphereMesh:
+	var m := SphereMesh.new()
+	m.radius = r
+	m.height = r * 2.0
+	return m
+
+
+func _make_prop(id: String) -> Node3D:
+	var n := Node3D.new()
+	match id:
+		"guitar":
+			n.add_child(_pr_m(_pr_box(Vector3(0.4, 0.34, 0.09)), Vector3(-0.1, 0, 0), Color("b5683f")))
+			n.add_child(_pr_m(_pr_cyl(0.07, 0.02), Vector3(-0.06, 0, 0.05), Color("2a1a10"), Vector3(PI / 2.0, 0, 0)))
+			n.add_child(_pr_m(_pr_box(Vector3(0.62, 0.05, 0.04)), Vector3(0.4, 0.0, 0.0), Color("4a3020")))
+			n.add_child(_pr_m(_pr_box(Vector3(0.12, 0.08, 0.04)), Vector3(0.76, 0.0, 0.0), Color("2a1a10")))
+		"book":
+			n.add_child(_pr_m(_pr_box(Vector3(0.14, 0.02, 0.2)), Vector3(-0.07, 0, 0), Color("e9e2cf"), Vector3(0, 0, 0.12)))
+			n.add_child(_pr_m(_pr_box(Vector3(0.14, 0.02, 0.2)), Vector3(0.07, 0, 0), Color("e9e2cf"), Vector3(0, 0, -0.12)))
+			n.add_child(_pr_m(_pr_box(Vector3(0.3, 0.015, 0.22)), Vector3(0, -0.015, 0), Color("6a3a2a")))
+		"notebook":
+			n.add_child(_pr_m(_pr_box(Vector3(0.24, 0.02, 0.3)), Vector3.ZERO, Color("f2efe4")))
+			n.add_child(_pr_m(_pr_box(Vector3(0.015, 0.015, 0.16)), Vector3(0.1, 0.02, 0.05), Color("d6a84a"), Vector3(0, 0.3, 0)))
+		"pan":
+			n.add_child(_pr_m(_pr_cyl(0.13, 0.04), Vector3.ZERO, Color("2b2b2e")))
+			n.add_child(_pr_m(_pr_box(Vector3(0.28, 0.025, 0.04)), Vector3(0.0, 0.0, -0.2), Color("4a3020"), Vector3(0, PI / 2.0, 0)))
+		"plate":
+			n.add_child(_pr_m(_pr_cyl(0.12, 0.02), Vector3.ZERO, Color("f4f4f0")))
+			n.add_child(_pr_m(_pr_sph(0.05), Vector3(0, 0.04, 0), Color("d9a14a")))
+		"barbell":
+			n.add_child(_pr_m(_pr_box(Vector3(1.3, 0.03, 0.03)), Vector3.ZERO, Color("a0a4a8")))
+			for sx in [-1.0, 1.0]:
+				n.add_child(_pr_m(_pr_cyl(0.16, 0.06), Vector3(0.55 * sx, 0, 0), Color("2b2b2e"), Vector3(0, 0, PI / 2.0)))
+		"ball":
+			n.add_child(_pr_m(_pr_sph(0.12), Vector3.ZERO, Color("e0742a")))
+		"can":
+			n.add_child(_pr_m(_pr_box(Vector3(0.2, 0.16, 0.14)), Vector3.ZERO, Color("4f8a9a")))
+			n.add_child(_pr_m(_pr_cyl(0.015, 0.22), Vector3(0.18, 0.06, 0.0), Color("4f8a9a"), Vector3(0, 0, -0.9)))
+		"sticks":
+			for sx in [-1.0, 1.0]:
+				n.add_child(_pr_m(_pr_box(Vector3(0.02, 0.02, 0.36)), Vector3(0.2 * sx, 0, 0), Color("c9a27a")))
+		"gloves":
+			for sx in [-1.0, 1.0]:
+				n.add_child(_pr_m(_pr_sph(0.09), Vector3(0.2 * sx, 0, 0), Color("c0302a")))
+	return n
+
+
+func _pr_particles(n: int, life: float, mesh: Mesh, col: Color, dir: Vector3, vel: float, grav: Vector3, box: Vector3, pos: Vector3) -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	p.amount = n
+	p.lifetime = life
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = col
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	(mesh as PrimitiveMesh).material = mat
+	p.mesh = mesh
+	p.direction = dir
+	p.spread = 6.0
+	p.initial_velocity_min = vel
+	p.initial_velocity_max = vel * 1.3
+	p.gravity = grav
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	p.emission_box_extents = box
+	p.position = pos
+	p.emitting = true
+	return p
+
+
+func _make_fx(id: String) -> Node3D:
+	var n := Node3D.new()
+	n.top_level = true
+	var wcol := Color(0.6, 0.82, 1.0, 0.8)
+	match id:
+		"shower":
+			n.add_child(_pr_particles(60, 0.7, _pr_box(Vector3(0.01, 0.1, 0.01)), wcol, Vector3(0, -1, 0), 1.0, Vector3(0, -8, 0), Vector3(0.25, 0.02, 0.25), Vector3(0, 2.3, 0.1)))
+		"tap":
+			n.add_child(_pr_particles(16, 0.25, _pr_box(Vector3(0.015, 0.08, 0.015)), wcol, Vector3(0, -1, 0), 0.2, Vector3(0, -5, 0), Vector3(0.01, 0.01, 0.01), Vector3(0, 1.0, 0.42)))
+		"can_drops":
+			n.add_child(_pr_particles(16, 0.3, _pr_box(Vector3(0.015, 0.06, 0.015)), wcol, Vector3(0, -1, 0), 0.2, Vector3(0, -6, 0), Vector3(0.02, 0.01, 0.02), Vector3(0.4, 0.95, 0.55)))
+		"bath":
+			var disc := _pr_m(_pr_box(Vector3(0.7, 0.02, 1.5)), Vector3(0, 0.15, 0.45), Color(0.55, 0.8, 0.95, 0.6))
+			disc.name = "water"
+			n.add_child(disc)
+			n.add_child(_pr_particles(18, 1.6, _pr_sph(0.04), Color(1, 1, 1, 0.8), Vector3(0, 1, 0), 0.15, Vector3.ZERO, Vector3(0.3, 0.01, 0.6), Vector3(0, 0.6, 0.45)))
+		"steam":
+			n.add_child(_pr_particles(12, 1.3, _pr_sph(0.05), Color(1, 1, 1, 0.45), Vector3(0, 1, 0), 0.4, Vector3(0, 0.1, 0), Vector3(0.1, 0.01, 0.1), Vector3(0, 1.05, 0.5)))
+		"notes":
+			n.add_child(_pr_particles(5, 1.6, _pr_sph(0.05), Color(1.0, 0.6, 0.8, 0.9), Vector3(0, 1, 0), 0.35, Vector3.ZERO, Vector3(0.3, 0.05, 0.3), Vector3(0, 2.0, 0)))
+		"zzz":
+			var l := Label3D.new()
+			l.name = "zl"
+			l.text = "Z z z"
+			l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+			l.font_size = 48
+			l.pixel_size = 0.004
+			l.modulate = Color("9fc8ff")
+			l.no_depth_test = true
+			l.position = Vector3(0, 0.9, 0)
+			n.add_child(l)
+	return n
+
+
+func _sync_props(akey: String, sdt: float) -> void:
+	var want_p: String = str(PROP_OF.get(akey, ""))
+	var want_f: String = str(FX_OF.get(akey, ""))
+	if want_p != prop_id:
+		if prop != null:
+			prop.queue_free()
+			prop = null
+		prop_id = want_p
+		if want_p != "":
+			prop = _make_prop(want_p)
+			add_child(prop)
+	if want_f != fx_id:
+		if fx != null:
+			fx.queue_free()
+			fx = null
+		fx_id = want_f
+		fx_t = 0.0
+		if want_f != "":
+			fx = _make_fx(want_f)
+			add_child(fx)
+	if prop != null:
+		match prop_id:
+			"guitar":
+				prop.position = Vector3(0.0, 1.0, 0.4)
+				prop.rotation.z = 0.5 + sin(phase * 2.0) * 0.04
+			"book":
+				prop.position = Vector3(0, 1.2, 0.36)
+				prop.rotation.x = -1.05
+			"notebook":
+				prop.position = Vector3(0, 0.98, 0.36)
+				prop.rotation.x = -0.5
+			"pan":
+				prop.position = Vector3(0.12, 0.95 + sin(phase * 5.0) * 0.015, 0.45)
+			"plate":
+				prop.position = Vector3(0, 1.0, 0.38)
+				prop.rotation.x = 0.0
+			"barbell":
+				var lw := 0.5 + 0.5 * sin(phase * 2.2)
+				prop.position = Vector3(0, 1.25 + 0.75 * lw, 0.15)
+			"ball":
+				prop.position = Vector3(0, 1.0 + 0.4 * absf(sin(phase * 4.0)), 0.4)
+			"can":
+				prop.position = Vector3(0.28, 0.95, 0.4)
+				prop.rotation.z = -0.5 + sin(phase * 2.0) * 0.1
+			"sticks":
+				prop.get_child(0).position = Vector3(-0.2, 1.1 - 0.2 * absf(sin(phase * 8.0)), 0.5)
+				prop.get_child(1).position = Vector3(0.2, 1.1 - 0.2 * absf(cos(phase * 8.0)), 0.5)
+			"gloves":
+				prop.get_child(0).position = Vector3(-0.2, 1.25, 0.35 + 0.35 * maxf(0.0, -sin(phase * 6.0)))
+				prop.get_child(1).position = Vector3(0.2, 1.25, 0.35 + 0.35 * maxf(0.0, sin(phase * 6.0)))
+	if fx != null:
+		fx_t += sdt
+		fx.global_position = global_position if fx_id == "zzz" else global_position - Vector3(0, position.y, 0)
+		fx.rotation.y = rotation.y
+		if fx_id == "bath":
+			var wm: Node3D = fx.get_node("water")
+			wm.position.y = lerpf(0.15, 0.55, clampf(fx_t / 4.0, 0.0, 1.0))
+		elif fx_id == "zzz":
+			var zl: Label3D = fx.get_node("zl")
+			zl.position.y = 0.9 + sin(phase * 1.5) * 0.08
 
 
 func set_selected(on: bool) -> void:

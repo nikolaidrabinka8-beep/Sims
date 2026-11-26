@@ -105,6 +105,15 @@ func _process(dt: float) -> void:
 			for i in 5:
 				an_sim._animate(0.1)
 			an_n += 1
+		for pk in ["toilet", "bath", "shower", "wash", "guitar", "cook", "sleep", "lift", "drums", "dance", "water", "read"]:
+			an_sim.cur = {"kind": "act", "state": "do", "id": pk}
+			an_sim.pose = str(Data.ACTIONS[pk]["pose"])
+			for i in 6:
+				an_sim._animate(0.2)
+			print("SMOKE prop %s=%s fx=%s" % [pk, an_sim.prop_id, an_sim.fx_id])
+		an_sim.cur = {}
+		an_sim._animate(0.1)
+		print("SMOKE props cleared=%s" % str(an_sim.prop == null and an_sim.fx == null))
 		an_sim.cur = an_old
 		an_sim.pose = "stand"
 		print("SMOKE anims=%d" % an_n)
