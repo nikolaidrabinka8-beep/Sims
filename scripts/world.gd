@@ -17,11 +17,11 @@ const FLOOR_TYPES := {
 }
 const WALL_COLORS := [Color("efe6d6"), Color("d9c7a3"), Color("b8d0e0"), Color("c9e0c0"), Color("e0b8b8"), Color("9a8ab8"), Color("6a7a8a"), Color("2f3a4a")]
 const SURFACE := {"table": 0.75, "desk": 0.75, "counter": 0.9, "ktable_1": 0.9, "nightstand": 0.61, "dresser": 1.06,
-	"cabinet_2": 0.82, "cabinet_3": 0.65, "cabinet_4": 0.43, "shelf_1": 1.2, "shelf_2": 0.9, "shelf_3": 0.92, "tv": 0.55}
+	"cabinet_2": 0.82, "cabinet_3": 0.65, "cabinet_4": 0.43, "shelf_1": 1.2, "shelf_2": 0.9, "shelf_3": 0.92, "tv": 0.55, "desk_2": 0.81, "ctable_1": 0.5, "dresser_2": 1.01, "kcab_1": 1.14, "washer_1": 0.85, "hamper_1": 0.71}
 const FOUND_H := 0.2
 const SLOT_OFF := 0.22
-const SMALL_PREFIX := ["books_", "kitem_", "prop_", "planter_", "lamp_", "pillow_", "music_1", "music_2", "music_3", "bath_1", "bath_2", "bath_3", "bath_6", "med_1", "med_3", "med_4", "gym_3", "gym_5", "shelf_4"]
-const SMALL_IDS := ["plant", "plant2", "table_lamp"]
+const SMALL_PREFIX := ["books_", "kitem_", "prop_", "planter_", "lamp_", "pillow_", "music_1", "music_2", "music_3", "bath_1", "bath_2", "bath_3", "bath_6", "med_1", "med_3", "med_4", "gym_3", "gym_5", "shelf_4", "micro_", "tv_", "glass_", "bottle_", "ketchup_", "fruit_", "plunger_", "camera_", "towel_", "gym_6", "gym_7", "gym_8"]
+const SMALL_IDS := ["plant", "plant2", "plant3", "table_lamp"]
 
 var floors := {}
 var edges := {}
@@ -814,7 +814,7 @@ func recolor(f: Furn, c: Color) -> void:
 
 func _add_lamp_light(f: Furn) -> void:
 	var id: String = f.id
-	if not (id.begins_with("lamp") or id == "table_lamp"):
+	if not (id.begins_with("lamp") or id == "table_lamp" or id.begins_with("floorlamp")):
 		return
 	var l := OmniLight3D.new()
 	l.position = Vector3(0, float(Catalog.info(id)["h"]) * 0.85, 0)

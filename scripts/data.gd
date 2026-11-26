@@ -90,6 +90,20 @@ const ACTIONS := {
 	"train": {"name": "Тренуватися", "min": 45, "pose": "workout", "eff": {"energy": -11.0, "hygiene": -11.0, "fun": 3.0}, "sk": {"fitness": 46.0}},
 	"ball": {"name": "Вправи з м'ячем", "min": 40, "pose": "workout", "eff": {"energy": -8.0, "hygiene": -6.0, "fun": 9.0}, "sk": {"fitness": 32.0}},
 	"water": {"name": "Полити рослину", "min": 10, "pose": "stand", "eff": {"comfort": 8.0, "fun": 2.0}},
+	"work": {"name": "Працювати за комп'ютером", "min": 60, "pose": "stand", "eff": {"fun": 2.0, "energy": -3.0}, "sk": {"logic": 34.0}},
+	"game": {"name": "Грати в ігри", "min": 60, "pose": "stand", "eff": {"fun": 18.0, "energy": -4.0}},
+	"coffee": {"name": "Випити чаю", "min": 15, "pose": "stand", "eff": {"hunger": 8.0, "comfort": 8.0, "fun": 4.0, "energy": 3.0}},
+	"heat": {"name": "Розігріти їжу", "min": 6, "pose": "stand", "eff": {"hunger": 55.0}},
+	"laundry": {"name": "Прати білизну", "min": 40, "pose": "stand", "eff": {"comfort": 6.0, "fun": 1.0}},
+	"tidy": {"name": "Скласти речі", "min": 15, "pose": "stand", "eff": {"comfort": 8.0}},
+	"fruit": {"name": "З'їсти фрукти", "min": 10, "pose": "stand", "eff": {"hunger": 35.0, "comfort": 3.0}},
+	"drink": {"name": "Випити", "min": 5, "pose": "stand", "eff": {"hunger": 6.0, "comfort": 3.0, "fun": 3.0}},
+	"photo": {"name": "Фотографувати", "min": 30, "pose": "stand", "eff": {"fun": 14.0}, "sk": {"creativity": 30.0}},
+	"keys": {"name": "Грати на синтезаторі", "min": 60, "pose": "stand", "eff": {"fun": 15.0}, "sk": {"creativity": 40.0}},
+	"curl": {"name": "Піднімати гантелі", "min": 40, "pose": "stand", "eff": {"energy": -10.0, "hygiene": -10.0, "fun": 3.0}, "sk": {"fitness": 40.0}},
+	"plunge": {"name": "Прочистити сантехніку", "min": 8, "pose": "stand", "eff": {"comfort": 3.0, "fun": -2.0}},
+	"dry": {"name": "Витертися рушником", "min": 5, "pose": "stand", "eff": {"hygiene": 12.0, "comfort": 5.0}},
+	"art": {"name": "Роздивитися картину", "min": 15, "pose": "stand", "eff": {"fun": 6.0}, "sk": {"creativity": 12.0}},
 	"outfit": {"name": "Змінити одяг", "min": 5, "pose": "stand", "eff": {"fun": 3.0}},
 }
 
@@ -119,11 +133,11 @@ static func furn_actions(id: String) -> Array:
 		return ["sit", "nap"]
 	if id.begins_with("chair") or id == "chair" or id == "office_chair" or id.begins_with("ochair"):
 		return ["sit"]
-	if id == "tv":
+	if id == "tv" or id.begins_with("tv_"):
 		return ["tv"]
 	if id in ["stove", "counter"] or id.begins_with("kcab"):
 		return ["cook", "snack"]
-	if id == "fridge":
+	if id.begins_with("fridge"):
 		return ["snack", "cook"]
 	if id == "table" or id.begins_with("ktable"):
 		return ["dine"]
@@ -139,6 +153,8 @@ static func furn_actions(id: String) -> Array:
 		return ["mirror", "wash"]
 	if id == "bookshelf" or id.begins_with("shelf") or id.begins_with("books") or id == "vitrine":
 		return ["read"]
+	if id == "desk_2":
+		return ["work", "game"]
 	if id == "desk":
 		return ["write", "puzzle"]
 	if id == "med_3" or id.begins_with("med_"):
@@ -157,10 +173,38 @@ static func furn_actions(id: String) -> Array:
 		return ["ball"]
 	if id.begins_with("plant") or id.begins_with("planter"):
 		return ["water"]
-	if id == "wardrobe" or id == "dresser" or id.begins_with("cabinet"):
+	if id.begins_with("wardrobe") or id.begins_with("dresser") or id.begins_with("cabinet") or id.begins_with("jacket"):
 		return ["outfit"]
-	if id.begins_with("kitem"):
+	if id.begins_with("kitem") or id.begins_with("ketchup"):
 		return ["snack"]
+	if id.begins_with("ctable"):
+		return ["coffee"]
+	if id.begins_with("micro_"):
+		return ["heat"]
+	if id.begins_with("washer"):
+		return ["laundry"]
+	if id.begins_with("hamper"):
+		return ["tidy"]
+	if id.begins_with("fruit_"):
+		return ["fruit"]
+	if id.begins_with("glass_") or id.begins_with("bottle_"):
+		return ["drink"]
+	if id.begins_with("camera_"):
+		return ["photo"]
+	if id == "music_5":
+		return ["dance"]
+	if id == "music_6":
+		return ["keys"]
+	if id == "gym_6" or id == "gym_7":
+		return ["curl"]
+	if id == "gym_8":
+		return ["train"]
+	if id.begins_with("plunger"):
+		return ["plunge"]
+	if id.begins_with("towel"):
+		return ["dry"]
+	if id.begins_with("picture"):
+		return ["art"]
 	return []
 
 

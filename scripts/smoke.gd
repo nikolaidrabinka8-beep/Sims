@@ -2,6 +2,7 @@ extends Node
 ## Димовий тест для CI: запускає гру без UI, виконує дії, виходить.
 
 const Data = preload("res://scripts/data.gd")
+const Catalog = preload("res://scripts/catalog.gd")
 const Furn = preload("res://scripts/furn.gd")
 
 var game: Node3D
@@ -125,6 +126,27 @@ func _process(dt: float) -> void:
 			an_sim._animate(0.1)
 			print("SMOKE take restored=%s" % str(tf.node.visible))
 			tf.id = oid
+		var new_ids := ["bed_4", "chair_5", "armchair_5", "sofa_3", "desk_2", "ctable_1", "dresser_2", "wardrobe_2", "cabinet_5", "kcab_1", "fridge_2", "micro_1", "washer_1", "hamper_1", "towel_1", "jacket_1", "glass_1", "bottle_1", "ketchup_1", "fruit_1", "plunger_1", "plant3", "planter_4", "camera_1", "tv_2", "music_5", "music_6", "gym_6", "gym_7", "gym_8", "floorlamp_1", "lamp_5", "picture_1"]
+		var ok_models := 0
+		var ok_acts := 0
+		for nid in new_ids:
+			var nn: Node3D = Catalog.build(nid, Color.WHITE)
+			var cnt: Array = []
+			an_sim._aabb_rec(nn, Transform3D.IDENTITY, cnt)
+			if cnt.size() > 0 and Catalog.ITEMS.has(nid):
+				ok_models += 1
+			if Data.furn_actions(nid).size() > 0 or Catalog.category(nid) == "Декор" or Catalog.category(nid) == "Освітлення" or nid.begins_with("plant"):
+				ok_acts += 1
+			nn.free()
+		print("SMOKE newitems models=%d/%d acts=%d" % [ok_models, new_ids.size(), ok_acts])
+		for pk2 in ["laundry", "coffee", "work", "game", "photo", "curl", "plunge", "dry", "fruit", "keys", "heat", "tidy", "art", "drink"]:
+			an_sim.cur = {"kind": "act", "state": "do", "id": pk2}
+			an_sim.pose = "stand"
+			for i in 6:
+				an_sim._animate(0.2)
+			print("SMOKE prop %s=%s fx=%s" % [pk2, an_sim.prop_id, an_sim.fx_id])
+		an_sim.cur = {}
+		an_sim._animate(0.1)
 		print("SMOKE props cleared=%s" % str(an_sim.prop == null and an_sim.fx == null))
 		an_sim.cur = an_old
 		an_sim.pose = "stand"

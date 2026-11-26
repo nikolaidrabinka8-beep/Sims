@@ -1178,10 +1178,14 @@ func on_action_done(s: Sim, a: Dictionary) -> void:
 			s.add_buff("Смачна їжа", 8.0, 240.0)
 		if id in ["shower", "bath"]:
 			s.add_buff("Свіжий після води", 8.0, 240.0)
-		if id in ["guitar", "drums", "dance", "write", "puzzle"]:
+		if id in ["guitar", "drums", "dance", "write", "puzzle", "keys", "photo"]:
 			s.add_buff("Творчий підйом", 6.0, 240.0)
-		if id in ["lift", "train", "ball"]:
+		if id in ["lift", "train", "ball", "curl"]:
 			s.add_buff("Енергія після спорту", 6.0, 240.0)
+		if id == "laundry":
+			s.add_buff("Чистий одяг", 5.0, 480.0)
+		if id == "coffee":
+			s.add_buff("Бадьорий після чаю", 4.0, 180.0)
 		_wish_event(s, "act", id)
 
 

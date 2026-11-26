@@ -949,6 +949,73 @@ func _animate(sdt: float) -> void:
 			lean = sin(phase * 1.1) * 0.025
 			la = -0.2
 			ra = -0.2
+		"work":
+			la = -0.95 + sin(phase * 14.0) * 0.06
+			ra = -0.95 + sin(phase * 14.0 + 1.7) * 0.06
+			hx = 0.3
+			hy = sin(phase * 0.8) * 0.1
+		"game":
+			la = -0.95 + sin(phase * 20.0) * 0.1
+			ra = -0.95 + sin(phase * 17.0 + 1.0) * 0.1
+			hx = 0.3
+			lean = 0.1 + maxf(0.0, sin(phase * 0.9)) * 0.08
+			roll = sin(phase * 1.7) * 0.05
+		"coffee", "drink", "fruit":
+			var sip := maxf(0.0, sin(phase * 1.3))
+			ra = -0.9 - 0.8 * sip
+			la = -0.3
+			hx = -0.12 * sip
+			hy = sin(phase * 0.6) * 0.1
+		"heat":
+			ra = -0.9 + maxf(0.0, sin(phase * 0.5)) * 0.3
+			la = -0.2
+			hx = 0.1
+			hy = sin(phase * 0.7) * 0.2
+		"laundry":
+			var bd := 0.5 + 0.5 * sin(phase * 1.2)
+			lean = 0.45 * bd
+			la = -0.9
+			ra = -0.9
+			hx = 0.2
+		"tidy":
+			var td := 0.5 + 0.5 * sin(phase * 1.6)
+			lean = 0.5 * td
+			la = -0.5 - 0.6 * td
+			ra = -0.5 - 0.6 * td
+			hx = 0.2
+		"photo":
+			la = -1.6
+			ra = -1.6
+			hx = -0.08
+			hy = sin(phase * 0.7) * 0.25
+			yaw = sin(phase * 0.7) * 0.2
+		"keys":
+			la = -1.0 + sin(phase * 6.0) * 0.15
+			ra = -1.0 + sin(phase * 6.0 + 2.0) * 0.15
+			hx = 0.25
+			ty = sin(phase * 1.5) * 0.1
+			roll = sin(phase * 1.5) * 0.05
+		"curl":
+			var cu := sin(phase * 2.4)
+			la = -0.2 - 1.4 * maxf(0.0, cu)
+			ra = -0.2 - 1.4 * maxf(0.0, -cu)
+			lean = 0.05
+		"plunge":
+			var pl := 0.5 + 0.5 * sin(phase * 5.0)
+			la = -1.0 - 0.5 * pl
+			ra = -1.0 - 0.5 * pl
+			lean = 0.3
+			hx = 0.3
+		"dry":
+			la = -1.6 + sin(phase * 8.0) * 0.3
+			ra = -1.6 - sin(phase * 8.0) * 0.3
+			hy = sin(phase * 8.0) * 0.3
+			hx = 0.15
+		"art":
+			la = -0.9
+			ra = -1.7
+			hx = 0.05
+			hy = sin(phase * 0.4) * 0.3
 		"s_hi":
 			ra = -2.5 + sin(phase * 9.0) * 0.3
 			la = -0.1
@@ -1072,9 +1139,10 @@ func _animate(sdt: float) -> void:
 # ============================================================ ПРЕДМЕТИ В РУКАХ І ЕФЕКТИ
 
 const PROP_OF := {"guitar": "guitar", "read": "book", "research": "book", "write": "notebook", "cook": "pan",
-	"snack": "plate", "dine": "plate", "lift": "barbell", "ball": "ball", "water": "can", "drums": "sticks", "train": "gloves"}
+	"snack": "plate", "dine": "plate", "lift": "barbell", "ball": "ball", "water": "can", "drums": "sticks", "train": "gloves",
+	"work": "laptop", "game": "laptop", "coffee": "cup", "drink": "cup", "photo": "camera", "curl": "dumbbell", "plunge": "plunger", "dry": "towel", "fruit": "apple"}
 const FX_OF := {"shower": "shower", "wash": "tap", "bath": "bath", "cook": "steam", "sleep": "zzz", "nap": "zzz",
-	"dance": "notes", "guitar": "notes", "drums": "notes", "water": "can_drops"}
+	"dance": "notes", "guitar": "notes", "drums": "notes", "water": "can_drops", "laundry": "soap", "coffee": "steam", "keys": "notes"}
 
 var prop: Node3D = null
 var prop_id := ""
@@ -1153,6 +1221,25 @@ func _make_prop(id: String) -> Node3D:
 		"gloves":
 			for sx in [-1.0, 1.0]:
 				n.add_child(_pr_m(_pr_sph(0.09), Vector3(0.2 * sx, 0, 0), Color("c0302a")))
+		"laptop":
+			n.add_child(_pr_m(_pr_box(Vector3(0.34, 0.02, 0.24)), Vector3.ZERO, Color("3a3a40")))
+			n.add_child(_pr_m(_pr_box(Vector3(0.34, 0.22, 0.015)), Vector3(0, 0.12, -0.12), Color("4a78b8"), Vector3(-0.2, 0, 0)))
+		"cup":
+			n.add_child(_pr_m(_pr_cyl(0.04, 0.09), Vector3.ZERO, Color("f4f4f0")))
+		"camera":
+			n.add_child(_pr_m(_pr_box(Vector3(0.14, 0.09, 0.07)), Vector3.ZERO, Color("2b2b2e")))
+			n.add_child(_pr_m(_pr_cyl(0.03, 0.05), Vector3(0, 0, 0.05), Color("1c1c20"), Vector3(PI / 2.0, 0, 0)))
+		"dumbbell":
+			n.add_child(_pr_m(_pr_box(Vector3(0.4, 0.02, 0.02)), Vector3.ZERO, Color("a0a4a8")))
+			for sx in [-1.0, 1.0]:
+				n.add_child(_pr_m(_pr_cyl(0.07, 0.05), Vector3(0.18 * sx, 0, 0), Color("2b2b2e"), Vector3(0, 0, PI / 2.0)))
+		"plunger":
+			n.add_child(_pr_m(_pr_cyl(0.012, 0.4), Vector3(0, 0.2, 0), Color("c9784a")))
+			n.add_child(_pr_m(_pr_sph(0.07), Vector3.ZERO, Color("d02a20")))
+		"towel":
+			n.add_child(_pr_m(_pr_box(Vector3(0.3, 0.04, 0.2)), Vector3.ZERO, Color("6fb85a")))
+		"apple":
+			n.add_child(_pr_m(_pr_sph(0.04), Vector3.ZERO, Color("c0302a")))
 	return n
 
 
@@ -1195,6 +1282,8 @@ func _make_fx(id: String) -> Node3D:
 			n.add_child(_pr_particles(18, 1.6, _pr_sph(0.04), Color(1, 1, 1, 0.8), Vector3(0, 1, 0), 0.15, Vector3.ZERO, Vector3(0.3, 0.01, 0.6), Vector3(0, 0.6, 0.45)))
 		"steam":
 			n.add_child(_pr_particles(12, 1.3, _pr_sph(0.05), Color(1, 1, 1, 0.45), Vector3(0, 1, 0), 0.4, Vector3(0, 0.1, 0), Vector3(0.1, 0.01, 0.1), Vector3(0, 1.05, 0.5)))
+		"soap":
+			n.add_child(_pr_particles(14, 1.5, _pr_sph(0.045), Color(1, 1, 1, 0.7), Vector3(0, 1, 0), 0.25, Vector3.ZERO, Vector3(0.2, 0.01, 0.1), Vector3(0, 0.9, 0.55)))
 		"notes":
 			n.add_child(_pr_particles(5, 1.6, _pr_sph(0.05), Color(1.0, 0.6, 0.8, 0.9), Vector3(0, 1, 0), 0.35, Vector3.ZERO, Vector3(0.3, 0.05, 0.3), Vector3(0, 2.0, 0)))
 		"zzz":
@@ -1212,13 +1301,17 @@ func _make_fx(id: String) -> Node3D:
 
 
 var taken: Furn = null
+var shaken: Furn = null
 
 
 func _take_ok(fid: String) -> bool:
-	return fid == "guitar" or fid == "gym_1" or fid == "gym_3" or fid == "gym_5" or fid.begins_with("books_") or fid.begins_with("kitem_")
+	return fid == "guitar" or fid in ["glass_1", "bottle_1", "camera_1", "gym_6", "gym_7", "plunger_1", "towel_1"] or fid == "gym_1" or fid == "gym_3" or fid == "gym_5" or fid.begins_with("books_") or fid.begins_with("kitem_")
 
 
 func _restore_taken() -> void:
+	if shaken != null and shaken.node != null and is_instance_valid(shaken.node):
+		shaken.node.rotation.z = 0.0
+	shaken = null
 	if taken != null and taken.node != null and is_instance_valid(taken.node):
 		taken.node.visible = true
 	taken = null
@@ -1278,6 +1371,13 @@ func _sync_props(akey: String, sdt: float) -> void:
 		if want_p != "":
 			prop = _make_taken(tk) if tk != null else _make_prop(want_p)
 			add_child(prop)
+	var sf: Furn = af if (akey == "laundry" and af != null and af.node != null) else null
+	if sf != shaken:
+		if shaken != null and shaken.node != null and is_instance_valid(shaken.node):
+			shaken.node.rotation.z = 0.0
+		shaken = sf
+	if shaken != null:
+		shaken.node.rotation.z = sin(phase * 35.0) * 0.012
 	if tk != taken:
 		_restore_taken()
 		taken = tk
@@ -1316,6 +1416,19 @@ func _sync_props(akey: String, sdt: float) -> void:
 			"can":
 				prop.position = Vector3(0.28, 0.95, 0.4)
 				prop.rotation.z = -0.5 + sin(phase * 2.0) * 0.1
+			"laptop":
+				prop.position = Vector3(0, 0.85, 0.5)
+			"cup", "apple":
+				var sp2 := maxf(0.0, sin(phase * 1.3))
+				prop.position = Vector3(0.12, 1.0 + 0.45 * sp2, 0.35 - 0.2 * sp2)
+			"camera":
+				prop.position = Vector3(0, 1.55, 0.28 + 0.03 * sin(phase * 0.8))
+			"dumbbell":
+				prop.position = Vector3(0, 0.95 + 0.4 * maxf(0.0, sin(phase * 2.4)), 0.35)
+			"plunger":
+				prop.position = Vector3(0, 0.55 + 0.25 * absf(sin(phase * 5.0)), 0.45)
+			"towel":
+				prop.position = Vector3(0, 1.62, 0.12)
 			"sticks":
 				prop.get_child(0).position = Vector3(-0.2, 1.1 - 0.2 * absf(sin(phase * 8.0)), 0.5)
 				prop.get_child(1).position = Vector3(0.2, 1.1 - 0.2 * absf(cos(phase * 8.0)), 0.5)
