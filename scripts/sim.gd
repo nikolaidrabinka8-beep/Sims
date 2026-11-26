@@ -812,18 +812,18 @@ func _animate(sdt: float) -> void:
 			hy = sin(phase * 0.45) * 0.35 * maxf(0.0, sin(phase * 0.17))
 			la = sin(phase * 1.6) * 0.03
 			ra = -sin(phase * 1.6) * 0.03
-	var key := ""
+	var akey := ""
 	var ck: String = str(cur.get("kind", ""))
 	if ck == "act" and str(cur.get("state", "")) == "do":
-		key = str(cur.get("id", ""))
+		akey = str(cur.get("id", ""))
 	elif ck == "social" and str(cur.get("state", "")) == "do":
-		key = "s_" + str(cur.get("id", ""))
+		akey = "s_" + str(cur.get("id", ""))
 	elif ck == "talk":
 		var wth: Node3D = cur.get("with")
 		if wth != null and is_instance_valid(wth):
 			var wc: Dictionary = wth.cur
-			key = "r_" + str(wc.get("id", ""))
-	match key:
+			akey = "r_" + str(wc.get("id", ""))
+	match akey:
 		"toilet":
 			hx = 0.25
 			la = -0.25
