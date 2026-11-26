@@ -79,7 +79,10 @@ func _process(dt: float) -> void:
 			game.speed_idx = 3
 			game._route(s, 1)
 			print("SMOKE route queued=%d" % s.queue.size())
-		print("SMOKE undo_stack=%d" % game.undo_stack.size())
+		var ub0: Dictionary = game._snap()
+		game.world.place("table", 24, 21, 0)
+		game._record_undo(ub0)
+		print("SMOKE undo_stack=%d furn=%d" % [game.undo_stack.size(), game.world.furn.size()])
 		game.undo()
 		print("SMOKE after undo=%d furn=%d" % [game.undo_stack.size(), game.world.furn.size()])
 		game._pay_bills()
