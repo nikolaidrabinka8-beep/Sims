@@ -113,6 +113,18 @@ func _process(dt: float) -> void:
 			print("SMOKE prop %s=%s fx=%s" % [pk, an_sim.prop_id, an_sim.fx_id])
 		an_sim.cur = {}
 		an_sim._animate(0.1)
+		if game.world.furn.size() > 0:
+			var tf = game.world.furn[0]
+			var oid: String = tf.id
+			tf.id = "guitar"
+			an_sim.cur = {"kind": "act", "state": "do", "id": "guitar", "f": tf}
+			an_sim.pose = "play"
+			an_sim._animate(0.1)
+			print("SMOKE take hidden=%s prop=%s" % [str(not tf.node.visible), an_sim.prop_id])
+			an_sim.cur = {}
+			an_sim._animate(0.1)
+			print("SMOKE take restored=%s" % str(tf.node.visible))
+			tf.id = oid
 		print("SMOKE props cleared=%s" % str(an_sim.prop == null and an_sim.fx == null))
 		an_sim.cur = an_old
 		an_sim.pose = "stand"

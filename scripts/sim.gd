@@ -1211,17 +1211,78 @@ func _make_fx(id: String) -> Node3D:
 	return n
 
 
+var taken: Furn = null
+
+
+func _take_ok(fid: String) -> bool:
+	return fid == "guitar" or fid == "gym_1" or fid == "gym_3" or fid == "gym_5" or fid.begins_with("books_") or fid.begins_with("kitem_")
+
+
+func _restore_taken() -> void:
+	if taken != null and taken.node != null and is_instance_valid(taken.node):
+		taken.node.visible = true
+	taken = null
+
+
+func _exit_tree() -> void:
+	_restore_taken()
+
+
+func _aabb_rec(n: Node, xf: Transform3D, out: Array) -> void:
+	var t := xf
+	if n is Node3D:
+		t = xf * (n as Node3D).transform
+	if n is MeshInstance3D:
+		out.append(t * (n as MeshInstance3D).get_aabb())
+	for c in n.get_children():
+		_aabb_rec(c, t, out)
+
+
+func _make_taken(tk: Furn) -> Node3D:
+	var root := Node3D.new()
+	var inner: Node3D = tk.node.duplicate()
+	inner.transform = Transform3D.IDENTITY
+	inner.visible = true
+	var parts: Array = []
+	_aabb_rec(inner, Transform3D.IDENTITY, parts)
+	var c := Vector3.ZERO
+	var sz := Vector3(0.3, 0.3, 0.3)
+	if not parts.is_empty():
+		var bx: AABB = parts[0]
+		for i in range(1, parts.size()):
+			bx = bx.merge(parts[i])
+		c = bx.get_center()
+		sz = bx.size
+	inner.position = -c
+	var holder := Node3D.new()
+	if sz.y > sz.x and sz.y > sz.z and sz.y > 0.6:
+		holder.rotation.z = -PI / 2.0
+	holder.add_child(inner)
+	root.add_child(holder)
+	return root
+
+
 func _sync_props(akey: String, sdt: float) -> void:
 	var want_p: String = str(PROP_OF.get(akey, ""))
 	var want_f: String = str(FX_OF.get(akey, ""))
-	if want_p != prop_id:
+	var af: Furn = null
+	if akey != "":
+		af = cur.get("f")
+	var tk: Furn = af if (af != null and af.node != null and want_p != "" and _take_ok(af.id)) else null
+	var want_id := want_p if tk == null else want_p + ":" + tk.id
+	if want_id != prop_id:
 		if prop != null:
 			prop.queue_free()
 			prop = null
-		prop_id = want_p
+		prop_id = want_id
 		if want_p != "":
-			prop = _make_prop(want_p)
+			prop = _make_taken(tk) if tk != null else _make_prop(want_p)
 			add_child(prop)
+	if tk != taken:
+		_restore_taken()
+		taken = tk
+		if taken != null:
+			taken.node.visible = false
 	if want_f != fx_id:
 		if fx != null:
 			fx.queue_free()
@@ -1232,7 +1293,7 @@ func _sync_props(akey: String, sdt: float) -> void:
 			fx = _make_fx(want_f)
 			add_child(fx)
 	if prop != null:
-		match prop_id:
+		match want_p:
 			"guitar":
 				prop.position = Vector3(0.0, 1.0, 0.4)
 				prop.rotation.z = 0.5 + sin(phase * 2.0) * 0.04
