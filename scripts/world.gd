@@ -44,7 +44,8 @@ const LEVEL_H := 2.8
 const MAX_LEVELS := 2
 var lvls: Array = []
 var cur_lv := 0
-var roof_on := true
+var roof_style := 0
+const ROOF_NAMES := ["двосхилий", "вальмовий", "плоский", "односхилий", "без даху"]
 var roof_mi: MeshInstance3D
 var loading := false
 var _lv_stack: Array = []
@@ -156,7 +157,7 @@ func _update_roof() -> void:
 		roof_mi = null
 	var top := top_level()
 	var fl: Dictionary = lvls[top]["floors"]
-	if fl.is_empty() or not roof_on or walls_mode != 0 or cur_lv != top:
+	if fl.is_empty() or roof_style >= 4 or walls_mode != 0 or cur_lv != top:
 		return
 	var y0 := float(top) * LEVEL_H + WALL_H
 	var st := SurfaceTool.new()
@@ -189,27 +190,51 @@ func _update_roof() -> void:
 	add_child(roof_mi)
 
 
+func _pt(ax: bool, u: float, y: float, v: float) -> Vector3:
+	return Vector3(u, y, v) if ax else Vector3(v, y, u)
+
+
+func _pn(ax: bool, nu: float, ny: float, nv: float) -> Vector3:
+	return (Vector3(nu, ny, nv) if ax else Vector3(nv, ny, nu)).normalized()
+
+
 func _roof_gable(st: SurfaceTool, bx0: float, bx1: float, bz0: float, bz1: float, y0: float) -> void:
 	var ov := 0.45
-	var ax := bx0 - ov
-	var bx := bx1 + ov
-	var az := bz0 - ov
-	var bz := bz1 + ov
-	var rh := minf(maxf(bx - ax, bz - az) * 0.32, 2.2)
-	if bx - ax >= bz - az:
-		var mz := (az + bz) / 2.0
-		var yr := y0 + rh
-		_quad(st, Vector3(ax, y0, az), Vector3(bx, y0, az), Vector3(bx, yr, mz), Vector3(ax, yr, mz), Vector3(0, rh, -(bz - az) / 2.0).normalized())
-		_quad(st, Vector3(ax, y0, bz), Vector3(bx, y0, bz), Vector3(bx, yr, mz), Vector3(ax, yr, mz), Vector3(0, rh, (bz - az) / 2.0).normalized())
-		_tri(st, Vector3(ax, y0, az), Vector3(ax, y0, bz), Vector3(ax, yr, mz), Vector3.LEFT)
-		_tri(st, Vector3(bx, y0, az), Vector3(bx, y0, bz), Vector3(bx, yr, mz), Vector3.RIGHT)
-	else:
-		var mx := (ax + bx) / 2.0
-		var yr2 := y0 + rh
-		_quad(st, Vector3(ax, y0, az), Vector3(ax, y0, bz), Vector3(mx, yr2, bz), Vector3(mx, yr2, az), Vector3(-rh, (bx - ax) / 2.0, 0).normalized())
-		_quad(st, Vector3(bx, y0, az), Vector3(bx, y0, bz), Vector3(mx, yr2, bz), Vector3(mx, yr2, az), Vector3(rh, (bx - ax) / 2.0, 0).normalized())
-		_tri(st, Vector3(ax, y0, az), Vector3(bx, y0, az), Vector3(mx, yr2, az), Vector3.FORWARD)
-		_tri(st, Vector3(ax, y0, bz), Vector3(bx, y0, bz), Vector3(mx, yr2, bz), Vector3.BACK)
+	var ax := (bx1 - bx0) >= (bz1 - bz0)
+	var a0 := (bx0 - ov) if ax else (bz0 - ov)
+	var a1 := (bx1 + ov) if ax else (bz1 + ov)
+	var b0 := (bz0 - ov) if ax else (bx0 - ov)
+	var b1 := (bz1 + ov) if ax else (bx1 + ov)
+	var half := (b1 - b0) / 2.0
+	var mv := (b0 + b1) / 2.0
+	var rh := minf(maxf(a1 - a0, b1 - b0) * 0.32, 2.2)
+	var yr := y0 + rh
+	match roof_style:
+		0:
+			_quad(st, _pt(ax, a0, y0, b0), _pt(ax, a1, y0, b0), _pt(ax, a1, yr, mv), _pt(ax, a0, yr, mv), _pn(ax, 0, half, -rh))
+			_quad(st, _pt(ax, a0, y0, b1), _pt(ax, a1, y0, b1), _pt(ax, a1, yr, mv), _pt(ax, a0, yr, mv), _pn(ax, 0, half, rh))
+			_tri(st, _pt(ax, a0, y0, b0), _pt(ax, a0, y0, b1), _pt(ax, a0, yr, mv), _pn(ax, -1, 0, 0))
+			_tri(st, _pt(ax, a1, y0, b0), _pt(ax, a1, y0, b1), _pt(ax, a1, yr, mv), _pn(ax, 1, 0, 0))
+		1:
+			var hh := minf(half * 0.9, 2.2)
+			yr = y0 + hh
+			var r0 := a0 + half
+			var r1 := a1 - half
+			if r1 < r0:
+				r0 = (a0 + a1) / 2.0
+				r1 = r0
+			_quad(st, _pt(ax, a0, y0, b0), _pt(ax, a1, y0, b0), _pt(ax, r1, yr, mv), _pt(ax, r0, yr, mv), _pn(ax, 0, half, -hh))
+			_quad(st, _pt(ax, a0, y0, b1), _pt(ax, a1, y0, b1), _pt(ax, r1, yr, mv), _pt(ax, r0, yr, mv), _pn(ax, 0, half, hh))
+			_tri(st, _pt(ax, a0, y0, b0), _pt(ax, a0, y0, b1), _pt(ax, r0, yr, mv), _pn(ax, -hh, half, 0))
+			_tri(st, _pt(ax, a1, y0, b0), _pt(ax, a1, y0, b1), _pt(ax, r1, yr, mv), _pn(ax, hh, half, 0))
+		2:
+			_sbox(st, _pt(ax, a0 + 0.2, y0, b0 + 0.2), _pt(ax, a1 - 0.2, y0 + 0.22, b1 - 0.2))
+		3:
+			var yh := y0 + minf((b1 - b0) * 0.35, 1.6)
+			_quad(st, _pt(ax, a0, y0, b0), _pt(ax, a1, y0, b0), _pt(ax, a1, yh, b1), _pt(ax, a0, yh, b1), _pn(ax, 0, b1 - b0, -(yh - y0)))
+			_quad(st, _pt(ax, a0, y0, b1), _pt(ax, a1, y0, b1), _pt(ax, a1, yh, b1), _pt(ax, a0, yh, b1), _pn(ax, 0, 0, 1))
+			_tri(st, _pt(ax, a0, y0, b0), _pt(ax, a0, y0, b1), _pt(ax, a0, yh, b1), _pn(ax, -1, 0, 0))
+			_tri(st, _pt(ax, a1, y0, b0), _pt(ax, a1, y0, b1), _pt(ax, a1, yh, b1), _pn(ax, 1, 0, 0))
 
 
 func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, outward: Vector3) -> void:
@@ -986,7 +1011,7 @@ func to_dict() -> Dictionary:
 		_bind(i)
 		out.append(_level_dict())
 	_bind(keep)
-	return {"levels": out, "walls_mode": walls_mode, "roof": roof_on}
+	return {"levels": out, "walls_mode": walls_mode, "roof_style": roof_style}
 
 
 func _clear_level() -> void:
@@ -1036,7 +1061,7 @@ func from_dict(d: Dictionary) -> void:
 	clear_all()
 	loading = true
 	walls_mode = int(d.get("walls_mode", 0))
-	roof_on = bool(d.get("roof", true))
+	roof_style = int(d.get("roof_style", 0))
 	if d.has("levels"):
 		var ls: Array = d["levels"]
 		for i in mini(ls.size(), lvls.size()):

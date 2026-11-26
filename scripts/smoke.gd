@@ -85,6 +85,12 @@ func _process(dt: float) -> void:
 		print("SMOKE undo_stack=%d furn=%d" % [game.undo_stack.size(), game.world.furn.size()])
 		game.undo()
 		print("SMOKE after undo=%d furn=%d" % [game.undo_stack.size(), game.world.furn.size()])
+		for rs in 5:
+			game.toggle_roof()
+			game.world.set_view(game.world.top_level())
+			game.world._update_roof()
+		print("SMOKE roof style=%d" % game.world.roof_style)
+		game.set_view_level(0)
 		game._pay_bills()
 		game.throw_party()
 		game._wish_event(s, "act", "shower")

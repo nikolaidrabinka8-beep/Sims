@@ -266,7 +266,7 @@ func toggle_level() -> void:
 
 
 func toggle_roof() -> void:
-	world.roof_on = not world.roof_on
+	world.roof_style = (world.roof_style + 1) % World.ROOF_NAMES.size()
 	world._update_roof()
 	hud.on_level()
 

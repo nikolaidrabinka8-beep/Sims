@@ -202,7 +202,7 @@ func build_ui() -> void:
 	tr.add_theme_constant_override("separation", 8)
 	top.add_child(tr)
 	level_btn = _btn(tr, "Поверх 1", _on_level, 0.0, 54.0, 18)
-	roof_btn = _btn(tr, "Дах: так", _on_roof, 0.0, 54.0, 18)
+	roof_btn = _btn(tr, "Дах: двосхилий", _on_roof, 0.0, 54.0, 18)
 	walls_btn = _btn(tr, "Стіни: повні", _on_walls, 0.0, 54.0, 18)
 	_btn(tr, "Меню", _open_menu, 110.0, 54.0, 22)
 	# ---- нижній шар
@@ -438,7 +438,7 @@ func _on_roof() -> void:
 
 func on_level() -> void:
 	level_btn.text = "Поверх %d" % (game.world.cur_lv + 1)
-	roof_btn.text = "Дах: так" if game.world.roof_on else "Дах: ні"
+	roof_btn.text = "Дах: " + str(World.ROOF_NAMES[game.world.roof_style])
 
 
 func _on_walls() -> void:
