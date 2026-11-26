@@ -499,6 +499,8 @@ func on_tool() -> void:
 		var b := _btn(tools_row, str(t[1]), _pick_tool.bind(str(t[0])), 0.0, 52.0, 19)
 		_style_btn(b, Color("ff9f43") if on else Color("2f4a6a"), Color(1, 1, 1, 0.18), 2, 14)
 		b.add_theme_color_override("font_color", Color("1b1b1b") if on else Color("eef2f7"))
+	var ub := _btn(tools_row, "Назад", _on_undo, 0.0, 52.0, 19)
+	ub.disabled = game.undo_stack.is_empty()
 	for c in opts_row.get_children():
 		c.queue_free()
 	var tool: String = game.tool
@@ -520,6 +522,10 @@ func on_tool() -> void:
 		"erase": "Проведіть, щоб стерти стіни, підлогу й меблі (повернеться частина грошей)",
 	}
 	cost_label.text = str(hints.get(tool, "")) + "   Камера: два пальці"
+
+
+func _on_undo() -> void:
+	game.undo()
 
 
 func _pick_tool(t: String) -> void:

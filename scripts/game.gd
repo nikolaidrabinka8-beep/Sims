@@ -22,6 +22,8 @@ var env: Environment
 var sky_mat: ProceduralSkyMaterial
 var rain: CPUParticles3D
 var rain_k := 0.0
+var undo_stack: Array = []
+var grid_mi: MeshInstance3D
 
 var sims: Array = []
 var visitors: Array = []
@@ -255,6 +257,7 @@ func set_view_level(i: int) -> void:
 	focus.y = float(world.cur_lv) * World.LEVEL_H
 	sel_furn = null
 	_update_cam()
+	update_grid()
 	hud.on_level()
 
 
@@ -686,6 +689,7 @@ func set_mode(m: String) -> void:
 	if placing != "":
 		cancel_place()
 	mode = m
+	update_grid()
 	sel_furn = null
 	world.show_sel(null)
 	drag_active = false
@@ -787,10 +791,13 @@ func _build_release(p: Vector2, is_tap: bool) -> void:
 	prev_mi.visible = false
 	if tool in ["door", "window", "arch", "paint"]:
 		if is_tap:
+			var b0 := _snap()
 			_edge_tool(_edge_at(p))
+			_record_undo(b0)
 		return
 	if not was:
 		return
+	var b1 := _snap()
 	if tool == "wall":
 		_commit_wall()
 	elif tool == "room":
@@ -799,6 +806,7 @@ func _build_release(p: Vector2, is_tap: bool) -> void:
 		_commit_floor()
 	elif tool == "erase":
 		_commit_erase()
+	_record_undo(b1)
 
 
 func _edge_tool(k: Vector3i) -> void:
@@ -1054,9 +1062,11 @@ func confirm_place() -> void:
 		cancel_place()
 		return
 	var price := int(Catalog.info(id)["price"])
+	var b2 := _snap()
 	if not spend(price):
 		return
 	world.place(id, place_x, place_z, place_rot, place_tint, place_slot)
+	_record_undo(b2)
 	for sm_ in sims:
 		sm_.add_buff("Нова річ в домі", 4.0, 120.0)
 	if sfx != null:
@@ -1065,11 +1075,13 @@ func confirm_place() -> void:
 
 
 func sell_furn(f: Furn) -> void:
+	var b3 := _snap()
 	money += _sell_value(f)
 	for s in sims:
 		if s.cur.get("f") == f:
 			s.cancel_all()
 	world.remove(f)
+	_record_undo(b3)
 	sel_furn = null
 	world.show_sel(null)
 	hud.close_menus()
@@ -1664,3 +1676,67 @@ func throw_party() -> void:
 		sm_.add_need("fun", 25.0)
 		sm_.add_need("social", 25.0)
 	toast("Вечірка! Гості: %s" % ", ".join(PackedStringArray(guests)))
+
+
+# ============================================================ БУДІВНИЦТВО: СКАСУВАННЯ І СІТКА
+
+func _snap() -> Dictionary:
+	return {"w": world.to_dict(), "m": money}
+
+
+func _record_undo(before: Dictionary) -> void:
+	var after := _snap()
+	if JSON.stringify(after["w"]) == JSON.stringify(before["w"]) and int(after["m"]) == int(before["m"]):
+		return
+	undo_stack.append(before)
+	if undo_stack.size() > 10:
+		undo_stack.pop_front()
+	hud.on_tool()
+
+
+func undo() -> void:
+	if undo_stack.is_empty():
+		toast("Нічого скасовувати")
+		return
+	var st: Dictionary = undo_stack.pop_back()
+	var lv_keep := world.cur_lv
+	for s in sims:
+		s.cancel_all()
+	for v in visitors:
+		v.cancel_all()
+	world.from_dict(st["w"])
+	money = int(st["m"])
+	set_view_level(lv_keep)
+	sel_furn = null
+	world.show_sel(null)
+	toast("Скасовано")
+	hud.on_tool()
+
+
+func _ensure_grid() -> void:
+	if grid_mi != null:
+		return
+	var im := ImmediateMesh.new()
+	im.surface_begin(Mesh.PRIMITIVE_LINES)
+	for x in range(0, World.GW + 1):
+		im.surface_add_vertex(Vector3(float(x), 0, 0))
+		im.surface_add_vertex(Vector3(float(x), 0, float(World.GH)))
+	for z in range(0, World.GH + 1):
+		im.surface_add_vertex(Vector3(0, 0, float(z)))
+		im.surface_add_vertex(Vector3(float(World.GW), 0, float(z)))
+	im.surface_end()
+	grid_mi = MeshInstance3D.new()
+	grid_mi.mesh = im
+	var gm := StandardMaterial3D.new()
+	gm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	gm.albedo_color = Color(1, 1, 1, 0.22)
+	gm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	grid_mi.material_override = gm
+	grid_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(grid_mi)
+
+
+func update_grid() -> void:
+	_ensure_grid()
+	grid_mi.visible = mode != "live"
+	grid_mi.position.y = float(world.cur_lv) * World.LEVEL_H + (0.23 if world.cur_lv == 0 else 0.03)

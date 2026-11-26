@@ -158,27 +158,45 @@ func _update_roof() -> void:
 	var fl: Dictionary = lvls[top]["floors"]
 	if fl.is_empty() or not roof_on or walls_mode != 0 or cur_lv != top:
 		return
-	var x0 := 999
-	var x1 := -999
-	var z0 := 999
-	var z1 := -999
-	for t in fl:
-		var tt: Vector2i = t
-		x0 = mini(x0, tt.x)
-		x1 = maxi(x1, tt.x + 1)
-		z0 = mini(z0, tt.y)
-		z1 = maxi(z1, tt.y + 1)
-	var ov := 0.45
-	var ax := float(x0) - ov
-	var bx := float(x1) + ov
-	var az := float(z0) - ov
-	var bz := float(z1) + ov
 	var y0 := float(top) * LEVEL_H + WALL_H
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var seen := {}
+	for t0 in fl:
+		if seen.has(t0):
+			continue
+		var x0 := 999
+		var x1 := -999
+		var z0 := 999
+		var z1 := -999
+		var stack: Array = [t0]
+		seen[t0] = true
+		while not stack.is_empty():
+			var tt: Vector2i = stack.pop_back()
+			x0 = mini(x0, tt.x)
+			x1 = maxi(x1, tt.x + 1)
+			z0 = mini(z0, tt.y)
+			z1 = maxi(z1, tt.y + 1)
+			for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				var nt: Vector2i = tt + (d as Vector2i)
+				if fl.has(nt) and not seen.has(nt):
+					seen[nt] = true
+					stack.append(nt)
+		_roof_gable(st, float(x0), float(x1), float(z0), float(z1), y0)
+	roof_mi = MeshInstance3D.new()
+	roof_mi.mesh = st.commit()
+	roof_mi.material_override = mat(Color("a8503c"), 0.8)
+	add_child(roof_mi)
+
+
+func _roof_gable(st: SurfaceTool, bx0: float, bx1: float, bz0: float, bz1: float, y0: float) -> void:
+	var ov := 0.45
+	var ax := bx0 - ov
+	var bx := bx1 + ov
+	var az := bz0 - ov
+	var bz := bz1 + ov
 	var rh := minf(maxf(bx - ax, bz - az) * 0.32, 2.2)
 	if bx - ax >= bz - az:
-		# гребінь уздовж X
 		var mz := (az + bz) / 2.0
 		var yr := y0 + rh
 		_quad(st, Vector3(ax, y0, az), Vector3(bx, y0, az), Vector3(bx, yr, mz), Vector3(ax, yr, mz), Vector3(0, rh, -(bz - az) / 2.0).normalized())
@@ -192,10 +210,6 @@ func _update_roof() -> void:
 		_quad(st, Vector3(bx, y0, az), Vector3(bx, y0, bz), Vector3(mx, yr2, bz), Vector3(mx, yr2, az), Vector3(rh, (bx - ax) / 2.0, 0).normalized())
 		_tri(st, Vector3(ax, y0, az), Vector3(bx, y0, az), Vector3(mx, yr2, az), Vector3.FORWARD)
 		_tri(st, Vector3(ax, y0, bz), Vector3(bx, y0, bz), Vector3(mx, yr2, bz), Vector3.BACK)
-	roof_mi = MeshInstance3D.new()
-	roof_mi.mesh = st.commit()
-	roof_mi.material_override = mat(Color("a8503c"), 0.8)
-	add_child(roof_mi)
 
 
 func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, outward: Vector3) -> void:
