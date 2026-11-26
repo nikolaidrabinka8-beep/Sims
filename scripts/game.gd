@@ -20,6 +20,8 @@ var rig: Node3D
 var sun: DirectionalLight3D
 var env: Environment
 var sky_mat: ProceduralSkyMaterial
+var rain: CPUParticles3D
+var rain_k := 0.0
 
 var sims: Array = []
 var visitors: Array = []
@@ -327,6 +329,14 @@ func _tick_hour(dm: float) -> void:
 	_check_aspiration()
 	for s in sims:
 		_wish_event(s, "tick", "")
+		if is_raining() and not s.away:
+			world.push_level(s.lv)
+			var inside: bool = world.is_indoor(s.tile)
+			world.pop_level()
+			if inside:
+				s.add_buff("Затишно під дощем", 3.0, 90.0)
+			else:
+				s.add_buff("Промок під дощем", -6.0, 120.0)
 	# випадкові візити сусідів
 	var h := int(clock_min() / 60.0)
 	if h >= 10 and h <= 20 and visitors.is_empty() and randf() < 0.12:
@@ -334,16 +344,74 @@ func _tick_hour(dm: float) -> void:
 		invite_neighbor(str(nb["name"]), true)
 
 
+func weather_for(d: int) -> int:
+	var h := (d * 7919 + 13) % 10
+	if h < 5:
+		return 0
+	if h < 8:
+		return 1
+	return 2
+
+
+func weather() -> int:
+	return weather_for(day())
+
+
+func is_raining() -> bool:
+	var cm := clock_min()
+	return weather() == 2 and cm >= 600.0 and cm <= 1200.0
+
+
+func weather_name() -> String:
+	if is_raining():
+		return "Дощ"
+	return ["Ясно", "Хмарно", "Хмарно"][weather()]
+
+
+func _setup_rain() -> void:
+	rain = CPUParticles3D.new()
+	rain.amount = 350
+	rain.lifetime = 0.9
+	rain.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	rain.emission_box_extents = Vector3(16, 0.5, 16)
+	rain.direction = Vector3(0.15, -1, 0)
+	rain.spread = 2.0
+	rain.initial_velocity_min = 16.0
+	rain.initial_velocity_max = 20.0
+	rain.gravity = Vector3.ZERO
+	var bm := BoxMesh.new()
+	bm.size = Vector3(0.02, 0.5, 0.02)
+	var rm := StandardMaterial3D.new()
+	rm.albedo_color = Color(0.7, 0.8, 1.0, 0.6)
+	rm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	rm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	bm.material = rm
+	rain.mesh = bm
+	rain.emitting = false
+	rain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(rain)
+
+
 func _update_sky() -> void:
+	if rain == null:
+		_setup_rain()
+	var wk := 0.0
+	if weather() == 1:
+		wk = 0.35
+	if is_raining():
+		wk = 0.7
+	rain_k = lerpf(rain_k, wk, 0.2)
+	rain.emitting = is_raining() and (settings == null or settings.quality > 0)
+	rain.position = focus + Vector3(0, 11, 0)
 	var t := clock_min() / 1440.0
 	var ang := t * TAU - PI / 2.0
 	var h := sin(ang)
 	var daylight := clampf(h * 3.0 + 0.5, 0.0, 1.0)
 	sun.rotation_degrees = Vector3(-rad_to_deg(ang) - 0.0, -35.0, 0.0)
-	sun.light_energy = clampf(h * 1.6, 0.0, 1.1)
+	sun.light_energy = clampf(h * 1.6, 0.0, 1.1) * (1.0 - rain_k * 0.6)
 	var dusk := clampf(1.0 - absf(h) * 4.0, 0.0, 1.0)
-	var hor := Color("2a2540").lerp(Color("a9c8e8"), daylight).lerp(Color("f0a060"), dusk * 0.7)
-	sky_mat.sky_top_color = Color("1f2a52").lerp(Color("4a7fc0"), daylight)
+	var hor := Color("2a2540").lerp(Color("a9c8e8"), daylight).lerp(Color("f0a060"), dusk * 0.7 * (1.0 - rain_k)).lerp(Color("8a929c"), rain_k * daylight)
+	sky_mat.sky_top_color = Color("1f2a52").lerp(Color("4a7fc0"), daylight).lerp(Color("6f7a88"), rain_k * daylight)
 	sky_mat.sky_horizon_color = hor
 	sky_mat.ground_horizon_color = hor
 	sky_mat.ground_bottom_color = Color("10131c").lerp(Color("4a5560"), daylight)

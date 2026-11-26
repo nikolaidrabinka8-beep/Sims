@@ -327,7 +327,7 @@ func refresh() -> void:
 		(wish_labels[wi] as Label).text = ("★ " + str(s.wishes[wi]["text"])) if wi < s.wishes.size() else ""
 	mood_label.add_theme_color_override("font_color", s.mood_color())
 	var cm: float = game.clock_min()
-	time_label.text = "%s %s  День %d" % [Data.DAYS[game.weekday()], Data.hour_str(cm), game.day()]
+	time_label.text = "%s %s  День %d  %s" % [Data.DAYS[game.weekday()], Data.hour_str(cm), game.day(), game.weather_name()]
 	money_label.text = "§%d" % int(game.money)
 	for i in speed_btns.size():
 		_style_btn(speed_btns[i], Color("ff9f43") if i == game.speed_idx else Color("2f4a6a"), Color(1, 1, 1, 0.18), 2, 14)
