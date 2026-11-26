@@ -90,7 +90,7 @@ func _process(dt: float) -> void:
 			game.world.set_view(game.world.top_level())
 			game.world._update_roof()
 		print("SMOKE roof style=%d" % game.world.roof_style)
-		var an_sim: Sim = game.sims[0]
+		var an_sim = game.sims[0]
 		var an_n := 0
 		var an_old: Dictionary = an_sim.cur
 		for aid in Data.ACTIONS:
