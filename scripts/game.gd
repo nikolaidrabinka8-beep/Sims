@@ -52,6 +52,19 @@ var focus := Vector3(16, 0, 12)
 var cam_yaw := 0.6
 var cam_dist := 20.0
 var cam_pitch := 55.0
+var tz_dist := 20.0
+var tz_yaw := 0.6
+var tz_pitch := 55.0
+var focus_goal: Variant = null
+var pan_vel := Vector3.ZERO
+var pan_last_t := 0
+var grab_pt: Variant = null
+var pinch_pitch0 := 55.0
+var pinch_mid0 := Vector2.ZERO
+var rmb := false
+var mmb := false
+var place_free_rot := false
+var edge_hover := Vector3i(-1, -1, -1)
 
 # введення
 var touches: Dictionary = {}
@@ -257,8 +270,7 @@ func select_sim(i: int) -> void:
 	if s != null and not s.away:
 		if s.lv != world.cur_lv:
 			set_view_level(s.lv)
-		focus = Vector3(s.position.x, float(world.cur_lv) * World.LEVEL_H, s.position.z)
-		_update_cam()
+		focus_goal = Vector3(s.position.x, float(world.cur_lv) * World.LEVEL_H, s.position.z)
 	hud.refresh()
 
 
@@ -291,6 +303,7 @@ func on_sim_level_changed(s: Sim) -> void:
 func _process(dt: float) -> void:
 	if not started:
 		return
+	_cam_step(dt)
 	var dm := dm_of(dt)
 	minutes += dm
 	if dm > 0.0:
@@ -502,6 +515,7 @@ func _enter_lot(id: String) -> void:
 	cam_dist = clampf(maxf(float(world.GW), float(world.GH)) * 0.7, 16.0, 40.0)
 	if rig != null:
 		_update_cam()
+		_cam_snap()
 
 
 func lot_kind() -> String:
@@ -593,11 +607,16 @@ func _unhandled_input(ev: InputEvent) -> void:
 	elif ev is InputEventMouseButton:
 		var mb := ev as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.pressed:
-			cam_dist *= 0.9
-			_update_cam()
+			tz_dist = clampf(tz_dist * 0.88, 5.0, 55.0)
 		elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN and mb.pressed:
-			cam_dist *= 1.1
-			_update_cam()
+			tz_dist = clampf(tz_dist * 1.14, 5.0, 55.0)
+		elif mb.button_index == MOUSE_BUTTON_RIGHT:
+			rmb = mb.pressed
+		elif mb.button_index == MOUSE_BUTTON_MIDDLE:
+			mmb = mb.pressed
+			if mb.pressed:
+				grab_pt = ground_at(mb.position)
+				pan_vel = Vector3.ZERO
 		elif mb.button_index == MOUSE_BUTTON_LEFT:
 			if mb.pressed:
 				mdown = true
@@ -611,8 +630,32 @@ func _unhandled_input(ev: InputEvent) -> void:
 				if mdown:
 					mdown = false
 					_release(mb.position)
+	elif ev is InputEventKey:
+		var ke := ev as InputEventKey
+		if ke.pressed and not ke.echo:
+			match ke.keycode:
+				KEY_R:
+					rotate_place()
+				KEY_ESCAPE:
+					if placing != "":
+						cancel_place()
+					else:
+						hud.close_menus()
+				KEY_DELETE:
+					if sel_furn != null and mode != "live":
+						sell_furn(sel_furn)
+				KEY_Z:
+					if ke.ctrl_pressed or ke.meta_pressed:
+						undo()
 	elif ev is InputEventMouseMotion:
 		var mm := ev as InputEventMouseMotion
+		if rmb:
+			tz_yaw -= mm.relative.x * 0.006 * settings.rot_speed
+			tz_pitch = clampf(tz_pitch + mm.relative.y * 0.2, 22.0, 85.0)
+			return
+		if mmb:
+			_pan_ground(mm.position)
+			return
 		if mdown:
 			if touches.size() >= 2:
 				multi = true
@@ -629,9 +672,12 @@ func _pinch_begin() -> void:
 	var a: Vector2 = touches[ks[0]]
 	var b: Vector2 = touches[ks[1]]
 	pinch0 = a.distance_to(b)
-	pinch_dist0 = cam_dist
+	pinch_dist0 = tz_dist
 	pinch_ang0 = (b - a).angle()
-	pinch_yaw0 = cam_yaw
+	pinch_yaw0 = tz_yaw
+	pinch_pitch0 = tz_pitch
+	pinch_mid0 = (a + b) / 2.0
+	pan_vel = Vector3.ZERO
 	multi = true
 	moved = true
 
@@ -643,9 +689,9 @@ func _pinch_update() -> void:
 	var a: Vector2 = touches[ks[0]]
 	var b: Vector2 = touches[ks[1]]
 	var d := a.distance_to(b)
-	cam_dist = pinch_dist0 * pinch0 / maxf(d, 8.0)
-	cam_yaw = pinch_yaw0 - angle_difference(pinch_ang0, (b - a).angle()) * settings.rot_speed
-	_update_cam()
+	tz_dist = clampf(pinch_dist0 * pinch0 / maxf(d, 8.0), 5.0, 55.0)
+	tz_yaw = pinch_yaw0 - angle_difference(pinch_ang0, (b - a).angle()) * settings.rot_speed
+	tz_pitch = clampf(pinch_pitch0 - ((a + b) / 2.0 - pinch_mid0).y * 0.12, 22.0, 85.0)
 
 
 func ground_at(p: Vector2) -> Variant:
@@ -662,18 +708,76 @@ func tile_at(p: Vector2) -> Vector2i:
 	return Vector2i(floori(v.x), floori(v.z))
 
 
-func _pan(rel: Vector2) -> void:
-	var k := cam_dist * 0.0017
+## Перетягування світу: точка під пальцем залишається під пальцем (як у Sims).
+func _pan_ground(p: Vector2) -> void:
+	if grab_pt == null:
+		grab_pt = ground_at(p)
+		return
+	var g1: Variant = ground_at(p)
+	if g1 == null:
+		return
+	var dlt: Vector3 = (grab_pt as Vector3) - (g1 as Vector3)
+	dlt.y = 0.0
+	focus += dlt
+	focus_goal = null
+	var now := Time.get_ticks_msec()
+	var dts := maxf(float(now - pan_last_t) / 1000.0, 0.008)
+	pan_last_t = now
+	pan_vel = pan_vel.lerp(dlt / dts, 0.4)
+	_update_cam()
+
+
+func _cam_snap() -> void:
+	tz_dist = cam_dist
+	tz_yaw = cam_yaw
+	tz_pitch = cam_pitch
+	focus_goal = null
+	pan_vel = Vector3.ZERO
+
+
+func _cam_step(dt: float) -> void:
+	var k := 1.0 - exp(-14.0 * dt)
 	var right := Vector3(cos(cam_yaw), 0, -sin(cam_yaw))
 	var fwd := Vector3(-sin(cam_yaw), 0, -cos(cam_yaw))
-	focus -= right * rel.x * k
-	focus += fwd * rel.y * k * 1.2
+	var kv := Vector2.ZERO
+	if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
+		kv.y += 1.0
+	if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
+		kv.y -= 1.0
+	if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
+		kv.x += 1.0
+	if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
+		kv.x -= 1.0
+	if kv != Vector2.ZERO:
+		focus += (right * kv.x + fwd * kv.y) * cam_dist * 0.9 * dt
+		focus_goal = null
+	if Input.is_key_pressed(KEY_Q):
+		tz_yaw += 1.8 * dt
+	if Input.is_key_pressed(KEY_E):
+		tz_yaw -= 1.8 * dt
+	if not mdown and not mmb and pan_vel.length() > 0.05:
+		if pan_vel.length() > 35.0:
+			pan_vel = pan_vel.normalized() * 35.0
+		focus += pan_vel * dt
+		pan_vel *= exp(-5.0 * dt)
+	elif pan_vel.length() <= 0.05:
+		pan_vel = Vector3.ZERO
+	if focus_goal != null:
+		focus = focus.lerp(focus_goal as Vector3, k)
+		if focus.distance_to(focus_goal as Vector3) < 0.05:
+			focus_goal = null
+	cam_dist = lerpf(cam_dist, tz_dist, k)
+	cam_yaw = lerp_angle(cam_yaw, tz_yaw, k)
+	cam_pitch = lerpf(cam_pitch, tz_pitch, k)
 	_update_cam()
 
 
 func _press(p: Vector2) -> void:
 	if multi:
 		return
+	grab_pt = ground_at(p)
+	pan_vel = Vector3.ZERO
+	pan_last_t = Time.get_ticks_msec()
 	if placing != "":
 		_ghost_to(p)
 		return
@@ -690,7 +794,7 @@ func _drag(p: Vector2, rel: Vector2) -> void:
 	if mode == "build" and drag_active:
 		_build_drag(p)
 		return
-	_pan(rel)
+	_pan_ground(p)
 
 
 func _release(p: Vector2) -> void:
@@ -698,6 +802,8 @@ func _release(p: Vector2) -> void:
 		if touches.is_empty():
 			multi = false
 		return
+	if Time.get_ticks_msec() - pan_last_t > 90:
+		pan_vel = Vector3.ZERO
 	var is_tap := not moved and Time.get_ticks_msec() - mt0 < 600
 	if placing != "":
 		return
@@ -816,7 +922,41 @@ func _vert_at(p: Vector2) -> Vector2i:
 	return Vector2i(roundi(v.x), roundi(v.z))
 
 
+func _pick_edge(p: Vector2) -> Vector3i:
+	var o := cam.project_ray_origin(p)
+	var d := cam.project_ray_normal(p)
+	var k := world.pick_edge(o, d)
+	if k.x >= 0:
+		return k
+	var k2 := _edge_at(p)
+	if k2.x >= 0 and world.edges.has(k2):
+		return k2
+	return Vector3i(-1, -1, -1)
+
+
+func _show_edge_hover() -> void:
+	var k := edge_hover
+	if k.x < 0:
+		prev_mi.visible = false
+		return
+	prev_mi.visible = true
+	var y0 := float(world.cur_lv) * World.LEVEL_H
+	if k.y == 0:
+		prev_mi.scale = Vector3(1.04, 50.0, 0.3)
+		prev_mi.position = Vector3(float(k.x) + 0.5, y0 + 1.25, float(k.z))
+	else:
+		prev_mi.scale = Vector3(0.3, 50.0, 1.04)
+		prev_mi.position = Vector3(float(k.x), y0 + 1.25, float(k.z) + 0.5)
+
+
 func _build_press(p: Vector2) -> void:
+	if tool in ["door", "window", "arch", "paint"]:
+		edge_hover = _pick_edge(p)
+		drag_active = edge_hover.x >= 0
+		_show_edge_hover()
+		return
+	if tool == "erase":
+		edge_hover = _pick_edge(p)
 	if tool in ["room", "floor", "erase"]:
 		drag_a = tile_at(p)
 		drag_b = drag_a
@@ -829,6 +969,12 @@ func _build_press(p: Vector2) -> void:
 
 
 func _build_drag(p: Vector2) -> void:
+	if tool in ["door", "window", "arch", "paint"]:
+		edge_hover = _pick_edge(p)
+		_show_edge_hover()
+		return
+	if tool == "erase":
+		edge_hover = Vector3i(-1, -1, -1)
 	if tool == "wall":
 		drag_b = _vert_at(p)
 	else:
@@ -868,10 +1014,23 @@ func _build_release(p: Vector2, is_tap: bool) -> void:
 	drag_active = false
 	prev_mi.visible = false
 	if tool in ["door", "window", "arch", "paint"]:
-		if is_tap:
+		var ek := edge_hover
+		edge_hover = Vector3i(-1, -1, -1)
+		if ek.x >= 0:
 			var b0 := _snap()
-			_edge_tool(_edge_at(p))
+			_edge_tool(ek)
 			_record_undo(b0)
+		elif is_tap:
+			toast("Торкніться стіни, куди ставити")
+		return
+	if tool == "erase" and is_tap and edge_hover.x >= 0 and world.edges.has(edge_hover):
+		var b4 := _snap()
+		world.set_edge(edge_hover, "")
+		money += COST_WALL / 2
+		edge_hover = Vector3i(-1, -1, -1)
+		if sfx != null:
+			sfx.play("place")
+		_record_undo(b4)
 		return
 	if not was:
 		return
@@ -897,7 +1056,7 @@ func _edge_tool(k: Vector3i) -> void:
 				W.paint_edge(k, wall_col_sel)
 		return
 	if not W.edges.has(k):
-		toast("Спочатку збудуйте стіну")
+		toast("Торкніться стіни, куди ставити")
 		return
 	var cost := {"door": COST_DOOR, "window": COST_WINDOW, "arch": COST_ARCH}[tool] as int
 	var cur_t: String = W.edges[k]["type"]
@@ -1050,6 +1209,7 @@ func start_place(id: String, move_f: Furn = null) -> void:
 	cancel_place()
 	hud.close_menus()
 	placing = id
+	place_free_rot = false
 	place_move = move_f
 	place_rot = move_f.rot if move_f != null else 0
 	place_tint = move_f.tint if move_f != null else Color.WHITE
@@ -1074,11 +1234,65 @@ func _ghostify(n: Node) -> void:
 		_ghostify(ch)
 
 
+const SNAP_PREFIX := ["wardrobe", "bookshelf", "dresser", "vitrine", "nightstand", "bed", "sofa", "tv", "fridge", "stove", "counter", "kcab", "sink", "toilet", "bath", "desk", "shelf", "cabinet", "music", "armchair", "washer", "hamper", "bathtub"]
+
+
+func _snap_eligible(id: String) -> bool:
+	if world.is_small(id) or place_free_rot:
+		return false
+	for pr in SNAP_PREFIX:
+		if id.begins_with(pr):
+			return true
+	return false
+
+
+## Як у Sims: меблі самі прилипають спинкою до найближчої стіни й повертаються до кімнати.
+func _wall_snap(v: Vector3) -> bool:
+	var best_d := 1.5
+	var best_k := Vector3i(-1, -1, -1)
+	for k in world.edges.keys():
+		var kk: Vector3i = k
+		var ty: String = world.edges[kk]["type"]
+		if ty != "wall" and ty != "window":
+			continue
+		var d: float
+		if kk.y == 0:
+			var cx := clampf(v.x, float(kk.x), float(kk.x + 1))
+			d = Vector2(v.x - cx, v.z - float(kk.z)).length()
+		else:
+			var cz := clampf(v.z, float(kk.z), float(kk.z + 1))
+			d = Vector2(v.x - float(kk.x), v.z - cz).length()
+		if d < best_d:
+			best_d = d
+			best_k = kk
+	if best_k.x < 0:
+		return false
+	var r: int
+	if best_k.y == 0:
+		r = 2 if v.z < float(best_k.z) else 0
+	else:
+		r = 3 if v.x < float(best_k.x) else 1
+	var fp := world.footprint(placing, r)
+	place_rot = r
+	if best_k.y == 0:
+		place_x = roundi(v.x - float(fp.x) / 2.0)
+		place_z = best_k.z if r == 0 else best_k.z - fp.y
+	else:
+		place_z = roundi(v.z - float(fp.y) / 2.0)
+		place_x = best_k.x if r == 1 else best_k.x - fp.x
+	return true
+
+
 func _ghost_to(p: Vector2) -> void:
 	var g: Variant = ground_at(p)
 	if g == null:
 		return
 	var v := g as Vector3
+	if _snap_eligible(placing) and _wall_snap(v):
+		place_fx = 0.5
+		place_fz = 0.5
+		_update_ghost()
+		return
 	var fp := world.footprint(placing, place_rot)
 	place_x = clampi(roundi(v.x - float(fp.x) / 2.0), 0, world.GW - fp.x)
 	place_z = clampi(roundi(v.z - float(fp.y) / 2.0), 0, world.GH - fp.y)
@@ -1116,6 +1330,7 @@ func rotate_place() -> void:
 	if placing == "":
 		return
 	place_rot = (place_rot + 1) % 4
+	place_free_rot = true
 	_update_ghost()
 
 
@@ -1628,6 +1843,7 @@ func _load_save() -> void:
 	cam_yaw = float(d.get("yaw", 0.6))
 	cam_dist = float(d.get("dist", 20.0))
 	_update_cam()
+	_cam_snap()
 	for sd in d.get("sims", []):
 		var info: Dictionary = (sd as Dictionary)["info"]
 		var tl: Array = (sd as Dictionary).get("tile", [16, 20])

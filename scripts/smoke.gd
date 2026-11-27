@@ -183,6 +183,37 @@ func _process(dt: float) -> void:
 			print("SMOKE townmap start=%s cards=%d btn='%s'" % [str(start_mode), tmap.cards.size(), tmap.act_btn.text])
 			tmap.queue_free()
 		game.go_to_lot("R1")
+		game.set_mode("build")
+		game.tool = "door"
+		var wp: Vector2 = game.cam.unproject_position(Vector3(12.5, 1.2, 16.0))
+		game._build_press(wp)
+		var hv: Vector3i = game.edge_hover
+		game._build_release(wp, true)
+		var etype := ""
+		if game.world.edges.has(Vector3i(12, 0, 16)):
+			etype = str(game.world.edges[Vector3i(12, 0, 16)]["type"])
+		print("SMOKE edge_pick hover=%s type=%s" % [str(hv), etype])
+		game.tool = "window"
+		var wp2: Vector2 = game.cam.unproject_position(Vector3(22.0, 1.4, 11.5))
+		game._build_press(wp2)
+		game._build_release(wp2, true)
+		var et2 := ""
+		if game.world.edges.has(Vector3i(22, 1, 11)):
+			et2 = str(game.world.edges[Vector3i(22, 1, 11)]["type"])
+		print("SMOKE edge_pick2 type=%s" % et2)
+		game.set_mode("live")
+		game.placing = "wardrobe"
+		var okw: bool = game._wall_snap(Vector3(12.5, 0, 6.8))
+		print("SMOKE wall_snap ok=%s rot=%d z=%d" % [str(okw), game.place_rot, game.place_z])
+		okw = game._wall_snap(Vector3(21.3, 0, 8.5))
+		print("SMOKE wall_snap2 ok=%s rot=%d x=%d" % [str(okw), game.place_rot, game.place_x])
+		game.placing = ""
+		game.tz_dist = 12.0
+		game.tz_yaw = 1.2
+		game.tz_pitch = 40.0
+		for ci in 30:
+			game._cam_step(0.05)
+		print("SMOKE camera dist=%.1f yaw=%.2f pitch=%.1f" % [game.cam_dist, game.cam_yaw, game.cam_pitch])
 		game.save_game()
 		var jf := FileAccess.open("user://life_save.json", FileAccess.READ)
 		var jd: Dictionary = JSON.parse_string(jf.get_as_text())
