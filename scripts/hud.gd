@@ -17,6 +17,7 @@ var port_box: HBoxContainer
 var port_sig := ""
 var status_label: Label
 var build_bar: VBoxContainer
+var build_panel: Control
 var tools_row: HBoxContainer
 var opts_row: HFlowContainer
 var place_bar: HBoxContainer
@@ -39,7 +40,8 @@ var social_target: Node3D
 var cost_label: Label
 var cancel_btn: Button
 
-const TOOLS := [["room", "Кімната"], ["wall", "Стіна"], ["floor", "Підлога"], ["door", "Двері"], ["window", "Вікно"], ["arch", "Арка"], ["paint", "Фарба"], ["erase", "Стерти"]]
+const UI := 0.8
+const TOOLS := [["hand", "Камера"], ["room", "Кімната"], ["wall", "Стіна"], ["floor", "Підлога"], ["door", "Двері"], ["window", "Вікно"], ["arch", "Арка"], ["paint", "Фарба"], ["erase", "Стерти"]]
 
 
 # ============================================================ ХЕЛПЕРИ
@@ -57,7 +59,7 @@ func _sb(fill: Color, border := Color(0, 0, 0, 0), bw := 0, radius := 12) -> Sty
 func _label(parent: Node, text: String, size := 22) -> Label:
 	var l := Label.new()
 	l.text = text
-	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_font_size_override("font_size", maxi(int(float(size) * UI), 12))
 	parent.add_child(l)
 	return l
 
@@ -72,9 +74,9 @@ func _style_btn(b: Button, fill: Color, border: Color, bw: int, radius: int) -> 
 func _btn(parent: Node, text: String, cb: Callable, w := 0.0, h := 54.0, fs := 22) -> Button:
 	var b := Button.new()
 	b.text = text
-	b.custom_minimum_size = Vector2(w, h)
+	b.custom_minimum_size = Vector2(w * UI, h * UI)
 	b.focus_mode = Control.FOCUS_NONE
-	b.add_theme_font_size_override("font_size", fs)
+	b.add_theme_font_size_override("font_size", maxi(int(float(fs) * UI), 12))
 	b.pressed.connect(cb)
 	_style_btn(b, Color("2f4a6a"), Color(1, 1, 1, 0.18), 2, 14)
 	parent.add_child(b)
@@ -128,7 +130,7 @@ func build_ui() -> void:
 	get_viewport().size_changed.connect(_fit)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var th := Theme.new()
-	th.default_font_size = 22
+	th.default_font_size = 18
 	th.set_color("font_color", "Button", Color("eef2f7"))
 	th.set_color("font_disabled_color", "Button", Color(1, 1, 1, 0.45))
 	theme = th
@@ -145,27 +147,6 @@ func build_ui() -> void:
 	col.add_theme_constant_override("separation", 8)
 	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top.add_child(col)
-	# час, гроші, швидкість
-	var pill := PanelContainer.new()
-	pill.add_theme_stylebox_override("panel", _sb(Color(0.12, 0.14, 0.18, 0.85), Color(1, 1, 1, 0.15), 1, 30))
-	col.add_child(pill)
-	var ph := HBoxContainer.new()
-	ph.add_theme_constant_override("separation", 12)
-	pill.add_child(ph)
-	time_label = _label(ph, "", 24)
-	money_label = _label(ph, "", 24)
-	money_label.add_theme_color_override("font_color", Color("9be39b"))
-	var sp := ["||", ">", ">>", ">>>"]
-	for i in 4:
-		var sb := _btn(ph, sp[i], _on_speed.bind(i), 50.0, 44.0, 20)
-		speed_btns.append(sb)
-	# режими під датою й часом
-	var rc := HBoxContainer.new()
-	rc.add_theme_constant_override("separation", 8)
-	col.add_child(rc)
-	for m in [["live", "Жити"], ["build", "Будувати"], ["buy", "Купити"]]:
-		var mb := _btn(rc, str(m[1]), _on_mode.bind(str(m[0])), 150.0, 54.0, 22)
-		mode_btns[m[0]] = mb
 	# портрети й потреби
 	port_box = HBoxContainer.new()
 	port_box.add_theme_constant_override("separation", 8)
@@ -197,10 +178,32 @@ func build_ui() -> void:
 	spc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	spc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top.add_child(spc)
+	var rcol := VBoxContainer.new()
+	rcol.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	rcol.add_theme_constant_override("separation", 6)
+	rcol.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top.add_child(rcol)
+	var col_save := col
+	col = rcol
+	# час, гроші, швидкість
+	var pill := PanelContainer.new()
+	pill.add_theme_stylebox_override("panel", _sb(Color(0.12, 0.14, 0.18, 0.85), Color(1, 1, 1, 0.15), 1, 30))
+	col.add_child(pill)
+	var ph := HBoxContainer.new()
+	ph.add_theme_constant_override("separation", 12)
+	pill.add_child(ph)
+	time_label = _label(ph, "", 24)
+	money_label = _label(ph, "", 24)
+	money_label.add_theme_color_override("font_color", Color("9be39b"))
+	var sp := ["||", ">", ">>", ">>>"]
+	for i in 4:
+		var sb := _btn(ph, sp[i], _on_speed.bind(i), 50.0, 44.0, 20)
+		speed_btns.append(sb)
+	col = col_save
 	var tr := HBoxContainer.new()
-	tr.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	tr.add_theme_constant_override("separation", 8)
-	top.add_child(tr)
+	tr.alignment = BoxContainer.ALIGNMENT_END
+	tr.add_theme_constant_override("separation", 6)
+	rcol.add_child(tr)
 	level_btn = _btn(tr, "Поверх 1", _on_level, 0.0, 54.0, 18)
 	roof_btn = _btn(tr, "Дах: двосхилий", _on_roof, 0.0, 54.0, 18)
 	walls_btn = _btn(tr, "Стіни: повні", _on_walls, 0.0, 54.0, 18)
@@ -229,9 +232,13 @@ func build_ui() -> void:
 	var bcc := CenterContainer.new()
 	bcc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bc.add_child(bcc)
+	var bpan := PanelContainer.new()
+	bpan.add_theme_stylebox_override("panel", _sb(Color(0.1, 0.12, 0.16, 0.9), Color(1, 1, 1, 0.15), 1, 16))
+	bcc.add_child(bpan)
+	build_panel = bpan
 	build_bar = VBoxContainer.new()
-	build_bar.add_theme_constant_override("separation", 6)
-	bcc.add_child(build_bar)
+	build_bar.add_theme_constant_override("separation", 4)
+	bpan.add_child(build_bar)
 	opts_row = HFlowContainer.new()
 	opts_row.add_theme_constant_override("h_separation", 8)
 	build_bar.add_child(opts_row)
@@ -242,7 +249,7 @@ func build_ui() -> void:
 	tools_row = HBoxContainer.new()
 	tools_row.add_theme_constant_override("separation", 6)
 	build_bar.add_child(tools_row)
-	build_bar.visible = false
+	build_panel.visible = false
 	var buyc := CenterContainer.new()
 	buyc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bc.add_child(buyc)
@@ -273,6 +280,13 @@ func build_ui() -> void:
 	_btn(bl, "Особа", show_sim_info, 120.0, 56.0, 22)
 	_btn(bl, "Робота", show_career, 120.0, 56.0, 22)
 	_btn(bl, "Сусіди", show_neighbors, 120.0, 56.0, 22)
+	var bsp := Control.new()
+	bsp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bsp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bl.add_child(bsp)
+	for m in [["live", "Жити"], ["build", "Будувати"], ["buy", "Купити"]]:
+		var mb := _btn(bl, str(m[1]), _on_mode.bind(str(m[0])), 130.0, 56.0, 22)
+		mode_btns[m[0]] = mb
 	# тости
 	toast_box = VBoxContainer.new()
 	toast_box.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -463,7 +477,7 @@ func on_mode(m: String) -> void:
 		var on: bool = (k == m)
 		_style_btn(mode_btns[k], Color("ff9f43") if on else Color("2f4a6a"), Color(1, 1, 1, 0.18), 2, 14)
 		mode_btns[k].add_theme_color_override("font_color", Color("1b1b1b") if on else Color("eef2f7"))
-	build_bar.visible = m == "build"
+	build_panel.visible = m == "build"
 	buy_bar.visible = m == "buy"
 	close_menus()
 	if m == "build":
@@ -473,10 +487,10 @@ func on_mode(m: String) -> void:
 func on_place(on: bool) -> void:
 	place_bar.visible = on
 	if on:
-		build_bar.visible = false
+		build_panel.visible = false
 		buy_bar.visible = false
 	else:
-		build_bar.visible = game.mode == "build"
+		build_panel.visible = game.mode == "build"
 		buy_bar.visible = game.mode == "buy"
 
 
@@ -513,6 +527,7 @@ func on_tool() -> void:
 		for i in World.WALL_COLORS.size():
 			_swatch(opts_row, World.WALL_COLORS[i], _pick_wall_col.bind(i), i == game.wall_col_sel, 40.0)
 	var hints := {
+		"hand": "Тягніть пальцем, щоб рухати камеру. Два пальці: масштаб, поворот і зсув",
 		"room": "Проведіть пальцем по землі: кімната зі стінами й підлогою. Стіна §20/м",
 		"wall": "Проведіть вздовж лінії сітки. §20 за метр",
 		"floor": "Проведіть, щоб покрити підлогу",
@@ -522,7 +537,7 @@ func on_tool() -> void:
 		"paint": "Торкніться стіни: колір §5",
 		"erase": "Проведіть, щоб стерти стіни, підлогу й меблі (повернеться частина грошей)",
 	}
-	cost_label.text = str(hints.get(tool, "")) + "   Камера: два пальці"
+	cost_label.text = str(hints.get(tool, ""))
 
 
 func _on_undo() -> void:

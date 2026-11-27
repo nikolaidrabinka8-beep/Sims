@@ -27,9 +27,9 @@ func _sb(fill: Color, radius := 16, border := Color(1, 1, 1, 0.2)) -> StyleBoxFl
 func _btn(parent: Node, text: String, cb: Callable, w: float, h: float, fs: int) -> Button:
 	var b := Button.new()
 	b.text = text
-	b.custom_minimum_size = Vector2(w, h)
+	b.custom_minimum_size = Vector2(w * 0.8, h * 0.8)
 	b.focus_mode = Control.FOCUS_NONE
-	b.add_theme_font_size_override("font_size", fs)
+	b.add_theme_font_size_override("font_size", int(float(fs) * 0.8))
 	b.pressed.connect(cb)
 	for st in ["normal", "hover", "pressed", "disabled"]:
 		var c := Color("2f4a6a")
@@ -45,9 +45,8 @@ func _btn(parent: Node, text: String, cb: Callable, w: float, h: float, fs: int)
 func _lbl(parent: Node, text: String, fs: int, col := Color.WHITE) -> Label:
 	var l := Label.new()
 	l.text = text
-	l.add_theme_font_size_override("font_size", fs)
+	l.add_theme_font_size_override("font_size", int(float(fs) * 0.8))
 	l.add_theme_color_override("font_color", col)
-	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(l)
 	return l
@@ -61,8 +60,8 @@ func _ready() -> void:
 	# верхня смуга
 	var top := PanelContainer.new()
 	top.add_theme_stylebox_override("panel", _sb(Color(0.1, 0.13, 0.18, 0.86), 16))
-	top.position = Vector2(16, 14)
-	top.size = Vector2(vs.x - 32.0, 70.0)
+	top.position = Vector2(12, 8)
+	top.size = Vector2(vs.x - 24.0, 10.0)
 	add_child(top)
 	var hb := HBoxContainer.new()
 	hb.add_theme_constant_override("separation", 14)
@@ -74,14 +73,16 @@ func _ready() -> void:
 	# картка ділянки
 	card = PanelContainer.new()
 	card.add_theme_stylebox_override("panel", _sb(Color(0.1, 0.13, 0.18, 0.92), 18))
-	card.position = Vector2(16, vs.y - 290.0)
-	card.size = Vector2(vs.x - 32.0, 274.0)
+	card.size = Vector2(minf(vs.x - 24.0, 520.0), 10.0)
+	card.position = Vector2(12, vs.y - 172.0)
 	add_child(card)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 6)
 	card.add_child(v)
 	name_lbl = _lbl(v, "", 30, Color("ffe9a8"))
 	desc_lbl = _lbl(v, "", 21, Color("dfe6f0"))
+	desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	desc_lbl.custom_minimum_size = Vector2(480, 0)
 	price_lbl = _lbl(v, "", 24, Color("9fe39a"))
 	hint_lbl = _lbl(v, "", 20, Color("9aa6b8"))
 	go_btn = _btn(v, "", _go, 0.0, 64.0, 26)
@@ -99,10 +100,11 @@ func select(id: String) -> void:
 		game.town3d.select_lot(id)
 	if id == "":
 		name_lbl.text = "Оберіть місце"
-		desc_lbl.text = "Торкніться ділянки, щоб побачити інформацію, або дороги — щоб піти туди."
+		desc_lbl.text = "Торкніться ділянки або дороги."
 		price_lbl.text = ""
-		hint_lbl.text = "Крути й масштабуй карту двома пальцями."
+		hint_lbl.text = "Двома пальцями: масштаб і поворот."
 		go_btn.visible = false
+		_fit_card()
 		return
 	var l := Town.lot(id)
 	name_lbl.text = str(l["name"])
@@ -129,6 +131,12 @@ func select(id: String) -> void:
 		hint_lbl.text = "Ви зараз тут. Можна повернутися на ділянку."
 	else:
 		hint_lbl.text = ""
+	_fit_card()
+
+
+func _fit_card() -> void:
+	card.reset_size()
+	card.position.y = size.y - card.size.y - 10.0
 
 
 func _go() -> void:

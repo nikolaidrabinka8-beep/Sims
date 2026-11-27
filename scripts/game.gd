@@ -47,7 +47,7 @@ var last_day := 1
 
 # режими: live, build, buy
 var mode := "live"
-var tool := "room"
+var tool := "hand"
 var floor_sel := "wood"
 var wall_col_sel := 0
 var focus := Vector3(16, 0, 12)
@@ -813,6 +813,7 @@ func _pinch_begin() -> void:
 	pinch_yaw0 = tz_yaw
 	pinch_pitch0 = tz_pitch
 	pinch_mid0 = (a + b) / 2.0
+	grab_pt = ground_at(pinch_mid0)
 	pan_vel = Vector3.ZERO
 	multi = true
 	moved = true
@@ -827,7 +828,7 @@ func _pinch_update() -> void:
 	var d := a.distance_to(b)
 	tz_dist = clampf(pinch_dist0 * pinch0 / maxf(d, 8.0), 5.0, dist_cap + 7.0)
 	tz_yaw = pinch_yaw0 - angle_difference(pinch_ang0, (b - a).angle()) * settings.rot_speed
-	tz_pitch = clampf(pinch_pitch0 - ((a + b) / 2.0 - pinch_mid0).y * 0.12, 22.0, 85.0)
+	_pan_ground((a + b) / 2.0)
 
 
 func ground_at(p: Vector2) -> Variant:
@@ -1089,6 +1090,9 @@ func _show_edge_hover() -> void:
 
 
 func _build_press(p: Vector2) -> void:
+	if tool == "hand":
+		drag_active = false
+		return
 	if tool in ["door", "window", "arch", "paint"]:
 		edge_hover = _pick_edge(p)
 		drag_active = edge_hover.x >= 0
