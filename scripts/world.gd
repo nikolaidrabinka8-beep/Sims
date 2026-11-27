@@ -570,47 +570,42 @@ func edge_blocks(a: Vector2i, b: Vector2i) -> bool:
 
 # ============================================================ МЕБЛІ
 
-static func _ray_box(o: Vector3, d: Vector3, mn: Vector3, mx: Vector3) -> float:
-	var t0 := 0.0
-	var t1 := 1e9
-	for ax in 3:
-		var oo: float = o[ax]
-		var dd: float = d[ax]
-		if absf(dd) < 1e-8:
-			if oo < mn[ax] or oo > mx[ax]:
-				return -1.0
-		else:
-			var ta: float = (mn[ax] - oo) / dd
-			var tb: float = (mx[ax] - oo) / dd
-			if ta > tb:
-				var tmp := ta
-				ta = tb
-				tb = tmp
-			t0 = maxf(t0, ta)
-			t1 = minf(t1, tb)
-			if t0 > t1:
-				return -1.0
-	return t0
-
-
-## Стіна (ребро), у яку влучає промінь. Товщина збільшена, щоб легко потрапляти пальцем.
+## Стіна (ребро) під пальцем: перетин променя з площиною кожної стіни, береться найближче до камери.
 func pick_edge(o: Vector3, d: Vector3) -> Vector3i:
 	var y0 := float(cur_lv) * LEVEL_H
 	var best := 1e9
 	var bk := Vector3i(-1, -1, -1)
 	for k in edges.keys():
 		var kk: Vector3i = k
-		var mn: Vector3
-		var mx: Vector3
+		var t: float
+		var u: float
+		var lo: float
+		var hi: float
 		if kk.y == 0:
-			mn = Vector3(float(kk.x), y0, float(kk.z) - 0.18)
-			mx = Vector3(float(kk.x + 1), y0 + LEVEL_H, float(kk.z) + 0.18)
+			if absf(d.z) < 1e-6:
+				continue
+			t = (float(kk.z) - o.z) / d.z
+			u = o.x + d.x * t
+			lo = float(kk.x)
 		else:
-			mn = Vector3(float(kk.x) - 0.18, y0, float(kk.z))
-			mx = Vector3(float(kk.x) + 0.18, y0 + LEVEL_H, float(kk.z + 1))
-		var t := _ray_box(o, d, mn, mx)
-		if t >= 0.0 and t < best:
-			best = t
+			if absf(d.x) < 1e-6:
+				continue
+			t = (float(kk.x) - o.x) / d.x
+			u = o.z + d.z * t
+			lo = float(kk.z)
+		if t < 0.0:
+			continue
+		hi = lo + 1.0
+		var py := o.y + d.y * t
+		if py < y0 - 0.1 or py > y0 + LEVEL_H + 0.1:
+			continue
+		if u < lo - 0.12 or u > hi + 0.12:
+			continue
+		var score := t
+		if u < lo or u > hi:
+			score += 5.0
+		if score < best:
+			best = score
 			bk = kk
 	return bk
 
