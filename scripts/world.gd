@@ -3,8 +3,11 @@ extends Node3D
 
 const Catalog = preload("res://scripts/catalog.gd")
 const Furn = preload("res://scripts/furn.gd")
-const GW := 32
-const GH := 26
+var GW := 32
+var GH := 26
+var public_lot := false
+var lot_kind := "empty"
+var ground_root: Node3D = null
 const WALL_H := 2.6
 const WALL_T := 0.12
 
@@ -269,22 +272,42 @@ func _box(parent: Node, size: Vector3, pos: Vector3, c: Color, shadow := true) -
 	return mi
 
 
+func set_lot(w: int, h: int, kind: String) -> void:
+	GW = w
+	GH = h
+	lot_kind = kind
+	public_lot = kind == "park" or kind == "shop" or kind == "gym" or kind == "cafe"
+	for l in lvls:
+		l["nav_dirty"] = true
+	nav_dirty = true
+	_floors_dirty = true
+	_build_ground()
+
+
+func add_tree(x: float, z: float, s: float) -> void:
+	_tree(Vector3(x, 0, z), s)
+
+
 func _build_ground() -> void:
+	if ground_root != null:
+		ground_root.queue_free()
+	ground_root = Node3D.new()
+	add_child(ground_root)
 	var cx := float(GW) / 2.0
 	var cz := float(GH) / 2.0
-	_box(self, Vector3(260, 0.2, 260), Vector3(cx, -0.1, cz), Color("6f9a5a"), false)
-	_box(self, Vector3(GW, 0.04, GH), Vector3(cx, 0.0, cz), Color("7fae66"), false)
+	_box(ground_root, Vector3(260, 0.2, 260), Vector3(cx, -0.1, cz), Color("6f9a5a"), false)
+	_box(ground_root, Vector3(GW, 0.04, GH), Vector3(cx, 0.0, cz), Color("7fae66"), false)
 	# тротуар і дорога
-	_box(self, Vector3(260, 0.05, 2.0), Vector3(cx, 0.02, GH + 1.0), Color("b5b2aa"), false)
-	_box(self, Vector3(260, 0.05, 7.0), Vector3(cx, 0.02, GH + 5.5), Color("46484e"), false)
-	_box(self, Vector3(260, 0.05, 2.0), Vector3(cx, 0.02, GH + 10.0), Color("b5b2aa"), false)
+	_box(ground_root, Vector3(260, 0.05, 2.0), Vector3(cx, 0.02, GH + 1.0), Color("b5b2aa"), false)
+	_box(ground_root, Vector3(260, 0.05, 7.0), Vector3(cx, 0.02, GH + 5.5), Color("46484e"), false)
+	_box(ground_root, Vector3(260, 0.05, 2.0), Vector3(cx, 0.02, GH + 10.0), Color("b5b2aa"), false)
 	for i in range(-6, 14):
-		_box(self, Vector3(2.0, 0.06, 0.18), Vector3(float(i) * 5.0, 0.03, GH + 5.5), Color("e8e0b0"), false)
+		_box(ground_root, Vector3(2.0, 0.06, 0.18), Vector3(float(i) * 5.0, 0.03, GH + 5.5), Color("e8e0b0"), false)
 	# огорожа ділянки
 	var fc := Color("8a6a46")
-	_box(self, Vector3(GW, 0.5, 0.1), Vector3(cx, 0.25, -0.05), fc)
-	_box(self, Vector3(0.1, 0.5, GH), Vector3(-0.05, 0.25, cz), fc)
-	_box(self, Vector3(0.1, 0.5, GH), Vector3(GW + 0.05, 0.25, cz), fc)
+	_box(ground_root, Vector3(GW, 0.5, 0.1), Vector3(cx, 0.25, -0.05), fc)
+	_box(ground_root, Vector3(0.1, 0.5, GH), Vector3(-0.05, 0.25, cz), fc)
+	_box(ground_root, Vector3(0.1, 0.5, GH), Vector3(GW + 0.05, 0.25, cz), fc)
 	# дерева
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
@@ -299,12 +322,12 @@ func _build_ground() -> void:
 	var hcols := [Color("d9c7a3"), Color("b8d0e0"), Color("e0b8b8"), Color("c9e0c0")]
 	for i in 5:
 		var hx := -6.0 + float(i) * 9.0
-		_box(self, Vector3(6.5, 3.2, 5.0), Vector3(hx, 1.6, GH + 15.0), hcols[i % 4])
-		_box(self, Vector3(7.0, 0.5, 5.6), Vector3(hx, 3.45, GH + 15.0), Color("8a4a3a"))
+		_box(ground_root, Vector3(6.5, 3.2, 5.0), Vector3(hx, 1.6, GH + 15.0), hcols[i % 4])
+		_box(ground_root, Vector3(7.0, 0.5, 5.6), Vector3(hx, 3.45, GH + 15.0), Color("8a4a3a"))
 
 
 func _tree(p: Vector3, s: float) -> void:
-	_box(self, Vector3(0.3, 1.6, 0.3) * s, p + Vector3(0, 0.8 * s, 0), Color("6a4a2a"))
+	_box(ground_root, Vector3(0.3, 1.6, 0.3) * s, p + Vector3(0, 0.8 * s, 0), Color("6a4a2a"))
 	var mi := MeshInstance3D.new()
 	var sm := SphereMesh.new()
 	sm.radius = 1.3 * s
@@ -314,7 +337,7 @@ func _tree(p: Vector3, s: float) -> void:
 	mi.mesh = sm
 	mi.material_override = mat(Color("4f8a45"))
 	mi.position = p + Vector3(0, 2.4 * s, 0)
-	add_child(mi)
+	ground_root.add_child(mi)
 
 
 # ============================================================ ПІДЛОГА

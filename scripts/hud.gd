@@ -5,6 +5,7 @@ const Catalog = preload("res://scripts/catalog.gd")
 const Data = preload("res://scripts/data.gd")
 const Furn = preload("res://scripts/furn.gd")
 const World = preload("res://scripts/world.gd")
+const TownMap = preload("res://scripts/town_map.gd")
 
 var game: Node
 var needs_bars: Dictionary = {}
@@ -204,6 +205,7 @@ func build_ui() -> void:
 	level_btn = _btn(tr, "Поверх 1", _on_level, 0.0, 54.0, 18)
 	roof_btn = _btn(tr, "Дах: двосхилий", _on_roof, 0.0, 54.0, 18)
 	walls_btn = _btn(tr, "Стіни: повні", _on_walls, 0.0, 54.0, 18)
+	_btn(tr, "Місто", _open_town, 110.0, 54.0, 22)
 	_btn(tr, "Меню", _open_menu, 110.0, 54.0, 22)
 	# ---- нижній шар
 	var bc := VBoxContainer.new()
@@ -931,9 +933,33 @@ func _invite(name: String) -> void:
 
 # ---------------------------------------------------------------- меню
 
+func _open_town() -> void:
+	_close_modal()
+	close_menus()
+	var tm := TownMap.new()
+	tm.setup(game.money, game.owned, game.cur_lot, false)
+	tm.chosen.connect(_on_town_chosen.bind(tm))
+	tm.back.connect(tm.queue_free)
+	add_child(tm)
+
+
+func _on_town_chosen(id: String, tm: Node) -> void:
+	tm.queue_free()
+	game.go_to_lot(id)
+
+
+func on_lot_changed() -> void:
+	var pub: bool = game.world.public_lot
+	for k in ["build", "buy"]:
+		if mode_btns.has(k):
+			(mode_btns[k] as Button).visible = not pub
+	on_level()
+
+
 func _open_menu() -> void:
 	var body := _open_modal("Меню")
 	_btn(body, "Продовжити", _close_modal, 500.0, 60.0, 24)
+	_btn(body, "Карта міста", _open_town, 500.0, 60.0, 24)
 	var nb := _btn(body, "Новий персонаж (до 4)", _menu_new_sim, 500.0, 60.0, 24)
 	nb.disabled = game.sims.size() >= 4
 	_btn(body, "Налаштування", show_settings, 500.0, 60.0, 24)

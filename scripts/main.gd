@@ -4,6 +4,8 @@ extends Node
 const Data = preload("res://scripts/data.gd")
 const Game = preload("res://scripts/game.gd")
 const Cas = preload("res://scripts/cas.gd")
+const Town = preload("res://scripts/town.gd")
+const TownMap = preload("res://scripts/town_map.gd")
 const SettingsScript = preload("res://scripts/settings.gd")
 const SfxScript = preload("res://scripts/sfx.gd")
 
@@ -82,8 +84,7 @@ func _show_menu() -> void:
 	sub.add_theme_font_size_override("font_size", 24)
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(sub)
-	_mbtn(v, "Нова гра: готовий будинок", _new.bind("house"))
-	_mbtn(v, "Нова гра: порожня ділянка (§20000)", _new.bind("lot"))
+	_mbtn(v, "Нова гра", _new.bind("town"))
 	var cont := _mbtn(v, "Продовжити", _continue)
 	cont.disabled = not Game.has_save()
 	_mbtn(v, "Налаштування", _menu_settings)
@@ -197,6 +198,26 @@ func _cas_done(info: Dictionary) -> void:
 		_close_cas_overlay()
 		g.add_sim_from_cas(info)
 		return
+	if pending_type == "town":
+		_show_map(info)
+		return
+	_start_game(true, info)
+
+
+func _show_map(info: Dictionary) -> void:
+	_clear()
+	layer = CanvasLayer.new()
+	add_child(layer)
+	var tm := TownMap.new()
+	tm.setup(Town.START_MONEY, [], "", true)
+	tm.chosen.connect(_map_chosen.bind(info))
+	tm.back.connect(_show_menu)
+	layer.add_child(tm)
+	cur = tm
+
+
+func _map_chosen(id: String, info: Dictionary) -> void:
+	pending_type = id
 	_start_game(true, info)
 
 

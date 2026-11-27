@@ -159,6 +159,25 @@ func _process(dt: float) -> void:
 		game.set_mode("live")
 	if step == 2 and t > 40.0:
 		step = 3
+		game.money = 100000
+		for lid in ["C1", "C2", "C3", "C4", "H1", "R2", "R3", "H3", "R1"]:
+			game.go_to_lot(lid)
+			var inside := true
+			for sm2 in game.sims:
+				if sm2.tile.x < 0 or sm2.tile.y < 0 or sm2.tile.x >= game.world.GW or sm2.tile.y >= game.world.GH:
+					inside = false
+			print("SMOKE lot %s cur=%s size=%dx%d furn=%d public=%s sims_inside=%s" % [lid, game.cur_lot, game.world.GW, game.world.GH, game.world.furn.size(), str(game.world.public_lot), str(inside)])
+		game.go_to_lot("C3")
+		var m0: int = game.money
+		var okc: bool = game.charge_act(s, "lift")
+		print("SMOKE charge gym ok=%s paid=%d" % [str(okc), m0 - game.money])
+		game.set_mode("build")
+		print("SMOKE public_build_blocked=%s" % str(game.mode == "live"))
+		game.go_to_lot("R1")
+		game.save_game()
+		var jf := FileAccess.open("user://life_save.json", FileAccess.READ)
+		var jd: Dictionary = JSON.parse_string(jf.get_as_text())
+		print("SMOKE save lots=%d owned=%d cur=%s" % [(jd["lots"] as Dictionary).size(), (jd["owned"] as Array).size(), str(jd["cur_lot"])])
 		game.save_game()
 		print("SMOKE ok day=%d money=%d sim_level=%d" % [game.day(), game.money, s.lv])
 		get_tree().quit()

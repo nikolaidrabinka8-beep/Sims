@@ -558,6 +558,9 @@ func _begin(kind: String) -> void:
 				ctx.toast("%s не може дістатися" % str(info["name"]))
 				cur = {}
 				return
+			if not ctx.charge_act(self, str(cur.get("id", ""))):
+				cur = {}
+				return
 			f.user = self
 			cur["state"] = "walk"
 		else:

@@ -4,6 +4,8 @@ extends Node3D
 const Catalog = preload("res://scripts/catalog.gd")
 const Data = preload("res://scripts/data.gd")
 const World = preload("res://scripts/world.gd")
+const Town = preload("res://scripts/town.gd")
+const Lots = preload("res://scripts/lots.gd")
 const Sim = preload("res://scripts/sim.gd")
 const Furn = preload("res://scripts/furn.gd")
 const Hud = preload("res://scripts/hud.gd")
@@ -27,6 +29,10 @@ var grid_mi: MeshInstance3D
 
 var sims: Array = []
 var visitors: Array = []
+var lots_saved: Dictionary = {}
+var owned: Array = []
+var cur_lot := ""
+var home_lot := ""
 var sel: int = 0
 var money: int = 5000
 var minutes: float = 480.0
@@ -112,18 +118,24 @@ func start(new_game: bool, start_type: String, first_info: Dictionary, sfx_node:
 	ghost_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	if new_game:
 		minutes = 480.0
-		if start_type == "house":
-			money = 5000
-			_build_starter()
-			_add_household_sim(first_info, Vector2i(15, 13))
-		else:
-			money = 20000
-			_add_household_sim(first_info, Vector2i(16, 20))
+		var lid := start_type
+		if lid == "house":
+			lid = "R1"
+		elif lid == "lot":
+			lid = "H2"
+		var l0 := Town.lot(lid)
+		lid = str(l0["id"])
+		money = 5000 if start_type == "house" else Town.START_MONEY - int(l0["price"])
+		owned = [lid]
+		home_lot = lid
+		_enter_lot(lid)
+		_add_household_sim(first_info, _spawn_tile(l0))
 		_gen_tasks_all()
 	else:
 		_load_save()
 	last_day = day()
 	hud.build_ui()
+	hud.on_lot_changed()
 	started = true
 	apply_settings()
 	select_sim(0)
@@ -165,8 +177,8 @@ func _setup_camera() -> void:
 
 
 func _update_cam() -> void:
-	focus.x = clampf(focus.x, -6.0, float(World.GW) + 6.0)
-	focus.z = clampf(focus.z, -6.0, float(World.GH) + 8.0)
+	focus.x = clampf(focus.x, -6.0, float(world.GW) + 6.0)
+	focus.z = clampf(focus.z, -6.0, float(world.GH) + 8.0)
 	cam_dist = clampf(cam_dist, 6.0, 48.0)
 	cam_pitch = clampf(cam_pitch, 25.0, 80.0)
 	rig.position = focus
@@ -216,7 +228,7 @@ func world_item_h(id: String) -> float:
 
 
 func entrance_tile() -> Vector2i:
-	return Vector2i(World.GW / 2, World.GH - 1)
+	return Vector2i(world.GW / 2, world.GH - 1)
 
 
 func toast(t: String) -> void:
@@ -342,7 +354,7 @@ func _tick_hour(dm: float) -> void:
 				s.add_buff("Промок під дощем", -6.0, 120.0)
 	# випадкові візити сусідів
 	var h := int(clock_min() / 60.0)
-	if h >= 10 and h <= 20 and visitors.is_empty() and randf() < 0.12:
+	if h >= 10 and h <= 20 and visitors.is_empty() and not world.public_lot and randf() < 0.12:
 		var nb: Dictionary = Data.NEIGHBORS[randi() % Data.NEIGHBORS.size()]
 		invite_neighbor(str(nb["name"]), true)
 
@@ -448,7 +460,7 @@ func request_new_sim() -> void:
 func add_sim_from_cas(info: Dictionary) -> void:
 	if sims.size() >= 4:
 		return
-	var s := _add_household_sim(info, Vector2i(World.GW / 2, World.GH - 3))
+	var s := _add_household_sim(info, Vector2i(world.GW / 2, world.GH - 3))
 	s.cancel_all()
 	_gen_tasks(s)
 	select_sim(sims.size() - 1)
@@ -456,43 +468,106 @@ func add_sim_from_cas(info: Dictionary) -> void:
 
 
 func _build_starter() -> void:
-	var W := world
-	for x in range(8, 22):
-		W.set_edge(Vector3i(x, 0, 6), "wall", 0)
-		W.set_edge(Vector3i(x, 0, 16), "wall", 0)
-	for z in range(6, 16):
-		W.set_edge(Vector3i(8, 1, z), "wall", 0)
-		W.set_edge(Vector3i(22, 1, z), "wall", 0)
-	for z in range(6, 11):
-		W.set_edge(Vector3i(14, 1, z), "wall", 1)
-		W.set_edge(Vector3i(18, 1, z), "wall", 1)
-	for x in range(8, 18):
-		W.set_edge(Vector3i(x, 0, 11), "wall", 1)
-	W.set_edge(Vector3i(11, 0, 11), "door", 1)
-	W.set_edge(Vector3i(15, 0, 11), "door", 1)
-	W.set_edge(Vector3i(15, 0, 16), "door", 0)
-	for k in [Vector3i(10, 0, 6), Vector3i(16, 0, 6), Vector3i(20, 0, 6), Vector3i(10, 0, 16), Vector3i(19, 0, 16), Vector3i(22, 1, 9), Vector3i(22, 1, 13), Vector3i(8, 1, 13)]:
-		W.set_edge(k, "window", 0)
-	for z in range(6, 16):
-		for x in range(8, 22):
-			var ty := "wood"
-			if x >= 14 and x <= 17 and z <= 10:
-				ty = "tile"
-			elif x >= 18 and z >= 11:
-				ty = "tile"
-			W.set_floor(Vector2i(x, z), ty)
-	W.rebuild_floors()
-	var items := [
-		["bed", 8, 6, 0], ["nightstand", 10, 6, 0], ["wardrobe", 12, 6, 0],
-		["toilet", 14, 6, 0], ["sink", 15, 6, 0], ["bath_7", 16, 6, 0], ["bathtub", 17, 6, 0],
-		["tv", 9, 11, 0], ["sofa", 9, 14, 2], ["armchair", 12, 13, 2], ["table", 14, 13, 0],
-		["stove", 21, 12, 3], ["counter", 21, 13, 3], ["fridge", 21, 15, 3],
-		["desk", 19, 7, 0], ["office_chair", 19, 8, 2], ["bookshelf", 21, 6, 3],
-		["lamp", 8, 10, 0], ["plant", 13, 12, 0], ["guitar", 20, 10, 0],
-	]
-	for it in items:
-		if world.can_place(str(it[0]), int(it[1]), int(it[2]), int(it[3])):
-			world.place(str(it[0]), int(it[1]), int(it[2]), int(it[3]), Catalog.default_tint(str(it[0])) if false else Color.WHITE)
+	Lots.house_cozy(world, 0, 0)
+
+
+# ============================================================ МІСТО, ДІЛЯНКИ
+
+func _spawn_tile(l: Dictionary) -> Vector2i:
+	if l.has("spawn"):
+		var sp: Array = l["spawn"]
+		return Vector2i(int(sp[0]), int(sp[1]))
+	return Vector2i(world.GW / 2, world.GH - 3)
+
+
+func _enter_lot(id: String) -> void:
+	var l := Town.lot(id)
+	cur_lot = id
+	if world.cur_lv != 0:
+		world.set_view(0)
+	world.clear_all()
+	world.set_lot(int(l["w"]), int(l["h"]), str(l["kind"]))
+	if Town.is_home(l):
+		if lots_saved.has(id):
+			world.from_dict(lots_saved[id])
+		elif l.has("built"):
+			Lots.build(world, l)
+	else:
+		Lots.build(world, l)
+	undo_stack.clear()
+	if grid_mi != null:
+		grid_mi.queue_free()
+		grid_mi = null
+	focus = Vector3(float(world.GW) / 2.0, 0, float(world.GH) / 2.0)
+	cam_dist = clampf(maxf(float(world.GW), float(world.GH)) * 0.7, 16.0, 40.0)
+	if rig != null:
+		_update_cam()
+
+
+func lot_kind() -> String:
+	return str(Town.lot(cur_lot)["kind"])
+
+
+func go_to_lot(id: String) -> void:
+	if id == cur_lot:
+		toast("Ви вже тут")
+		return
+	for s in sims:
+		if s.away:
+			toast("Дочекайтесь, поки %s повернеться" % str(s.info["name"]))
+			return
+	var l := Town.lot(id)
+	if Town.is_home(l) and not owned.has(id):
+		var pr := int(l["price"])
+		if money < pr:
+			toast("Не вистачає коштів (§%d)" % pr)
+			return
+		money -= pr
+		owned.append(id)
+		toast("Куплено ділянку «%s» за §%d" % [str(l["name"]), pr])
+	if placing != "":
+		cancel_place()
+	if Town.is_home(Town.lot(cur_lot)):
+		lots_saved[cur_lot] = world.to_dict()
+	for v in visitors:
+		if is_instance_valid(v):
+			v.queue_free()
+	visitors.clear()
+	for s in sims:
+		s.cancel_all()
+	_enter_lot(id)
+	var base := _spawn_tile(l)
+	var k := 0
+	for s in sims:
+		if s.lv != 0:
+			s.set_level(0)
+		world.push_level(0)
+		var ft := world.nearest_free(base + Vector2i(k, 0))
+		world.pop_level()
+		s.place_at(ft)
+		k += 1
+	mode = "live"
+	update_grid()
+	sel_furn = null
+	world.show_sel(null)
+	if hud != null:
+		hud.on_mode("live")
+		hud.on_lot_changed()
+	toast("Ви на ділянці «%s»" % str(l["name"]))
+	save_game()
+
+
+func charge_act(_s: Node3D, id: String) -> bool:
+	var tbl: Dictionary = Town.PRICES.get(lot_kind(), {})
+	var p := int(tbl.get(id, 0))
+	if p <= 0:
+		return true
+	if money < p:
+		toast("Не вистачає §%d" % p)
+		return false
+	money -= p
+	toast("-§%d" % p)
+	return true
 
 
 # ============================================================ ВВЕДЕННЯ
@@ -670,7 +745,7 @@ func _tap(p: Vector2) -> void:
 	var t := tile_at(p)
 	var s: Sim = cur_sim()
 	if s != null and t.x >= 0 and mode == "live" and not s.away:
-		if t.x < World.GW and t.y < World.GH and world.tile_free(t):
+		if t.x < world.GW and t.y < world.GH and world.tile_free(t):
 			s.cancel_all()
 			s.enqueue({"kind": "go", "tile": t})
 			hud.mark_target(t)
@@ -686,6 +761,9 @@ const COST_PAINT := 5
 
 
 func set_mode(m: String) -> void:
+	if world.public_lot and (m == "build" or m == "buy"):
+		toast("На громадній ділянці будувати не можна")
+		m = "live"
 	if placing != "":
 		cancel_place()
 	mode = m
@@ -835,9 +913,9 @@ func _edge_tool(k: Vector3i) -> void:
 func _add_wall_edge(k: Vector3i, col: int) -> int:
 	if k.x < 0 or k.z < 0:
 		return 0
-	if k.y == 0 and (k.x >= World.GW or k.z > World.GH):
+	if k.y == 0 and (k.x >= world.GW or k.z > world.GH):
 		return 0
-	if k.y == 1 and (k.x > World.GW or k.z >= World.GH):
+	if k.y == 1 and (k.x > world.GW or k.z >= world.GH):
 		return 0
 	if world.edges.has(k):
 		return 0
@@ -870,10 +948,10 @@ func _commit_wall() -> void:
 
 func _rect_tiles() -> Array:
 	var out: Array = []
-	var x0 := clampi(mini(drag_a.x, drag_b.x), 0, World.GW - 1)
-	var x1 := clampi(maxi(drag_a.x, drag_b.x), 0, World.GW - 1)
-	var z0 := clampi(mini(drag_a.y, drag_b.y), 0, World.GH - 1)
-	var z1 := clampi(maxi(drag_a.y, drag_b.y), 0, World.GH - 1)
+	var x0 := clampi(mini(drag_a.x, drag_b.x), 0, world.GW - 1)
+	var x1 := clampi(maxi(drag_a.x, drag_b.x), 0, world.GW - 1)
+	var z0 := clampi(mini(drag_a.y, drag_b.y), 0, world.GH - 1)
+	var z1 := clampi(maxi(drag_a.y, drag_b.y), 0, world.GH - 1)
 	for z in range(z0, z1 + 1):
 		for x in range(x0, x1 + 1):
 			out.append(Vector2i(x, z))
@@ -881,10 +959,10 @@ func _rect_tiles() -> Array:
 
 
 func _commit_room() -> void:
-	var x0 := clampi(mini(drag_a.x, drag_b.x), 0, World.GW - 1)
-	var x1 := clampi(maxi(drag_a.x, drag_b.x), 0, World.GW - 1)
-	var z0 := clampi(mini(drag_a.y, drag_b.y), 0, World.GH - 1)
-	var z1 := clampi(maxi(drag_a.y, drag_b.y), 0, World.GH - 1)
+	var x0 := clampi(mini(drag_a.x, drag_b.x), 0, world.GW - 1)
+	var x1 := clampi(maxi(drag_a.x, drag_b.x), 0, world.GW - 1)
+	var z0 := clampi(mini(drag_a.y, drag_b.y), 0, world.GH - 1)
+	var z1 := clampi(maxi(drag_a.y, drag_b.y), 0, world.GH - 1)
 	var keys: Array = []
 	for x in range(x0, x1 + 1):
 		keys.append(Vector3i(x, 0, z0))
@@ -932,10 +1010,10 @@ func _commit_floor() -> void:
 
 
 func _commit_erase() -> void:
-	var x0 := clampi(mini(drag_a.x, drag_b.x), 0, World.GW - 1)
-	var x1 := clampi(maxi(drag_a.x, drag_b.x), 0, World.GW - 1)
-	var z0 := clampi(mini(drag_a.y, drag_b.y), 0, World.GH - 1)
-	var z1 := clampi(maxi(drag_a.y, drag_b.y), 0, World.GH - 1)
+	var x0 := clampi(mini(drag_a.x, drag_b.x), 0, world.GW - 1)
+	var x1 := clampi(maxi(drag_a.x, drag_b.x), 0, world.GW - 1)
+	var z0 := clampi(mini(drag_a.y, drag_b.y), 0, world.GH - 1)
+	var z1 := clampi(maxi(drag_a.y, drag_b.y), 0, world.GH - 1)
 	var refund := 0
 	for k in world.edges.keys():
 		var kk: Vector3i = k
@@ -982,8 +1060,8 @@ func start_place(id: String, move_f: Furn = null) -> void:
 	if t.x < 0:
 		t = Vector2i(int(focus.x), int(focus.z))
 	var fp := world.footprint(id, place_rot)
-	place_x = clampi(t.x - fp.x / 2, 0, World.GW - fp.x)
-	place_z = clampi(t.y - fp.y / 2, 0, World.GH - fp.y)
+	place_x = clampi(t.x - fp.x / 2, 0, world.GW - fp.x)
+	place_z = clampi(t.y - fp.y / 2, 0, world.GH - fp.y)
 	_update_ghost()
 	hud.on_place(true)
 
@@ -1002,8 +1080,8 @@ func _ghost_to(p: Vector2) -> void:
 		return
 	var v := g as Vector3
 	var fp := world.footprint(placing, place_rot)
-	place_x = clampi(roundi(v.x - float(fp.x) / 2.0), 0, World.GW - fp.x)
-	place_z = clampi(roundi(v.z - float(fp.y) / 2.0), 0, World.GH - fp.y)
+	place_x = clampi(roundi(v.x - float(fp.x) / 2.0), 0, world.GW - fp.x)
+	place_z = clampi(roundi(v.z - float(fp.y) / 2.0), 0, world.GH - fp.y)
 	place_fx = clampf(v.x - float(place_x), 0.0, 0.999)
 	place_fz = clampf(v.z - float(place_z), 0.0, 0.999)
 	_update_ghost()
@@ -1013,8 +1091,8 @@ func _update_ghost() -> void:
 	if ghost == null:
 		return
 	var fp := world.footprint(placing, place_rot)
-	place_x = clampi(place_x, 0, World.GW - fp.x)
-	place_z = clampi(place_z, 0, World.GH - fp.y)
+	place_x = clampi(place_x, 0, world.GW - fp.x)
+	place_z = clampi(place_z, 0, world.GH - fp.y)
 	var t0 := Vector2i(place_x, place_z)
 	place_slot = -2
 	var stack_try: bool = fp.x == 1 and fp.y == 1 and world.is_small(placing) and world.occ.has(t0) and world.occ[t0] != place_move
@@ -1318,8 +1396,8 @@ func invite_neighbor(name: String, random_visit: bool) -> void:
 	world.unit_root(0).add_child(v)
 	v.ctx = self
 	v.setup(info, true)
-	v.place_at(Vector2i(World.GW / 2 - 2, World.GH))
-	v.position = Vector3(float(World.GW) / 2.0, 0, float(World.GH) + 4.0)
+	v.place_at(Vector2i(world.GW / 2 - 2, world.GH))
+	v.position = Vector3(float(world.GW) / 2.0, 0, float(world.GH) + 4.0)
 	v.visit_left = 240.0
 	visitors.append(v)
 	var gate := entrance_tile()
@@ -1391,7 +1469,7 @@ func _finish_shift(s: Sim) -> void:
 	s.visible = true
 	s.set_level(0)
 	world.push_level(0)
-	s.place_at(world.nearest_free(Vector2i(World.GW / 2, World.GH - 3)))
+	s.place_at(world.nearest_free(Vector2i(world.GW / 2, world.GH - 3)))
 	world.pop_level()
 	s.position.y = 0.0
 	var cdef: Dictionary = Data.CAREERS[str(s.career["id"])]
@@ -1513,7 +1591,9 @@ func save_game() -> void:
 	for s in sims:
 		var d: Dictionary = s.to_dict()
 		sl.append(d)
-	var data := {"money": money, "minutes": minutes, "speed": speed_idx, "world": world.to_dict(), "sims": sl,
+	if Town.is_home(Town.lot(cur_lot)):
+		lots_saved[cur_lot] = world.to_dict()
+	var data := {"money": money, "minutes": minutes, "speed": speed_idx, "lots": lots_saved, "cur_lot": cur_lot, "home_lot": home_lot, "owned": owned, "sims": sl,
 		"focus": [focus.x, focus.z], "yaw": cam_yaw, "dist": cam_dist}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f != null:
@@ -1532,7 +1612,17 @@ func _load_save() -> void:
 	money = int(d.get("money", 5000))
 	minutes = float(d.get("minutes", 480.0))
 	speed_idx = int(d.get("speed", 1))
-	world.from_dict(d.get("world", {}))
+	if d.has("lots"):
+		lots_saved = d["lots"]
+		owned = d.get("owned", [])
+		home_lot = str(d.get("home_lot", "R1"))
+		_enter_lot(str(d.get("cur_lot", home_lot)))
+	else:
+		lots_saved = {"R1": d.get("world", {})}
+		owned = ["R1"]
+		home_lot = "R1"
+		cur_lot = ""
+		_enter_lot("R1")
 	var fc: Array = d.get("focus", [16, 12])
 	focus = Vector3(float(fc[0]), 0, float(fc[1]))
 	cam_yaw = float(d.get("yaw", 0.6))
@@ -1639,7 +1729,7 @@ func _finish_visit(s: Sim) -> void:
 	s.visible = true
 	s.set_level(0)
 	world.push_level(0)
-	s.place_at(world.nearest_free(Vector2i(World.GW / 2, World.GH - 3)))
+	s.place_at(world.nearest_free(Vector2i(world.GW / 2, world.GH - 3)))
 	world.pop_level()
 	s.away_kind = "work"
 	var r: Dictionary = get_rel(s, s.away_who)
@@ -1722,12 +1812,12 @@ func _ensure_grid() -> void:
 		return
 	var im := ImmediateMesh.new()
 	im.surface_begin(Mesh.PRIMITIVE_LINES)
-	for x in range(0, World.GW + 1):
+	for x in range(0, world.GW + 1):
 		im.surface_add_vertex(Vector3(float(x), 0, 0))
-		im.surface_add_vertex(Vector3(float(x), 0, float(World.GH)))
-	for z in range(0, World.GH + 1):
+		im.surface_add_vertex(Vector3(float(x), 0, float(world.GH)))
+	for z in range(0, world.GH + 1):
 		im.surface_add_vertex(Vector3(0, 0, float(z)))
-		im.surface_add_vertex(Vector3(float(World.GW), 0, float(z)))
+		im.surface_add_vertex(Vector3(float(world.GW), 0, float(z)))
 	im.surface_end()
 	grid_mi = MeshInstance3D.new()
 	grid_mi.mesh = im
