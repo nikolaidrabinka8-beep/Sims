@@ -18,6 +18,16 @@ var port_sig := ""
 var status_label: Label
 var build_bar: VBoxContainer
 var build_panel: Control
+var pie_layer: Control
+var act_panel: PanelContainer
+var act_bar: ProgressBar
+var live_left: Control
+var live_right: Control
+var time_box: Control
+var wish_boxes: Array = []
+var need_fills: Dictionary = {}
+var act_total := 1.0
+var act_key := ""
 var tools_row: HBoxContainer
 var opts_row: HFlowContainer
 var place_bar: HBoxContainer
@@ -134,81 +144,172 @@ func build_ui() -> void:
 	th.set_color("font_color", "Button", Color("eef2f7"))
 	th.set_color("font_disabled_color", "Button", Color(1, 1, 1, 0.45))
 	theme = th
-	# ---- верхній шар: ліва колонка + права група
-	var top := HBoxContainer.new()
-	top.set_anchors_preset(Control.PRESET_FULL_RECT)
-	top.offset_left = 12
-	top.offset_top = 8
-	top.offset_right = -12
-	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(top)
-	var col := VBoxContainer.new()
-	col.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	col.add_theme_constant_override("separation", 8)
-	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	top.add_child(col)
-	# портрети й потреби
-	port_box = HBoxContainer.new()
-	port_box.add_theme_constant_override("separation", 8)
-	col.add_child(port_box)
-	var np := _panel(col)
-	mood_label = _label(np, "", 20)
-	for n in Data.NEEDS:
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 6)
-		np.add_child(row)
-		var l := _label(row, str(Data.NEED_NAMES[n]), 16)
-		l.custom_minimum_size = Vector2(104, 0)
-		var pb := ProgressBar.new()
-		pb.custom_minimum_size = Vector2(130, 16)
-		pb.show_percentage = false
-		pb.min_value = 0
-		pb.max_value = 100
-		pb.add_theme_stylebox_override("background", _sb(Color(0, 0, 0, 0.5), Color(0, 0, 0, 0), 0, 6))
-		pb.add_theme_stylebox_override("fill", _sb(Color(str(Data.NEED_COLORS[n])), Color(0, 0, 0, 0), 0, 6))
-		row.add_child(pb)
-		needs_bars[n] = pb
-	for wi in 2:
-		var wl := _label(np, "", 16)
-		wl.add_theme_color_override("font_color", Color("ffd27a"))
-		wl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		wl.custom_minimum_size = Vector2(250, 0)
-		wish_labels.append(wl)
-	var spc := Control.new()
-	spc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	spc.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	top.add_child(spc)
-	var rcol := VBoxContainer.new()
-	rcol.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	rcol.add_theme_constant_override("separation", 6)
-	rcol.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	top.add_child(rcol)
-	var col_save := col
-	col = rcol
-	# час, гроші, швидкість
-	var pill := PanelContainer.new()
-	pill.add_theme_stylebox_override("panel", _sb(Color(0.12, 0.14, 0.18, 0.85), Color(1, 1, 1, 0.15), 1, 30))
-	col.add_child(pill)
-	var ph := HBoxContainer.new()
-	ph.add_theme_constant_override("separation", 12)
-	pill.add_child(ph)
-	time_label = _label(ph, "", 24)
-	money_label = _label(ph, "", 24)
-	money_label.add_theme_color_override("font_color", Color("9be39b"))
-	var sp := ["||", ">", ">>", ">>>"]
-	for i in 4:
-		var sb := _btn(ph, sp[i], _on_speed.bind(i), 50.0, 44.0, 20)
-		speed_btns.append(sb)
-	col = col_save
+	# ---- верхній шар: праворуч режими, зверху по центру — поточна дія
+	var tr_root := VBoxContainer.new()
+	tr_root.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	tr_root.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	tr_root.offset_top = 8
+	tr_root.offset_right = -10
+	tr_root.add_theme_constant_override("separation", 6)
+	tr_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(tr_root)
+	var mrow := HBoxContainer.new()
+	mrow.alignment = BoxContainer.ALIGNMENT_END
+	mrow.add_theme_constant_override("separation", 6)
+	tr_root.add_child(mrow)
+	for m in [["live", "Жити"], ["build", "Будувати"], ["buy", "Купити"]]:
+		var mb := _btn(mrow, str(m[1]), _on_mode.bind(str(m[0])), 112.0, 50.0, 20)
+		mode_btns[m[0]] = mb
+	_btn(mrow, "Місто", _open_town, 90.0, 50.0, 20)
+	_btn(mrow, "Меню", _open_menu, 90.0, 50.0, 20)
 	var tr := HBoxContainer.new()
 	tr.alignment = BoxContainer.ALIGNMENT_END
 	tr.add_theme_constant_override("separation", 6)
-	rcol.add_child(tr)
-	level_btn = _btn(tr, "Поверх 1", _on_level, 0.0, 54.0, 18)
-	roof_btn = _btn(tr, "Дах: двосхилий", _on_roof, 0.0, 54.0, 18)
-	walls_btn = _btn(tr, "Стіни: повні", _on_walls, 0.0, 54.0, 18)
-	_btn(tr, "Місто", _open_town, 110.0, 54.0, 22)
-	_btn(tr, "Меню", _open_menu, 110.0, 54.0, 22)
+	tr_root.add_child(tr)
+	level_btn = _btn(tr, "Поверх 1", _on_level, 0.0, 44.0, 17)
+	roof_btn = _btn(tr, "Дах: двосхилий", _on_roof, 0.0, 44.0, 17)
+	walls_btn = _btn(tr, "Стіни: повні", _on_walls, 0.0, 44.0, 17)
+	# поточна дія (зверху по центру)
+	var act_c := CenterContainer.new()
+	act_c.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	act_c.offset_top = 8
+	act_c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(act_c)
+	act_panel = PanelContainer.new()
+	act_panel.add_theme_stylebox_override("panel", _sb(Color(0.97, 0.98, 0.99, 0.96), Color(0.7, 0.75, 0.8, 1), 2, 14))
+	act_c.add_child(act_panel)
+	var av := VBoxContainer.new()
+	av.add_theme_constant_override("separation", 3)
+	act_panel.add_child(av)
+	var arow := HBoxContainer.new()
+	arow.add_theme_constant_override("separation", 10)
+	av.add_child(arow)
+	status_label = _label(arow, "", 22)
+	status_label.add_theme_color_override("font_color", Color("23405f"))
+	status_label.custom_minimum_size = Vector2(240, 0)
+	status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	cancel_btn = _btn(arow, "X", _on_cancel, 44.0, 36.0, 18)
+	act_bar = ProgressBar.new()
+	act_bar.custom_minimum_size = Vector2(0, 10)
+	act_bar.show_percentage = false
+	act_bar.max_value = 1.0
+	act_bar.add_theme_stylebox_override("background", _sb(Color(0.8, 0.84, 0.88), Color(0, 0, 0, 0), 0, 5))
+	act_bar.add_theme_stylebox_override("fill", _sb(Color("5ac85a"), Color(0, 0, 0, 0), 0, 5))
+	av.add_child(act_bar)
+	act_panel.visible = false
+	# ---- ліво-низ: бажання, портрети, гроші (як у Sims 4)
+	live_left = VBoxContainer.new()
+	live_left.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	live_left.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	live_left.offset_left = 10
+	live_left.offset_bottom = -8
+	live_left.add_theme_constant_override("separation", 4)
+	live_left.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(live_left)
+	for wi in 2:
+		var wp := PanelContainer.new()
+		wp.add_theme_stylebox_override("panel", _sb(Color(0.97, 0.98, 0.99, 0.95), Color(0.7, 0.75, 0.8, 1), 2, 18))
+		wp.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		wp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		live_left.add_child(wp)
+		var wl := _label(wp, "", 15)
+		wl.add_theme_color_override("font_color", Color("6b4a10"))
+		wl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		wish_labels.append(wl)
+		wish_boxes.append(wp)
+	mood_label = _label(live_left, "", 18)
+	mood_label.add_theme_color_override("font_outline_color", Color.BLACK)
+	mood_label.add_theme_constant_override("outline_size", 6)
+	port_box = HBoxContainer.new()
+	port_box.add_theme_constant_override("separation", 6)
+	port_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	live_left.add_child(port_box)
+	var mpan := PanelContainer.new()
+	mpan.add_theme_stylebox_override("panel", _sb(Color(0.09, 0.1, 0.13, 0.92), Color(1, 1, 1, 0.12), 1, 12))
+	mpan.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	live_left.add_child(mpan)
+	money_label = _label(mpan, "", 24)
+	money_label.add_theme_color_override("font_color", Color("e8f0ff"))
+	# ---- право-низ: потреби (2 колонки), під ними — меню особи
+	live_right = VBoxContainer.new()
+	live_right.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	live_right.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	live_right.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	live_right.offset_right = -10
+	live_right.offset_bottom = -8
+	live_right.add_theme_constant_override("separation", 4)
+	live_right.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(live_right)
+	var np := PanelContainer.new()
+	np.add_theme_stylebox_override("panel", _sb(Color(0.96, 0.97, 0.98, 0.95), Color(0.72, 0.76, 0.82, 1), 2, 14))
+	live_right.add_child(np)
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 12)
+	grid.add_theme_constant_override("v_separation", 4)
+	np.add_child(grid)
+	for n in Data.NEEDS:
+		var cell := VBoxContainer.new()
+		cell.add_theme_constant_override("separation", 1)
+		grid.add_child(cell)
+		var nl := _label(cell, str(Data.NEED_NAMES[n]), 15)
+		nl.add_theme_color_override("font_color", Color("2a3340"))
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 4)
+		cell.add_child(row)
+		var ic := Label.new()
+		ic.text = str(Data.NEED_NAMES[n]).substr(0, 1)
+		ic.custom_minimum_size = Vector2(24, 24)
+		ic.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		ic.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		ic.add_theme_font_size_override("font_size", 14)
+		ic.add_theme_stylebox_override("normal", _sb(Color(str(Data.NEED_COLORS[n])), Color(1, 1, 1, 0.9), 2, 12))
+		row.add_child(ic)
+		var pb := ProgressBar.new()
+		pb.custom_minimum_size = Vector2(88, 14)
+		pb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		pb.show_percentage = false
+		pb.min_value = 0
+		pb.max_value = 100
+		pb.add_theme_stylebox_override("background", _sb(Color(0.78, 0.82, 0.86), Color(0, 0, 0, 0), 0, 7))
+		var fsb := _sb(Color("5ac85a"), Color(0, 0, 0, 0), 0, 7)
+		pb.add_theme_stylebox_override("fill", fsb)
+		row.add_child(pb)
+		needs_bars[n] = pb
+		need_fills[n] = fsb
+	var bl := HBoxContainer.new()
+	bl.alignment = BoxContainer.ALIGNMENT_END
+	bl.add_theme_constant_override("separation", 6)
+	live_right.add_child(bl)
+	_btn(bl, "Особа", show_sim_info, 90.0, 44.0, 18)
+	_btn(bl, "Робота", show_career, 90.0, 44.0, 18)
+	_btn(bl, "Сусіди", show_neighbors, 90.0, 44.0, 18)
+	# ---- низ по центру: дата, час, швидкість
+	var tc := CenterContainer.new()
+	tc.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	tc.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	tc.offset_bottom = -6
+	tc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(tc)
+	time_box = VBoxContainer.new()
+	time_box.add_theme_constant_override("separation", 2)
+	time_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tc.add_child(time_box)
+	time_label = _label(time_box, "", 18)
+	time_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	time_label.add_theme_color_override("font_outline_color", Color.BLACK)
+	time_label.add_theme_constant_override("outline_size", 6)
+	var ppill := PanelContainer.new()
+	ppill.add_theme_stylebox_override("panel", _sb(Color(0.96, 0.97, 0.98, 0.95), Color(0.72, 0.76, 0.82, 1), 2, 22))
+	ppill.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	time_box.add_child(ppill)
+	var ph := HBoxContainer.new()
+	ph.add_theme_constant_override("separation", 6)
+	ppill.add_child(ph)
+	var sp := ["||", ">", ">>", ">>>"]
+	for i in 4:
+		var sb := _btn(ph, sp[i], _on_speed.bind(i), 46.0, 38.0, 18)
+		speed_btns.append(sb)
 	# ---- нижній шар
 	var bc := VBoxContainer.new()
 	bc.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -219,16 +320,6 @@ func build_ui() -> void:
 	bc.add_theme_constant_override("separation", 6)
 	bc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(bc)
-	var sc := CenterContainer.new()
-	sc.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	bc.add_child(sc)
-	var srow := HBoxContainer.new()
-	srow.add_theme_constant_override("separation", 10)
-	sc.add_child(srow)
-	status_label = _label(srow, "", 22)
-	status_label.add_theme_color_override("font_outline_color", Color.BLACK)
-	status_label.add_theme_constant_override("outline_size", 8)
-	cancel_btn = _btn(srow, "Скасувати", _on_cancel, 150.0, 44.0, 19)
 	var bcc := CenterContainer.new()
 	bcc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bc.add_child(bcc)
@@ -273,20 +364,6 @@ func build_ui() -> void:
 	place_price.add_theme_constant_override("outline_size", 8)
 	_btn(place_bar, "Готово", _on_place_cancel, 150.0, 64.0, 24)
 	place_bar.visible = false
-	var bl := HBoxContainer.new()
-	bl.add_theme_constant_override("separation", 8)
-	bl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	bc.add_child(bl)
-	_btn(bl, "Особа", show_sim_info, 120.0, 56.0, 22)
-	_btn(bl, "Робота", show_career, 120.0, 56.0, 22)
-	_btn(bl, "Сусіди", show_neighbors, 120.0, 56.0, 22)
-	var bsp := Control.new()
-	bsp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	bsp.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	bl.add_child(bsp)
-	for m in [["live", "Жити"], ["build", "Будувати"], ["buy", "Купити"]]:
-		var mb := _btn(bl, str(m[1]), _on_mode.bind(str(m[0])), 130.0, 56.0, 22)
-		mode_btns[m[0]] = mb
 	# тости
 	toast_box = VBoxContainer.new()
 	toast_box.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -336,17 +413,21 @@ func refresh() -> void:
 		port_sig = sig
 		_rebuild_portraits()
 	for n in Data.NEEDS:
-		(needs_bars[n] as ProgressBar).value = float(s.needs[n])
+		var nv := float(s.needs[n])
+		(needs_bars[n] as ProgressBar).value = nv
+		(need_fills[n] as StyleBoxFlat).bg_color = Color("5ac85a") if nv > 55.0 else (Color("e8c24a") if nv > 28.0 else Color("e8643a"))
 	mood_label.text = "%s: %s" % [str(s.info["name"]), str(s.emotion())]
 	for wi in wish_labels.size():
-		(wish_labels[wi] as Label).text = ("★ " + str(s.wishes[wi]["text"])) if wi < s.wishes.size() else ""
+		var has_w: bool = wi < s.wishes.size()
+		(wish_labels[wi] as Label).text = str(s.wishes[wi]["text"]) if has_w else ""
+		(wish_boxes[wi] as Control).visible = has_w
 	mood_label.add_theme_color_override("font_color", s.mood_color())
 	var cm: float = game.clock_min()
-	time_label.text = "%s %s  День %d  %s" % [Data.DAYS[game.weekday()], Data.hour_str(cm), game.day(), game.weather_name()]
-	money_label.text = "§%d" % int(game.money)
+	time_label.text = "%s %s · день %d · %s" % [Data.DAYS[game.weekday()], Data.hour_str(cm), game.day(), game.weather_name()]
+	money_label.text = "§ %d" % int(game.money)
 	for i in speed_btns.size():
-		_style_btn(speed_btns[i], Color("ff9f43") if i == game.speed_idx else Color("2f4a6a"), Color(1, 1, 1, 0.18), 2, 14)
-		speed_btns[i].add_theme_color_override("font_color", Color("1b1b1b") if i == game.speed_idx else Color("eef2f7"))
+		_style_btn(speed_btns[i], Color("5ac85a") if i == game.speed_idx else Color("dfe5ec"), Color(0.6, 0.65, 0.72, 1), 2, 14)
+		speed_btns[i].add_theme_color_override("font_color", Color("ffffff") if i == game.speed_idx else Color("33404f"))
 	var st := ""
 	if s.away:
 		st = "%s на роботі" % str(s.info["name"])
@@ -366,6 +447,17 @@ func refresh() -> void:
 			st += "  (+%d в черзі)" % s.queue.size()
 	status_label.text = st
 	cancel_btn.visible = st != "" and not s.away
+	act_panel.visible = st != "" and game.mode == "live" and not game.map_mode
+	if s.cur.has("left"):
+		var lf := float(s.cur["left"])
+		var ak := st.split("  (")[0]
+		if ak != act_key or lf > act_total:
+			act_key = ak
+			act_total = maxf(lf, 1.0)
+		act_bar.visible = true
+		act_bar.value = clampf(1.0 - lf / act_total, 0.0, 1.0)
+	else:
+		act_bar.visible = false
 	if place_bar.visible and game.placing != "":
 		var price := int(Catalog.info(str(game.placing))["price"])
 		place_price.text = "§%d" % price if game.place_move == null else "переміщення"
@@ -377,7 +469,7 @@ func _rebuild_portraits() -> void:
 	for i in game.sims.size():
 		var s: Node = game.sims[i]
 		var b := Button.new()
-		b.custom_minimum_size = Vector2(62, 62)
+		b.custom_minimum_size = Vector2(54, 54)
 		b.text = str(s.info["name"]).substr(0, 1)
 		b.focus_mode = Control.FOCUS_NONE
 		b.add_theme_font_size_override("font_size", 28)
@@ -386,7 +478,7 @@ func _rebuild_portraits() -> void:
 		_style_btn(b, mc.darkened(0.2), Color("ffffff") if i == game.sel else Color(0, 0, 0, 0.5), 5 if i == game.sel else 2, 40)
 		port_box.add_child(b)
 	if game.sims.size() < 4:
-		var pb := _btn(port_box, "+", _add_sim_pressed, 62.0, 62.0, 30)
+		var pb := _btn(port_box, "+", _add_sim_pressed, 54.0, 54.0, 30)
 		_style_btn(pb, Color("2f8f4a"), Color(1, 1, 1, 0.3), 2, 40)
 
 
@@ -479,6 +571,10 @@ func on_mode(m: String) -> void:
 		mode_btns[k].add_theme_color_override("font_color", Color("1b1b1b") if on else Color("eef2f7"))
 	build_panel.visible = m == "build"
 	buy_bar.visible = m == "buy"
+	live_left.visible = m == "live"
+	live_right.visible = m == "live"
+	if m != "live":
+		act_panel.visible = false
 	close_menus()
 	if m == "build":
 		on_tool()
@@ -562,6 +658,89 @@ func _pick_wall_col(i: int) -> void:
 
 func close_menus() -> void:
 	popup.visible = false
+	close_pie()
+
+
+func close_menus_popup_only() -> void:
+	popup.visible = false
+
+
+func close_pie() -> void:
+	if pie_layer != null and is_instance_valid(pie_layer):
+		pie_layer.queue_free()
+	pie_layer = null
+
+
+func _pie_back_input(ev: InputEvent) -> void:
+	if ev is InputEventMouseButton and (ev as InputEventMouseButton).pressed:
+		close_pie()
+	elif ev is InputEventScreenTouch and (ev as InputEventScreenTouch).pressed:
+		close_pie()
+
+
+func _pill(text: String, cb: Callable, enabled: bool, accent := false) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.focus_mode = Control.FOCUS_NONE
+	b.add_theme_font_size_override("font_size", 16)
+	b.custom_minimum_size = Vector2(0, 32)
+	var fill := Color(0.97, 0.98, 0.99, 0.97)
+	if accent:
+		fill = Color("dfe9f5")
+	for st in ["normal", "hover", "pressed", "disabled"]:
+		var c := fill
+		if st == "pressed":
+			c = Color("bfe3b4")
+		elif st == "disabled":
+			c = Color(0.82, 0.84, 0.87, 0.9)
+		var sbx := _sb(c, Color(0.62, 0.68, 0.76, 1), 2, 16)
+		sbx.set_content_margin_all(5)
+		sbx.content_margin_left = 14
+		sbx.content_margin_right = 14
+		b.add_theme_stylebox_override(st, sbx)
+	b.add_theme_color_override("font_color", Color("23405f"))
+	b.add_theme_color_override("font_disabled_color", Color("8a929c"))
+	b.add_theme_color_override("font_pressed_color", Color("23405f"))
+	b.add_theme_color_override("font_hover_color", Color("23405f"))
+	b.disabled = not enabled
+	b.pressed.connect(cb)
+	return b
+
+
+## Меню-«бульбашки» навколо точки у світі, як коло взаємодій у Sims 4.
+## items: [[текст, Callable, активна(bool)], ...]
+func _pie(title: String, items: Array, wpos: Vector3) -> void:
+	close_pie()
+	close_menus_popup_only()
+	pie_layer = Control.new()
+	pie_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(pie_layer)
+	var back := ColorRect.new()
+	back.color = Color(0, 0, 0, 0.14)
+	back.set_anchors_preset(Control.PRESET_FULL_RECT)
+	back.mouse_filter = Control.MOUSE_FILTER_STOP
+	back.gui_input.connect(_pie_back_input)
+	pie_layer.add_child(back)
+	var sp: Vector2 = game.cam.unproject_position(wpos)
+	var vs := size
+	var step := 38.0
+	var rows := int(ceil(float(items.size()) / 2.0))
+	var cy := clampf(sp.y - 20.0, 60.0 + float(rows) * step * 0.5, vs.y - 70.0 - float(rows) * step * 0.5)
+	var top_y := cy - float(rows) * step * 0.5
+	var tt := _pill(title, close_pie, true, true)
+	tt.disabled = false
+	pie_layer.add_child(tt)
+	tt.position = Vector2(clampf(sp.x - float(title.length()) * 4.5 - 14.0, 8.0, vs.x - 200.0), maxf(top_y - 42.0, 6.0))
+	for i in items.size():
+		var it: Array = items[i]
+		var col := i % 2
+		var row := i / 2
+		var b := _pill(str(it[0]), it[1], bool(it[2]))
+		pie_layer.add_child(b)
+		var w := float(str(it[0]).length()) * 9.0 + 34.0
+		var yy := top_y + float(row) * step
+		var xx := sp.x + 34.0 + float(row % 2) * 14.0 if col == 0 else sp.x - 34.0 - w - float(row % 2) * 14.0
+		b.position = Vector2(clampf(xx, 6.0, vs.x - w - 6.0), yy)
 
 
 func _popup_clear(title: String) -> void:
@@ -580,12 +759,14 @@ func show_action_menu(f: Furn) -> void:
 	if acts.is_empty():
 		toast("%s: тут нічого робити" % str(Catalog.info(f.id)["name"]))
 		return
-	_popup_clear(str(Catalog.info(f.id)["name"]))
+	var items: Array = []
 	for a in acts:
 		var ad: Dictionary = Data.ACTIONS[a]
-		var b := _btn(popup_body, "%s  (%d хв)" % [str(ad["name"]), int(ad["min"])], _do_action.bind(str(a), f), 360.0, 50.0, 21)
-		b.disabled = s == null or s.away
-	_btn(popup_body, "Закрити", close_menus, 360.0, 44.0, 19)
+		items.append(["%s (%d хв)" % [str(ad["name"]), int(ad["min"])], _do_action.bind(str(a), f), not (s == null or s.away)])
+	var wp := Vector3(float(f.x0) + 0.5, 1.0 + f.y, float(f.z0) + 0.5)
+	if f.node != null and is_instance_valid(f.node):
+		wp = f.node.global_position + Vector3(0, 0.9, 0)
+	_pie(str(Catalog.info(f.id)["name"]), items, wp)
 
 
 func _do_action(aid: String, f: Furn) -> void:
@@ -595,6 +776,7 @@ func _do_action(aid: String, f: Furn) -> void:
 
 func show_social_menu(target: Node3D) -> void:
 	social_target = target
+	social_cat = -1
 	_social_refresh()
 
 
@@ -607,28 +789,25 @@ func _social_refresh() -> void:
 	if s == t:
 		return
 	var r: Dictionary = game.get_rel(s, str(t.info["name"]))
-	_popup_clear("%s — дружба %d, романтика %d" % [str(t.info["name"]), int(r["fr"]), int(r["ro"])])
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 6)
-	popup_body.add_child(row)
-	for i in 3:
-		_chip(row, str(Data.SOCIAL_CATS[i]), _social_cat.bind(i), i == social_cat)
-	for sid in Data.SOCIAL:
-		var sd: Dictionary = Data.SOCIAL[sid]
-		if int(sd["cat"]) != social_cat:
-			continue
-		var avail: bool = game.social_available(s, t, str(sid))
-		var txt := str(sd["name"])
-		if not avail:
-			var need := ""
-			if int(sd["need_fr"]) > -100 and int(r["fr"]) < int(sd["need_fr"]):
-				need += " дружба %d+" % int(sd["need_fr"])
-			if int(sd["need_ro"]) > 0 and int(r["ro"]) < int(sd["need_ro"]):
-				need += " романтика %d+" % int(sd["need_ro"])
-			txt += "  (потрібно:%s)" % need
-		var b := _btn(popup_body, txt, _do_social.bind(str(sid)), 420.0, 48.0, 20)
-		b.disabled = not avail or s.away
-	_btn(popup_body, "Закрити", close_menus, 420.0, 42.0, 19)
+	var items: Array = []
+	if social_cat < 0:
+		for i in 3:
+			items.append([str(Data.SOCIAL_CATS[i]), _social_cat.bind(i), true])
+	else:
+		for sid in Data.SOCIAL:
+			var sd: Dictionary = Data.SOCIAL[sid]
+			if int(sd["cat"]) != social_cat:
+				continue
+			var avail: bool = game.social_available(s, t, str(sid))
+			var txt := str(sd["name"])
+			if not avail:
+				if int(sd["need_fr"]) > -100 and int(r["fr"]) < int(sd["need_fr"]):
+					txt += " (дружба %d+)" % int(sd["need_fr"])
+				elif int(sd["need_ro"]) > 0 and int(r["ro"]) < int(sd["need_ro"]):
+					txt += " (романтика %d+)" % int(sd["need_ro"])
+			items.append([txt, _do_social.bind(str(sid)), avail and not s.away])
+		items.append(["< Назад", _social_cat.bind(-1), true])
+	_pie("%s · дружба %d, романтика %d" % [str(t.info["name"]), int(r["fr"]), int(r["ro"])], items, t.global_position + Vector3(0, 1.0, 0))
 
 
 func _social_cat(i: int) -> void:
