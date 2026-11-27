@@ -3,6 +3,7 @@ extends Node
 
 const Data = preload("res://scripts/data.gd")
 const Catalog = preload("res://scripts/catalog.gd")
+const TownMap = preload("res://scripts/town_map.gd")
 const Furn = preload("res://scripts/furn.gd")
 
 var game: Node3D
@@ -173,6 +174,14 @@ func _process(dt: float) -> void:
 		print("SMOKE charge gym ok=%s paid=%d" % [str(okc), m0 - game.money])
 		game.set_mode("build")
 		print("SMOKE public_build_blocked=%s" % str(game.mode == "live"))
+		for start_mode in [true, false]:
+			var tmap := TownMap.new()
+			tmap.setup(game.money, game.owned, game.cur_lot, start_mode)
+			game.hud.add_child(tmap)
+			for lid2 in ["H1", "R1", "C1", "C3"]:
+				tmap._select(lid2)
+			print("SMOKE townmap start=%s cards=%d btn='%s'" % [str(start_mode), tmap.cards.size(), tmap.act_btn.text])
+			tmap.queue_free()
 		game.go_to_lot("R1")
 		game.save_game()
 		var jf := FileAccess.open("user://life_save.json", FileAccess.READ)
