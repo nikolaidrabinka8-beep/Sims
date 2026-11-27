@@ -9,6 +9,8 @@ const Lots = preload("res://scripts/lots.gd")
 const Sim = preload("res://scripts/sim.gd")
 const Furn = preload("res://scripts/furn.gd")
 const Hud = preload("res://scripts/hud.gd")
+const Town3D = preload("res://scripts/town3d.gd")
+const TownUi = preload("res://scripts/town_ui.gd")
 
 signal exit_to_menu
 signal new_sim_requested
@@ -49,6 +51,13 @@ var tool := "room"
 var floor_sel := "wood"
 var wall_col_sel := 0
 var focus := Vector3(16, 0, 12)
+var cam_min := Vector2(-6.0, -6.0)
+var cam_max := Vector2(38.0, 34.0)
+var dist_cap := 48.0
+var map_mode := false
+var town3d: Node3D
+var town_ui: Control
+var saved_cam: Dictionary = {}
 var cam_yaw := 0.6
 var cam_dist := 20.0
 var cam_pitch := 55.0
@@ -132,15 +141,22 @@ func start(new_game: bool, start_type: String, first_info: Dictionary, sfx_node:
 	if new_game:
 		minutes = 480.0
 		var lid := start_type
-		if lid == "house":
+		if lid == "town":
+			lid = "C1"
+		elif lid == "house":
 			lid = "R1"
 		elif lid == "lot":
 			lid = "H2"
 		var l0 := Town.lot(lid)
 		lid = str(l0["id"])
-		money = 5000 if start_type == "house" else Town.START_MONEY - int(l0["price"])
-		owned = [lid]
-		home_lot = lid
+		if start_type == "town":
+			money = Town.START_MONEY
+			owned = []
+			home_lot = ""
+		else:
+			money = 5000 if start_type == "house" else Town.START_MONEY - int(l0["price"])
+			owned = [lid]
+			home_lot = lid
 		_enter_lot(lid)
 		_add_household_sim(first_info, _spawn_tile(l0))
 		_gen_tasks_all()
@@ -154,6 +170,9 @@ func start(new_game: bool, start_type: String, first_info: Dictionary, sfx_node:
 	select_sim(0)
 	if sfx != null:
 		sfx.start_music()
+	if new_game and start_type == "town":
+		open_map()
+		toast("Оберіть будинок або ділянку, щоб оселитися")
 
 
 func _setup_env() -> void:
@@ -190,9 +209,9 @@ func _setup_camera() -> void:
 
 
 func _update_cam() -> void:
-	focus.x = clampf(focus.x, -6.0, float(world.GW) + 6.0)
-	focus.z = clampf(focus.z, -6.0, float(world.GH) + 8.0)
-	cam_dist = clampf(cam_dist, 6.0, 48.0)
+	focus.x = clampf(focus.x, cam_min.x, cam_max.x)
+	focus.z = clampf(focus.z, cam_min.y, cam_max.y)
+	cam_dist = clampf(cam_dist, 6.0, dist_cap)
 	cam_pitch = clampf(cam_pitch, 25.0, 80.0)
 	rig.position = focus
 	rig.rotation = Vector3(-deg_to_rad(cam_pitch), cam_yaw, 0.0)
@@ -225,6 +244,8 @@ func clock_min() -> float:
 
 
 func speed_factor() -> float:
+	if map_mode:
+		return 0.0
 	return [0.0, 1.0, 2.0, 3.0][clampi(speed_idx, 0, 3)]
 
 
@@ -233,7 +254,7 @@ func dm_of(dt: float) -> float:
 
 
 func autonomy_on() -> bool:
-	return settings != null and settings.autonomy
+	return not map_mode and settings != null and settings.autonomy
 
 
 func world_item_h(id: String) -> float:
@@ -303,6 +324,8 @@ func on_sim_level_changed(s: Sim) -> void:
 func _process(dt: float) -> void:
 	if not started:
 		return
+	if map_mode and town3d != null and town3d.is_walking():
+		focus_goal = town3d.token.position
 	_cam_step(dt)
 	var dm := dm_of(dt)
 	minutes += dm
@@ -511,6 +534,7 @@ func _enter_lot(id: String) -> void:
 	if grid_mi != null:
 		grid_mi.queue_free()
 		grid_mi = null
+	_lot_cam_bounds()
 	focus = Vector3(float(world.GW) / 2.0, 0, float(world.GH) / 2.0)
 	cam_dist = clampf(maxf(float(world.GW), float(world.GH)) * 0.7, 16.0, 40.0)
 	if rig != null:
@@ -518,24 +542,30 @@ func _enter_lot(id: String) -> void:
 		_cam_snap()
 
 
+func _lot_cam_bounds() -> void:
+	cam_min = Vector2(-6.0, -6.0)
+	cam_max = Vector2(float(world.GW) + 6.0, float(world.GH) + 8.0)
+	dist_cap = 48.0
+
+
 func lot_kind() -> String:
 	return str(Town.lot(cur_lot)["kind"])
 
 
-func go_to_lot(id: String) -> void:
+func go_to_lot(id: String) -> bool:
 	if id == cur_lot:
 		toast("Ви вже тут")
-		return
+		return false
 	for s in sims:
 		if s.away:
 			toast("Дочекайтесь, поки %s повернеться" % str(s.info["name"]))
-			return
+			return false
 	var l := Town.lot(id)
 	if Town.is_home(l) and not owned.has(id):
 		var pr := int(l["price"])
 		if money < pr:
 			toast("Не вистачає коштів (§%d)" % pr)
-			return
+			return false
 		money -= pr
 		owned.append(id)
 		toast("Куплено ділянку «%s» за §%d" % [str(l["name"]), pr])
@@ -569,6 +599,112 @@ func go_to_lot(id: String) -> void:
 		hud.on_lot_changed()
 	toast("Ви на ділянці «%s»" % str(l["name"]))
 	save_game()
+	return true
+
+
+# ============================================================ КАРТА МІСТА
+
+func open_map() -> void:
+	if map_mode:
+		return
+	for s in sims:
+		if s.away:
+			toast("Дочекайтесь, поки %s повернеться" % str(s.info["name"]))
+			return
+	if placing != "":
+		cancel_place()
+	if mode != "live":
+		set_mode("live")
+	hud.close_menus()
+	hud._close_modal()
+	for s in sims:
+		s.cancel_all()
+	saved_cam = {"focus": focus, "dist": tz_dist, "yaw": tz_yaw, "pitch": tz_pitch}
+	map_mode = true
+	world.visible = false
+	hud.visible = false
+	if town3d == null:
+		town3d = Town3D.new()
+		add_child(town3d)
+		town3d.build()
+		town3d.arrived.connect(_map_arrived)
+	town3d.visible = true
+	town3d.place_token(cur_lot)
+	cam_min = Vector2(-12.0, -40.0)
+	cam_max = Vector2(222.0, 40.0)
+	dist_cap = 70.0
+	focus = town3d.token.position
+	focus_goal = null
+	pan_vel = Vector3.ZERO
+	tz_dist = 46.0
+	tz_pitch = 52.0
+	tz_yaw = 0.0
+	cam_yaw = 0.0
+	cam_dist = 46.0
+	cam_pitch = 52.0
+	_update_cam()
+	_cam_snap()
+	town_ui = TownUi.new()
+	town_ui.game = self
+	add_child(town_ui)
+	town_ui.z_index = 10
+	town3d.refresh(owned, cur_lot, money)
+
+
+func close_map() -> void:
+	if not map_mode:
+		return
+	map_mode = false
+	if town_ui != null:
+		town_ui.queue_free()
+		town_ui = null
+	if town3d != null:
+		town3d.visible = false
+		town3d.select_lot("")
+	world.visible = true
+	hud.visible = true
+	_lot_cam_bounds()
+	focus = Vector3(float(world.GW) / 2.0, 0, float(world.GH) / 2.0)
+	focus_goal = null
+	tz_dist = clampf(maxf(float(world.GW), float(world.GH)) * 0.7, 16.0, 40.0)
+	tz_yaw = 0.6
+	tz_pitch = 55.0
+	cam_yaw = 0.6
+	cam_pitch = 55.0
+	cam_dist = tz_dist
+	_update_cam()
+	_cam_snap()
+	hud.on_lot_changed()
+	hud.refresh()
+
+
+func _map_tap(p: Vector2) -> void:
+	var o := cam.project_ray_origin(p)
+	var d := cam.project_ray_normal(p)
+	var g: Variant = Plane(Vector3.UP, 0.0).intersects_ray(o, d)
+	if g == null or town3d == null:
+		return
+	var v := g as Vector3
+	var id: String = town3d.lot_at(v)
+	if id != "":
+		town_ui.select(id)
+		return
+	town_ui.select("")
+	town3d.walk_to(v)
+
+
+func map_walk_to(id: String) -> void:
+	town3d.walk_to_lot(id)
+
+
+func _map_arrived(id: String) -> void:
+	if id == cur_lot:
+		close_map()
+		return
+	if go_to_lot(id):
+		close_map()
+	elif town_ui != null:
+		town_ui.select(id)
 
 
 func charge_act(_s: Node3D, id: String) -> bool:
@@ -607,9 +743,9 @@ func _unhandled_input(ev: InputEvent) -> void:
 	elif ev is InputEventMouseButton:
 		var mb := ev as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.pressed:
-			tz_dist = clampf(tz_dist * 0.88, 5.0, 55.0)
+			tz_dist = clampf(tz_dist * 0.88, 5.0, dist_cap + 7.0)
 		elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN and mb.pressed:
-			tz_dist = clampf(tz_dist * 1.14, 5.0, 55.0)
+			tz_dist = clampf(tz_dist * 1.14, 5.0, dist_cap + 7.0)
 		elif mb.button_index == MOUSE_BUTTON_RIGHT:
 			rmb = mb.pressed
 		elif mb.button_index == MOUSE_BUTTON_MIDDLE:
@@ -689,7 +825,7 @@ func _pinch_update() -> void:
 	var a: Vector2 = touches[ks[0]]
 	var b: Vector2 = touches[ks[1]]
 	var d := a.distance_to(b)
-	tz_dist = clampf(pinch_dist0 * pinch0 / maxf(d, 8.0), 5.0, 55.0)
+	tz_dist = clampf(pinch_dist0 * pinch0 / maxf(d, 8.0), 5.0, dist_cap + 7.0)
 	tz_yaw = pinch_yaw0 - angle_difference(pinch_ang0, (b - a).angle()) * settings.rot_speed
 	tz_pitch = clampf(pinch_pitch0 - ((a + b) / 2.0 - pinch_mid0).y * 0.12, 22.0, 85.0)
 
@@ -815,6 +951,9 @@ func _release(p: Vector2) -> void:
 
 
 func _tap(p: Vector2) -> void:
+	if map_mode:
+		_map_tap(p)
+		return
 	# персонажі
 	var best: Node3D = null
 	var bd := 70.0

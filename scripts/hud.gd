@@ -5,7 +5,6 @@ const Catalog = preload("res://scripts/catalog.gd")
 const Data = preload("res://scripts/data.gd")
 const Furn = preload("res://scripts/furn.gd")
 const World = preload("res://scripts/world.gd")
-const TownMap = preload("res://scripts/town_map.gd")
 
 var game: Node
 var needs_bars: Dictionary = {}
@@ -936,16 +935,7 @@ func _invite(name: String) -> void:
 func _open_town() -> void:
 	_close_modal()
 	close_menus()
-	var tm := TownMap.new()
-	tm.setup(game.money, game.owned, game.cur_lot, false)
-	tm.chosen.connect(_on_town_chosen.bind(tm))
-	tm.back.connect(tm.queue_free)
-	add_child(tm)
-
-
-func _on_town_chosen(id: String, tm: Node) -> void:
-	tm.queue_free()
-	game.go_to_lot(id)
+	game.open_map()
 
 
 func on_lot_changed() -> void:

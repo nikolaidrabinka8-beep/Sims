@@ -3,7 +3,6 @@ extends Node
 
 const Data = preload("res://scripts/data.gd")
 const Catalog = preload("res://scripts/catalog.gd")
-const TownMap = preload("res://scripts/town_map.gd")
 const Furn = preload("res://scripts/furn.gd")
 
 var game: Node3D
@@ -174,14 +173,20 @@ func _process(dt: float) -> void:
 		print("SMOKE charge gym ok=%s paid=%d" % [str(okc), m0 - game.money])
 		game.set_mode("build")
 		print("SMOKE public_build_blocked=%s" % str(game.mode == "live"))
-		for start_mode in [true, false]:
-			var tmap := TownMap.new()
-			tmap.setup(game.money, game.owned, game.cur_lot, start_mode)
-			game.hud.add_child(tmap)
-			for lid2 in ["H1", "R1", "C1", "C3"]:
-				tmap._select(lid2)
-			print("SMOKE townmap start=%s cards=%d btn='%s'" % [str(start_mode), tmap.cards.size(), tmap.act_btn.text])
-			tmap.queue_free()
+		game.go_to_lot("C1")
+		game.open_map()
+		var t3: Node3D = game.town3d
+		print("SMOKE map open=%s lots=%d speed=%.1f token=%s" % [str(game.map_mode), t3.lots.size(), game.speed_factor(), str(t3.token.position)])
+		game._map_tap(game.cam.unproject_position(Vector3(40.0, 0.0, -20.0)))
+		print("SMOKE map select=%s card='%s'" % [game.town_ui.sel, game.town_ui.name_lbl.text])
+		game._map_tap(game.cam.unproject_position(Vector3(80.0, 0.0, 0.0)))
+		print("SMOKE map walk path=%d" % t3.path.size())
+		game.map_walk_to("C3")
+		var n := 0
+		while game.map_mode and n < 400:
+			t3._process(0.1)
+			n += 1
+		print("SMOKE map arrived steps=%d map_mode=%s cur=%s" % [n, str(game.map_mode), game.cur_lot])
 		game.go_to_lot("R1")
 		game.set_mode("build")
 		game.tool = "door"

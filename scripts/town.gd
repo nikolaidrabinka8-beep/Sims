@@ -36,3 +36,36 @@ static func lot(id: String) -> Dictionary:
 
 static func is_home(l: Dictionary) -> bool:
 	return str(l["kind"]) == "empty" or str(l["kind"]) == "ready"
+
+
+# ---------------------------------------------------------------- карта міста (3D)
+const ROAD_X0 := -6.0
+const ROAD_X1 := 212.0
+const NORTH := ["H1", "H2", "H3", "R1", "R2"]
+const SOUTH := ["R3", "C1", "C2", "C3", "C4"]
+const WALK := Rect2(-3.0, -5.4, 212.0, 10.8)
+
+
+## Розташування ділянок вздовж головної вулиці (z = 0): північний і південний ряди.
+## Повертає id -> {rect: Rect2 (x, z, w, h у метрах), south: bool, door: Vector3}
+static func layout() -> Dictionary:
+	var out := {}
+	for row in 2:
+		var ids: Array = NORTH if row == 0 else SOUTH
+		var x := 6.0
+		for id in ids:
+			var l := lot(str(id))
+			var w := float(l["w"])
+			var h := float(l["h"])
+			var cx := x + w * 0.5
+			var r: Rect2
+			var door: Vector3
+			if row == 0:
+				r = Rect2(Vector2(x, -6.0 - h), Vector2(w, h))
+				door = Vector3(cx, 0.0, -4.6)
+			else:
+				r = Rect2(Vector2(x, 6.0), Vector2(w, h))
+				door = Vector3(cx, 0.0, 4.6)
+			out[str(id)] = {"rect": r, "south": row == 1, "door": door}
+			x += w + 6.0
+	return out
