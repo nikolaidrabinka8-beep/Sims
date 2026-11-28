@@ -963,7 +963,7 @@ func recolor(f: Furn, c: Color) -> void:
 
 func _add_lamp_light(f: Furn) -> void:
 	var id: String = f.id
-	if not (id.begins_with("lamp") or id == "table_lamp" or id.begins_with("floorlamp")):
+	if not (id.begins_with("lamp") or id == "table_lamp" or id.begins_with("floorlamp") or id.begins_with("sconce")):
 		return
 	var l := OmniLight3D.new()
 	l.position = Vector3(0, float(Catalog.info(id)["h"]) * 0.85, 0)

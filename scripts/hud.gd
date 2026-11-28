@@ -1476,6 +1476,23 @@ func _shop_card(parent: Node, id: String) -> void:
 		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		v.add_child(tr)
+	elif Catalog.is_wall_item(id):
+		var wk := "star"
+		if id.begins_with("mirror"):
+			wk = "mirror"
+		elif id.begins_with("clock"):
+			wk = "clock"
+		elif id.begins_with("sconce"):
+			wk = "sconce"
+		elif id.begins_with("picture"):
+			wk = "picture"
+		elif id.begins_with("curtain"):
+			wk = "curtain"
+		var wc := CenterContainer.new()
+		wc.custom_minimum_size = Vector2(0, 120)
+		wc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		wc.add_child(Icon.make(wk, 84.0, Color("4fb3ff"), Color.WHITE, true))
+		v.add_child(wc)
 	else:
 		var ph := _label(v, str(inf["name"]).substr(0, 1), 64)
 		ph.custom_minimum_size = Vector2(0, 120)

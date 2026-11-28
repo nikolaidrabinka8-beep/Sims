@@ -36,6 +36,11 @@ const ITEMS := {
 	"floorlamp_1": {"name": "Торшер", "price": 35, "w": 0.592, "d": 0.592, "h": 1.788},
 	"lamp_5": {"name": "Лампа 5", "price": 20, "w": 0.563, "d": 0.563, "h": 0.944},
 	"picture_1": {"name": "Картина", "price": 40, "w": 1.140, "d": 0.098, "h": 1.446},
+	"picture_2": {"name": "Пейзаж", "price": 30, "w": 1.0, "d": 0.06, "h": 0.7},
+	"mirror_1": {"name": "Дзеркало", "price": 45, "w": 0.9, "d": 0.06, "h": 1.5},
+	"mirror_2": {"name": "Високе дзеркало", "price": 70, "w": 0.7, "d": 0.06, "h": 1.9},
+	"clock_1": {"name": "Годинник", "price": 25, "w": 0.5, "d": 0.06, "h": 0.5},
+	"sconce_1": {"name": "Бра", "price": 28, "w": 0.3, "d": 0.2, "h": 0.4},
 	"stairs": {"name": "Сходи", "price": 400, "w": 1.0, "d": 3.0, "h": 2.6},
 	"bed": {"name": "Ліжко", "price": 120, "w": 1.845, "d": 2.253, "h": 1.022},
 	"sofa": {"name": "Диван", "price": 140, "w": 1.854, "d": 0.872, "h": 0.761},
@@ -158,7 +163,7 @@ const ITEMS := {
 	"pillow_4": {"name": "Подушка 4", "price": 15, "w": 0.468, "d": 0.221, "h": 0.244},
 }
 
-const SHOP_ORDER := ["stairs", "bed", "sofa", "table", "chair", "wardrobe", "counter", "toilet", "bathtub", "tv", "plant", "fridge", "stove", "sink", "bookshelf", "desk", "armchair", "rug", "lamp", "nightstand", "office_chair", "dresser", "table_lamp", "crib", "plant2", "vitrine", "guitar", "armchair_1", "armchair_2", "armchair_3", "armchair_4", "bath_1", "bath_2", "bath_3", "bath_4", "bath_5", "bath_6", "bath_7", "bed_1", "bed_2", "bed_3", "books_1", "books_2", "books_3", "books_4", "books_5", "cabinet_1", "cabinet_2", "cabinet_3", "cabinet_4", "chair_1", "chair_2", "chair_3", "chair_4", "curtain_1", "curtain_2", "curtain_3", "curtain_4", "door_1", "door_2", "door_3", "door_4", "gym_1", "gym_2", "gym_3", "gym_4", "gym_5", "med_1", "med_2", "med_3", "med_4", "med_5", "med_6", "lamp_1", "lamp_2", "lamp_3", "lamp_4", "music_1", "music_2", "music_3", "music_4", "ochair_1", "planter_1", "planter_2", "planter_3", "prop_1", "prop_2", "prop_3", "prop_4", "prop_5", "prop_6", "prop_7", "prop_8", "prop_9", "prop_10", "prop_11", "prop_12", "prop_13", "shelf_1", "shelf_2", "shelf_3", "shelf_4", "sofa_1", "sofa_2", "ktable_1", "kitem_1", "kitem_2", "kitem_3", "kitem_4", "kitem_5", "kitem_6", "kitem_7", "kitem_8", "kitem_9", "kitem_10", "kitem_11", "pillow_1", "pillow_2", "pillow_3", "pillow_4", "bed_4", "chair_5", "armchair_5", "sofa_3", "desk_2", "ctable_1", "dresser_2", "wardrobe_2", "cabinet_5", "kcab_1", "fridge_2", "micro_1", "washer_1", "hamper_1", "towel_1", "jacket_1", "glass_1", "bottle_1", "ketchup_1", "fruit_1", "plunger_1", "plant3", "planter_4", "camera_1", "tv_2", "music_5", "music_6", "gym_6", "gym_7", "gym_8", "floorlamp_1", "lamp_5", "picture_1"]
+const SHOP_ORDER := ["stairs", "bed", "sofa", "table", "chair", "wardrobe", "counter", "toilet", "bathtub", "tv", "plant", "fridge", "stove", "sink", "bookshelf", "desk", "armchair", "rug", "lamp", "nightstand", "office_chair", "dresser", "table_lamp", "crib", "plant2", "vitrine", "guitar", "armchair_1", "armchair_2", "armchair_3", "armchair_4", "bath_1", "bath_2", "bath_3", "bath_4", "bath_5", "bath_6", "bath_7", "bed_1", "bed_2", "bed_3", "books_1", "books_2", "books_3", "books_4", "books_5", "cabinet_1", "cabinet_2", "cabinet_3", "cabinet_4", "chair_1", "chair_2", "chair_3", "chair_4", "curtain_1", "curtain_2", "curtain_3", "curtain_4", "door_1", "door_2", "door_3", "door_4", "gym_1", "gym_2", "gym_3", "gym_4", "gym_5", "med_1", "med_2", "med_3", "med_4", "med_5", "med_6", "lamp_1", "lamp_2", "lamp_3", "lamp_4", "music_1", "music_2", "music_3", "music_4", "ochair_1", "planter_1", "planter_2", "planter_3", "prop_1", "prop_2", "prop_3", "prop_4", "prop_5", "prop_6", "prop_7", "prop_8", "prop_9", "prop_10", "prop_11", "prop_12", "prop_13", "shelf_1", "shelf_2", "shelf_3", "shelf_4", "sofa_1", "sofa_2", "ktable_1", "kitem_1", "kitem_2", "kitem_3", "kitem_4", "kitem_5", "kitem_6", "kitem_7", "kitem_8", "kitem_9", "kitem_10", "kitem_11", "pillow_1", "pillow_2", "pillow_3", "pillow_4", "bed_4", "chair_5", "armchair_5", "sofa_3", "desk_2", "ctable_1", "dresser_2", "wardrobe_2", "cabinet_5", "kcab_1", "fridge_2", "micro_1", "washer_1", "hamper_1", "towel_1", "jacket_1", "glass_1", "bottle_1", "ketchup_1", "fruit_1", "plunger_1", "plant3", "planter_4", "camera_1", "tv_2", "music_5", "music_6", "gym_6", "gym_7", "gym_8", "floorlamp_1", "lamp_5", "picture_1", "picture_2", "mirror_1", "mirror_2", "clock_1", "sconce_1"]
 
 
 const CATEGORIES := ["Усі", "Дивани й крісла", "Ліжка", "Столи", "Кухня", "Ванна", "Шафи й полиці", "Освітлення", "Рослини", "Декор", "Будинок", "Двері й штори"]
@@ -198,7 +203,7 @@ static func mount_kind(id: String) -> String:
 
 ## Предмети, що вішаються на стіну (картини, штори).
 static func is_wall_item(id: String) -> bool:
-	return id.begins_with("picture") or id.begins_with("curtain_")
+	return id.begins_with("picture") or id.begins_with("curtain_") or id.begins_with("mirror") or id.begins_with("clock") or id.begins_with("sconce")
 
 
 ## Висота низу предмета над підлогою, коли він висить на стіні.
@@ -207,7 +212,15 @@ static func wall_y(id: String) -> float:
 		return 1.9
 	if id.begins_with("curtain_"):
 		return 0.0
-	return 0.9
+	if id == "mirror_2":
+		return 0.4
+	if id.begins_with("clock"):
+		return 1.8
+	if id.begins_with("sconce"):
+		return 1.7
+	if id.begins_with("mirror"):
+		return 0.8
+	return 1.0
 
 
 static func info(id: String) -> Dictionary:
@@ -355,6 +368,26 @@ static func build(id: String, tint: Color) -> Node3D:
 	var n := Node3D.new()
 	var dark := tint.darkened(0.35)
 	match id:
+		"picture_2":
+			_box(n, Vector3(1.0, 0.7, 0.05), Vector3(0, 0.35, 0), Color("c9a27a"))
+			_box(n, Vector3(0.88, 0.58, 0.02), Vector3(0, 0.35, 0.03), Color("7fc4e8"), 0.5)
+			_box(n, Vector3(0.88, 0.22, 0.02), Vector3(0, 0.17, 0.035), Color("6fae58"), 0.5)
+			_cyl(n, 0.07, 0.07, 0.02, Vector3(0.28, 0.5, 0.04), Color("ffd25a"), 0.5).rotation.x = PI / 2.0
+		"mirror_1":
+			_box(n, Vector3(0.9, 1.5, 0.05), Vector3(0, 0.75, 0), Color("d6a84a"), 0.4)
+			_box(n, Vector3(0.78, 1.38, 0.02), Vector3(0, 0.75, 0.03), Color("cfeaf7"), 0.05)
+		"mirror_2":
+			_box(n, Vector3(0.7, 1.9, 0.05), Vector3(0, 0.95, 0), Color("6b4a2e"), 0.5)
+			_box(n, Vector3(0.58, 1.78, 0.02), Vector3(0, 0.95, 0.03), Color("cfeaf7"), 0.05)
+		"clock_1":
+			_cyl(n, 0.25, 0.25, 0.05, Vector3(0, 0.25, 0), Color("6b4a2e"), 0.5).rotation.x = PI / 2.0
+			_cyl(n, 0.21, 0.21, 0.02, Vector3(0, 0.25, 0.03), Color("f7f3ea"), 0.4).rotation.x = PI / 2.0
+			_box(n, Vector3(0.02, 0.15, 0.01), Vector3(0, 0.31, 0.045), Color("23303f"), 0.4)
+			_box(n, Vector3(0.11, 0.02, 0.01), Vector3(0.05, 0.25, 0.045), Color("23303f"), 0.4)
+		"sconce_1":
+			_box(n, Vector3(0.12, 0.2, 0.04), Vector3(0, 0.2, -0.08), Color("c9ced2"), 0.3)
+			_box(n, Vector3(0.06, 0.06, 0.1), Vector3(0, 0.2, -0.02), Color("c9ced2"), 0.3)
+			_cyl(n, 0.07, 0.13, 0.2, Vector3(0, 0.26, 0.04), Color("ffe9a8"), 0.9)
 		"bed":
 			_box(n, Vector3(2.0, 0.28, 1.4), Vector3(0, 0.2, 0), tint)
 			_box(n, Vector3(0.1, 0.7, 1.4), Vector3(-0.95, 0.35, 0), dark)

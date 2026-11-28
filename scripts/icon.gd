@@ -122,6 +122,23 @@ func _draw() -> void:
 			draw_colored_polygon(PackedVector2Array([top, rt, c + Vector2(0, 0.6) * u]), Color("4cbf2a"))
 			draw_colored_polygon(PackedVector2Array([bot, lf, c + Vector2(0, 0.6) * u]), Color("3fae25"))
 			draw_colored_polygon(PackedVector2Array([bot, rt, c + Vector2(0, 0.6) * u]), Color("2e9418"))
+		"mirror":
+			draw_rect(Rect2(c + Vector2(-2.6, -3.8) * u, Vector2(5.2, 7.6) * u), fg, false, w)
+			_line(c + Vector2(-1.0, 1.6) * u, c + Vector2(1.2, -1.4) * u, w * 0.6)
+		"clock":
+			draw_arc(c, 3.6 * u, 0, TAU, 20, fg, w, true)
+			_line(c, c + Vector2(0, -2.4) * u, w * 0.8)
+			_line(c, c + Vector2(1.8, 0.6) * u, w * 0.8)
+		"sconce":
+			draw_colored_polygon(PackedVector2Array([c + Vector2(-1.4, -3.0) * u, c + Vector2(1.4, -3.0) * u, c + Vector2(2.8, 1.0) * u, c + Vector2(-2.8, 1.0) * u]), fg)
+			draw_rect(Rect2(c + Vector2(-0.5, 1.0) * u, Vector2(1.0, 2.6) * u), fg)
+		"picture":
+			draw_rect(Rect2(c + Vector2(-3.6, -2.8) * u, Vector2(7.2, 5.6) * u), fg, false, w)
+			draw_colored_polygon(PackedVector2Array([c + Vector2(-2.6, 1.8) * u, c + Vector2(-0.6, -0.8) * u, c + Vector2(0.8, 1.0) * u, c + Vector2(1.6, 0.0) * u, c + Vector2(2.8, 1.8) * u]), fg)
+		"curtain":
+			draw_rect(Rect2(c + Vector2(-3.8, -3.6) * u, Vector2(7.6, 0.9) * u), fg)
+			draw_rect(Rect2(c + Vector2(-3.4, -2.7) * u, Vector2(2.6, 6.2) * u), fg)
+			draw_rect(Rect2(c + Vector2(0.8, -2.7) * u, Vector2(2.6, 6.2) * u), fg)
 		"house":
 			draw_colored_polygon(PackedVector2Array([c + Vector2(0, -4.0) * u, c + Vector2(4.2, -0.2) * u, c + Vector2(-4.2, -0.2) * u]), fg)
 			draw_rect(Rect2(c + Vector2(-3.0, -0.2) * u, Vector2(6.0, 4.0) * u), fg)
