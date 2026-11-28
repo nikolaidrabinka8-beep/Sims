@@ -31,11 +31,11 @@ func _ready() -> void:
 	_show_menu()
 
 
-func _sb(fill: Color, radius := 18) -> StyleBoxFlat:
+func _sb(fill: Color, border := Color(1, 1, 1, 0.2), bw := 2, radius := 18) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
 	s.bg_color = fill
-	s.border_color = Color(1, 1, 1, 0.2)
-	s.set_border_width_all(2)
+	s.border_color = border
+	s.set_border_width_all(bw)
 	s.set_corner_radius_all(radius)
 	s.set_content_margin_all(10)
 	return s
@@ -63,7 +63,7 @@ func _show_menu() -> void:
 	root.size = get_viewport().get_visible_rect().size
 	cur = null
 	var bg := ColorRect.new()
-	bg.color = Color("1a2030")
+	bg.color = Color("2f7fe0")
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.add_child(bg)
 	var c := CenterContainer.new()
@@ -75,7 +75,7 @@ func _show_menu() -> void:
 	var t := Label.new()
 	t.text = "Тихе життя"
 	t.add_theme_font_size_override("font_size", 72)
-	t.add_theme_color_override("font_color", Color("ff9f43"))
+	t.add_theme_color_override("font_color", Color("ffd25a"))
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(t)
 	var sub := Label.new()
@@ -90,6 +90,9 @@ func _show_menu() -> void:
 	cur = root
 
 
+var mbtn_n := 0
+
+
 func _mbtn(parent: Node, text: String, cb: Callable) -> Button:
 	var b := Button.new()
 	b.text = text
@@ -97,15 +100,20 @@ func _mbtn(parent: Node, text: String, cb: Callable) -> Button:
 	b.focus_mode = Control.FOCUS_NONE
 	b.add_theme_font_size_override("font_size", 26)
 	b.pressed.connect(cb)
+	var pal := ["3d9bff", "35c759", "ff9f43", "ff5fa2", "9b6bff"]
+	mbtn_n += 1
+	var base := Color(str(pal[mbtn_n % pal.size()]))
+	for cn in ["font_color", "font_hover_color", "font_pressed_color", "font_disabled_color"]:
+		b.add_theme_color_override(cn, Color.WHITE)
 	for st in ["normal", "hover", "pressed", "disabled"]:
-		var f := Color("2f4a6a")
+		var f := base
 		if st == "hover":
 			f = f.lightened(0.1)
 		elif st == "pressed":
 			f = f.lightened(0.25)
 		elif st == "disabled":
 			f = f.darkened(0.5)
-		b.add_theme_stylebox_override(st, _sb(f))
+		b.add_theme_stylebox_override(st, _sb(f, base.darkened(0.3), 3, 18))
 	parent.add_child(b)
 	return b
 
@@ -113,7 +121,12 @@ func _mbtn(parent: Node, text: String, cb: Callable) -> Button:
 func _menu_settings() -> void:
 	var root: Control = cur
 	var pc := PanelContainer.new()
-	pc.add_theme_stylebox_override("panel", _sb(Color("1c2230")))
+	pc.add_theme_stylebox_override("panel", _sb(Color("f7faff"), Color("4fb3ff"), 4, 24))
+	var sth := Theme.new()
+	sth.set_color("font_color", "Label", Color("27415f"))
+	for cn in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+		sth.set_color(cn, "CheckButton", Color("27415f"))
+	pc.theme = sth
 	pc.set_anchors_preset(Control.PRESET_CENTER)
 	pc.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	pc.grow_vertical = Control.GROW_DIRECTION_BOTH
@@ -123,6 +136,7 @@ func _menu_settings() -> void:
 	pc.add_child(v)
 	var l := Label.new()
 	l.text = "Налаштування"
+	l.add_theme_color_override("font_color", Color("ee6c12"))
 	l.add_theme_font_size_override("font_size", 30)
 	v.add_child(l)
 	_slider(v, "Гучність", 0.0, 1.0, settings.volume, "volume")

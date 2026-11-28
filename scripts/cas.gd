@@ -49,11 +49,11 @@ func _sb(fill: Color, border := Color(0, 0, 0, 0), bw := 0, radius := 12) -> Sty
 
 
 func _style(b: Button, on: bool) -> void:
-	var fill := Color("ff9f43") if on else Color("303851")
-	b.add_theme_stylebox_override("normal", _sb(fill, Color("0c0f18"), 2, 18))
-	b.add_theme_stylebox_override("hover", _sb(fill.lightened(0.1), Color("0c0f18"), 2, 18))
+	var fill := Color("ff9f43") if on else Color("e3eeff")
+	b.add_theme_stylebox_override("normal", _sb(fill, Color("d9782a") if on else Color("9bb8e8"), 3, 18))
+	b.add_theme_stylebox_override("hover", _sb(fill.lightened(0.1), Color("d9782a") if on else Color("9bb8e8"), 3, 18))
 	b.add_theme_stylebox_override("pressed", _sb(fill.lightened(0.2), Color.WHITE, 2, 18))
-	var fc := Color("1b1b1b") if on else Color.WHITE
+	var fc := Color.WHITE if on else Color("27415f")
 	b.add_theme_color_override("font_color", fc)
 	b.add_theme_color_override("font_hover_color", fc)
 	b.add_theme_color_override("font_pressed_color", fc)
@@ -61,11 +61,12 @@ func _style(b: Button, on: bool) -> void:
 
 func _build() -> void:
 	var bg := ColorRect.new()
-	bg.color = Color("1a2030")
+	bg.color = Color("9fd6ff")
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
 	var th := Theme.new()
 	th.default_font_size = 22
+	th.set_color("font_color", "Label", Color("27415f"))
 	theme = th
 	# 3D-перегляд ліворуч
 	var svc := SubViewportContainer.new()
@@ -155,7 +156,7 @@ func _process(dt: float) -> void:
 		pivot.rotation.y += dt * 0.5 * (1.0 if spin == 0.0 else 0.0)
 
 
-func _lbl(text: String, color := Color("ff9f43"), fs := 24) -> Label:
+func _lbl(text: String, color := Color("ee6c12"), fs := 24) -> Label:
 	var l := Label.new()
 	l.text = text
 	l.add_theme_font_size_override("font_size", fs)
@@ -255,7 +256,7 @@ func _fill() -> void:
 	var tr: Array = info["traits"]
 	for k in Data.TRAITS:
 		_chip(r8, str(Data.TRAITS[k]["name"]), _toggle_trait.bind(str(k)), tr.has(str(k)))
-	var dl := _lbl("", Color("c8d0e0"), 18)
+	var dl := _lbl("", Color("4a6a94"), 18)
 	if not tr.is_empty():
 		var parts: Array = []
 		for k in tr:
@@ -265,7 +266,7 @@ func _fill() -> void:
 	var r9 := _row()
 	for k in Data.ASPIRATIONS:
 		_chip(r9, str(Data.ASPIRATIONS[k]["name"]), _setv.bind("asp", str(k)), str(info["asp"]) == str(k))
-	var ad := _lbl("Мета: " + str(Data.ASPIRATIONS[str(info["asp"])]["desc"]), Color("c8d0e0"), 19)
+	var ad := _lbl("Мета: " + str(Data.ASPIRATIONS[str(info["asp"])]["desc"]), Color("4a6a94"), 19)
 	ad.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	ad.custom_minimum_size = Vector2(760, 0)
 
