@@ -5,6 +5,7 @@ const Catalog = preload("res://scripts/catalog.gd")
 const Data = preload("res://scripts/data.gd")
 const Furn = preload("res://scripts/furn.gd")
 const World = preload("res://scripts/world.gd")
+const Icon = preload("res://scripts/icon.gd")
 
 var game: Node
 var needs_bars: Dictionary = {}
@@ -18,6 +19,9 @@ var port_sig := ""
 var status_label: Label
 var build_bar: VBoxContainer
 var build_panel: Control
+var bubble_layer: Control
+var bubbles: Array = []
+var bubble_sig := ""
 var pie_layer: Control
 var act_panel: PanelContainer
 var act_bar: ProgressBar
@@ -129,6 +133,66 @@ func _s() -> Node:
 
 # ============================================================ ПОБУДОВА
 
+func _wish_icon(w: Dictionary) -> String:
+	var k := str(w.get("kind", ""))
+	if k == "social":
+		return "social"
+	if k == "act" and Data.ACTIONS.has(str(w.get("id", ""))):
+		var eff: Dictionary = Data.ACTIONS[str(w["id"])].get("eff", {})
+		for n in eff:
+			if Data.NEEDS.has(str(n)):
+				return str(n)
+	return "star"
+
+
+func _rebuild_bubbles(s: Node) -> void:
+	for b in bubbles:
+		(b as Control).queue_free()
+	bubbles.clear()
+	if s == null:
+		return
+	var kinds: Array = []
+	for w in s.wishes:
+		kinds.append([_wish_icon(w), true])
+		if kinds.size() >= 2:
+			break
+	for n in Data.NEEDS:
+		if float(s.needs[n]) < 30.0 and kinds.size() < 4:
+			kinds.append([str(n), false])
+	for kd in kinds:
+		var pc := Panel.new()
+		pc.custom_minimum_size = Vector2(36, 36)
+		pc.size = Vector2(36, 36)
+		pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var wish_b: bool = bool(kd[1])
+		pc.add_theme_stylebox_override("panel", _sb(Color(1, 1, 1, 0.96), Color("ffb84a") if wish_b else Color("e8643a"), 3, 18))
+		var col := Color("ffb84a") if wish_b else Color(str(Data.NEED_COLORS.get(str(kd[0]), "e8643a")))
+		var ic := Icon.make(str(kd[0]), 24.0, col)
+		ic.position = Vector2(6, 6)
+		ic.size = Vector2(24, 24)
+		pc.add_child(ic)
+		bubble_layer.add_child(pc)
+		bubbles.append(pc)
+
+
+func _process(_dt: float) -> void:
+	if bubbles.is_empty() or game == null or game.cam == null:
+		return
+	var s: Node = _s()
+	var show: bool = s != null and not s.away and game.mode == "live" and not game.map_mode and visible
+	for i in bubbles.size():
+		var b: Control = bubbles[i]
+		b.visible = show
+		if not show:
+			continue
+		var wp: Vector3 = (s as Node3D).global_position + Vector3(0, 2.5, 0)
+		if game.cam.is_position_behind(wp):
+			b.visible = false
+			continue
+		var sp: Vector2 = game.cam.unproject_position(wp)
+		b.position = Vector2(sp.x - float(bubbles.size()) * 20.0 + float(i) * 40.0 + 2.0, sp.y - 20.0 - float(i % 2) * 14.0)
+
+
 func _fit() -> void:
 	position = Vector2.ZERO
 	size = get_viewport_rect().size
@@ -197,6 +261,10 @@ func build_ui() -> void:
 	act_bar.add_theme_stylebox_override("fill", _sb(Color("5ac85a"), Color(0, 0, 0, 0), 0, 5))
 	av.add_child(act_bar)
 	act_panel.visible = false
+	bubble_layer = Control.new()
+	bubble_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bubble_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(bubble_layer)
 	# ---- ліво-низ: бажання, портрети, гроші (як у Sims 4)
 	live_left = VBoxContainer.new()
 	live_left.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
@@ -257,14 +325,7 @@ func build_ui() -> void:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 4)
 		cell.add_child(row)
-		var ic := Label.new()
-		ic.text = str(Data.NEED_NAMES[n]).substr(0, 1)
-		ic.custom_minimum_size = Vector2(24, 24)
-		ic.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		ic.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		ic.add_theme_font_size_override("font_size", 14)
-		ic.add_theme_stylebox_override("normal", _sb(Color(str(Data.NEED_COLORS[n])), Color(1, 1, 1, 0.9), 2, 12))
-		row.add_child(ic)
+		row.add_child(Icon.make(str(n), 26.0, Color(str(Data.NEED_COLORS[n]))))
 		var pb := ProgressBar.new()
 		pb.custom_minimum_size = Vector2(88, 14)
 		pb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -406,6 +467,15 @@ func refresh() -> void:
 	var s: Node = _s()
 	if s == null:
 		return
+	var bsig := ""
+	for w in s.wishes:
+		bsig += str(w.get("text", "")).substr(0, 6)
+	for n in Data.NEEDS:
+		bsig += "1" if float(s.needs[n]) < 30.0 else "0"
+	bsig += str(game.sel)
+	if bsig != bubble_sig:
+		bubble_sig = bsig
+		_rebuild_bubbles(s)
 	var sig := ""
 	for i in game.sims.size():
 		sig += str(game.sims[i].info["name"]) + str(i == game.sel) + ("a" if game.sims[i].away else "") + str(int(game.sims[i].mood() / 25.0))
@@ -606,22 +676,18 @@ func on_tool() -> void:
 	for c in tools_row.get_children():
 		c.queue_free()
 	for t in TOOLS:
-		var on: bool = str(t[0]) == game.tool
-		var b := _btn(tools_row, str(t[1]), _pick_tool.bind(str(t[0])), 0.0, 52.0, 19)
-		_style_btn(b, Color("ff9f43") if on else Color("2f4a6a"), Color(1, 1, 1, 0.18), 2, 14)
-		b.add_theme_color_override("font_color", Color("1b1b1b") if on else Color("eef2f7"))
-	var ub := _btn(tools_row, "Назад", _on_undo, 0.0, 52.0, 19)
-	ub.disabled = game.undo_stack.is_empty()
+		_tool_btn(tools_row, str(t[0]), str(t[1]), str(t[0]) == game.tool, _pick_tool.bind(str(t[0])), false)
+	_tool_btn(tools_row, "undo", "Назад", false, _on_undo, game.undo_stack.is_empty())
 	for c in opts_row.get_children():
 		c.queue_free()
 	var tool: String = game.tool
 	if tool == "room" or tool == "floor":
 		for k in World.FLOOR_TYPES:
 			var fd: Dictionary = World.FLOOR_TYPES[k]
-			_chip(opts_row, "%s §%d" % [str(fd["name"]), int(fd["price"])], _pick_floor.bind(str(k)), k == game.floor_sel)
+			_card(opts_row, str(fd["name"]), "§%d" % int(fd["price"]), fd["color"], _pick_floor.bind(str(k)), k == game.floor_sel)
 	if tool == "room" or tool == "wall" or tool == "paint":
 		for i in World.WALL_COLORS.size():
-			_swatch(opts_row, World.WALL_COLORS[i], _pick_wall_col.bind(i), i == game.wall_col_sel, 40.0)
+			_card(opts_row, "", "", World.WALL_COLORS[i], _pick_wall_col.bind(i), i == game.wall_col_sel)
 	var hints := {
 		"hand": "Тягніть пальцем, щоб рухати камеру. Два пальці: масштаб, поворот і зсув",
 		"room": "Проведіть пальцем по землі: кімната зі стінами й підлогою. Стіна §20/м",
@@ -634,6 +700,57 @@ func on_tool() -> void:
 		"erase": "Проведіть, щоб стерти стіни, підлогу й меблі (повернеться частина грошей)",
 	}
 	cost_label.text = str(hints.get(tool, ""))
+
+
+func _tool_btn(parent: Node, kind: String, text: String, on: bool, cb: Callable, disabled: bool) -> void:
+	var b := Button.new()
+	b.custom_minimum_size = Vector2(60, 54)
+	b.focus_mode = Control.FOCUS_NONE
+	b.pressed.connect(cb)
+	b.disabled = disabled
+	var fill := Color("ff9f43") if on else Color("2c3a52")
+	_style_btn(b, fill, Color(1, 1, 1, 0.2), 2, 12)
+	parent.add_child(b)
+	var v := VBoxContainer.new()
+	v.set_anchors_preset(Control.PRESET_FULL_RECT)
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_theme_constant_override("separation", 0)
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(v)
+	var cc := CenterContainer.new()
+	cc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(cc)
+	cc.add_child(Icon.make(kind, 26.0, Color("1b2434") if not on else Color("fff0d8"), Color("eef2f7") if not on else Color("1b1b1b"), false))
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_size_override("font_size", 12)
+	l.add_theme_color_override("font_color", Color("1b1b1b") if on else Color("dfe6f0"))
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(l)
+	if disabled:
+		b.modulate = Color(1, 1, 1, 0.5)
+
+
+func _card(parent: Node, text: String, price: String, col: Color, cb: Callable, on: bool) -> void:
+	var b := Button.new()
+	b.custom_minimum_size = Vector2(62 if text != "" else 38, 52 if text != "" else 38)
+	b.focus_mode = Control.FOCUS_NONE
+	b.pressed.connect(cb)
+	_style_btn(b, col, Color("ffffff") if on else Color(0, 0, 0, 0.55), 4 if on else 2, 10)
+	parent.add_child(b)
+	if text != "":
+		var l := Label.new()
+		l.text = text + "\n" + price
+		l.set_anchors_preset(Control.PRESET_FULL_RECT)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+		l.add_theme_font_size_override("font_size", 12)
+		l.add_theme_color_override("font_color", Color.WHITE)
+		l.add_theme_color_override("font_outline_color", Color.BLACK)
+		l.add_theme_constant_override("outline_size", 5)
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(l)
 
 
 func _on_undo() -> void:
