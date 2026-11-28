@@ -41,6 +41,7 @@ var climb_to := Vector3.ZERO
 var climb_y0 := 0.0
 var climb_y1 := 0.0
 var buffs: Array = []
+var preg_min: float = 0.0
 var wishes: Array = []
 var enter_t := 1.0
 var enter_from := Vector3.ZERO
@@ -364,6 +365,9 @@ func _finish_cur(done: bool) -> void:
 		return
 	var a := cur
 	cur = {}
+	visible = true
+	if a.get("other") != null and is_instance_valid(a["other"]):
+		(a["other"] as Node3D).visible = true
 	if a.get("kind", "") == "act" and a.get("f") != null:
 		(a["f"] as Furn).user = null
 	pose = "stand"
@@ -665,6 +669,10 @@ func _do(dm: float) -> void:
 		var o: Node3D = cur["other"]
 		if o != null and is_instance_valid(o):
 			o.add_need("social", float(sd["soc"]) * dm / maxf(float(sd["min"]), 1.0))
+		if sd.has("preg"):
+			visible = false
+			if o != null and is_instance_valid(o):
+				o.visible = false
 		if float(cur["left"]) <= 0.0:
 			if o != null and is_instance_valid(o) and o.cur.get("kind", "") == "talk":
 				o.cur = {}
@@ -1459,7 +1467,7 @@ func set_selected(on: bool) -> void:
 
 func to_dict() -> Dictionary:
 	return {"info": info, "needs": needs, "lvl": skill_lvl, "xp": skill_xp, "career": career, "rel": rel,
-		"tile": [tile.x, tile.y], "lv": lv, "asp_done": aspiration_done, "buffs": buffs, "wishes": wishes}
+		"tile": [tile.x, tile.y], "lv": lv, "asp_done": aspiration_done, "buffs": buffs, "wishes": wishes, "preg": preg_min}
 
 
 func from_dict(d: Dictionary) -> void:
@@ -1476,4 +1484,5 @@ func from_dict(d: Dictionary) -> void:
 	if int(d.get("lv", 0)) != lv:
 		set_level(int(d.get("lv", 0)))
 	buffs = d.get("buffs", [])
+	preg_min = float(d.get("preg", 0.0))
 	wishes = d.get("wishes", [])

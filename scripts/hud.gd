@@ -1263,7 +1263,7 @@ func show_neighbors() -> void:
 		var nl := _label(row, "%s — %s" % [name, str(nb["bio"])], 21)
 		nl.custom_minimum_size = Vector2(360, 0)
 		var known: bool = bool(r["known"])
-		_label(row, ("дружба %d, романтика %d" % [int(r["fr"]), int(r["ro"])]) if known else "не знайомі", 19).custom_minimum_size = Vector2(250, 0)
+		_label(row, ("дружба %d, романтика %d%s" % [int(r["fr"]), int(r["ro"]), " 💍" if bool(r.get("married", false)) else ""]) if known else "не знайомі", 19).custom_minimum_size = Vector2(250, 0)
 		var inv := _btn(row, "Запросити", _invite.bind(name), 150.0, 46.0, 19)
 		inv.disabled = false
 		var vis := _btn(row, "В гості", _visit.bind(name), 120.0, 46.0, 19)

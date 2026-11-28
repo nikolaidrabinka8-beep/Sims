@@ -330,8 +330,12 @@ func _process(dt: float) -> void:
 	var dm := dm_of(dt)
 	minutes += dm
 	if dm > 0.0:
-		for s in sims:
+		for s in sims.duplicate():
 			s.decay(dm)
+			if s.preg_min > 0.0:
+				s.preg_min -= dm
+				if s.preg_min <= 0.0:
+					_birth(s)
 			if s.away:
 				s.away_left -= dm
 				if s.away_left <= 0.0:
@@ -1577,6 +1581,34 @@ func command_social(s: Sim, other: Sim, sid: String) -> void:
 	s.enqueue({"kind": "social", "id": sid, "other": other, "left": float(sd["min"])})
 
 
+func _try_pregnancy(a: Sim, b: Sim, pct: float) -> void:
+	var f: Sim = null
+	if str(a.info["gender"]) == "f" and str(b.info["gender"]) == "m":
+		f = a
+	elif str(b.info["gender"]) == "f" and str(a.info["gender"]) == "m":
+		f = b
+	toast("💞 Усамітнилися. Шанс завагітніти: %d%%" % int(pct))
+	if f == null or f.is_npc or f.preg_min > 0.0:
+		return
+	if randf() * 100.0 < pct:
+		f.preg_min = 4320.0
+		f.add_buff("Вагітна", 4.0, 4320.0)
+		toast("🤰 %s вагітна! Пологи через 3 дні" % str(f.info["name"]))
+
+
+func _birth(mom: Sim) -> void:
+	mom.preg_min = 0.0
+	var boy := randf() < 0.5
+	var names_b := ["Максим", "Данило", "Ярослав", "Тарас"]
+	var names_g := ["Софія", "Оля", "Злата", "Яна"]
+	var nm: String = (names_b if boy else names_g)[randi() % 4]
+	var info := {"name": nm, "gender": "m" if boy else "f", "skin": int(mom.info.get("skin", 0)), "hair": int(mom.info.get("hair", 1)), "style": 1, "beard": 0, "shirt": randi() % 8, "pants": 0, "head": 0, "traits": [], "asp": "", "child": true}
+	var c := _add_household_sim(info, mom.tile)
+	c.scale = Vector3(0.6, 0.6, 0.6)
+	mom.add_buff("Щаслива мама", 15.0, 2880.0)
+	toast("👶 Народилась дитина: %s!" % nm)
+
+
 func get_rel(s: Sim, name: String) -> Dictionary:
 	if not s.rel.has(name):
 		s.rel[name] = {"fr": 0, "ro": 0, "known": false}
@@ -1589,6 +1621,13 @@ func social_available(s: Sim, other: Sim, sid: String) -> bool:
 	if int(r["fr"]) < int(sd["need_fr"]):
 		return false
 	if int(r["ro"]) < int(sd["need_ro"]):
+		return false
+	var g: String = str(sd.get("gate", ""))
+	if g == "single" and (bool(r.get("married", false)) or s.info.get("spouse", "") != ""):
+		return false
+	if g == "married" and not bool(r.get("married", false)):
+		return false
+	if sd.has("preg") and (s.preg_min > 0.0 or other.preg_min > 0.0):
 		return false
 	return true
 
@@ -1667,6 +1706,15 @@ func _resolve_social(s: Sim, a: Dictionary) -> void:
 		s.add_need("fun", 8.0)
 	if sid == "tease":
 		s.add_need("fun", 10.0)
+	if ok and sid == "propose":
+		r["married"] = true
+		if not rr.is_empty():
+			rr["married"] = true
+		s.add_buff("Одружені!", 20.0, 2880.0)
+		o.add_buff("Одружені!", 20.0, 2880.0)
+		toast("💍 %s і %s тепер у шлюбі!" % [str(s.info["name"]), n])
+	if ok and sd.has("preg"):
+		_try_pregnancy(s, o, float(sd["preg"]))
 	r["fr"] = clampi(int(r["fr"]) + dfr, -100, 100)
 	r["ro"] = clampi(int(r["ro"]) + dro, 0, 100)
 	if not rr.is_empty():
