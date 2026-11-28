@@ -1381,6 +1381,8 @@ const SNAP_PREFIX := ["wardrobe", "bookshelf", "dresser", "vitrine", "nightstand
 
 
 func _snap_eligible(id: String) -> bool:
+	if Catalog.is_wall_item(id):
+		return not place_free_rot
 	if world.is_small(id) or place_free_rot:
 		return false
 	for pr in SNAP_PREFIX:
@@ -1462,7 +1464,7 @@ func _update_ghost() -> void:
 		var host: Furn = world.occ[t0]
 		y += maxf(world.surface_h(host.id), 0.0)
 		off = world.slot_pos(place_slot)
-	ghost.position = Vector3(float(place_x) + float(fp.x) / 2.0 + off.x, y + float(world.cur_lv) * World.LEVEL_H, float(place_z) + float(fp.y) / 2.0 + off.y)
+	ghost.position = Vector3(float(place_x) + float(fp.x) / 2.0 + off.x, y + float(world.cur_lv) * World.LEVEL_H, float(place_z) + float(fp.y) / 2.0 + off.y) + world.wall_offset(placing, place_rot)
 	ghost.rotation.y = float(place_rot) * PI / 2.0
 	var price := int(Catalog.info(placing)["price"])
 	var afford := place_move != null or money >= price

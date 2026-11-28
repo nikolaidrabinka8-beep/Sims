@@ -254,6 +254,10 @@ func build_ui() -> void:
 	th.set_color("font_pressed_color", "Button", Color.WHITE)
 	th.set_color("font_disabled_color", "Button", Color(1, 1, 1, 0.7))
 	th.set_color("font_color", "Label", Color("27415f"))
+	for tn in ["CheckButton", "CheckBox"]:
+		for cn in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
+			th.set_color(cn, tn, Color("27415f"))
+		th.set_color("font_disabled_color", tn, Color("8a929c"))
 	th.set_stylebox("background", "ProgressBar", _sb(Color("dbe5f2"), Color("b5c4da"), 2, 8))
 	th.set_stylebox("fill", "ProgressBar", _sb(Color("4cc65a"), Color(0, 0, 0, 0), 0, 8))
 	theme = th

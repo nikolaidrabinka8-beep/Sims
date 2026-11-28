@@ -31,6 +31,7 @@ static func windows(W: Node3D, keys: Array) -> void:
 
 
 static func finish(W: Node3D) -> void:
+	W.fix_bad_furniture()
 	W.rebuild_floors()
 	W._update_roof()
 
@@ -256,4 +257,4 @@ static func cafe(W: Node3D) -> void:
 	put(W, "plant", 4, gh - 5, 0)
 	put(W, "plant3", gw - 5, gh - 5, 0)
 	put(W, "music_5", gw - 5, 12, 0)
-	put(W, "picture_1", 18, 4, 0)
+	put(W, "picture_1", 18, 3, 0)

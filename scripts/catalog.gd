@@ -167,7 +167,9 @@ const CATEGORIES := ["Усі", "Дивани й крісла", "Ліжка", "С
 static func category(id: String) -> String:
 	if id == "stairs":
 		return "Будинок"
-	if id.begins_with("door_") or id.begins_with("curtain_"):
+	if is_wall_item(id):
+		return "Настінний декор"
+	if id.begins_with("door_"):
 		return "Двері й штори"
 	if id.begins_with("lamp") or id == "table_lamp" or id.begins_with("floorlamp"):
 		return "Освітлення"
@@ -191,9 +193,21 @@ static func category(id: String) -> String:
 static func mount_kind(id: String) -> String:
 	if id.begins_with("door_"):
 		return "door"
-	if id.begins_with("curtain_"):
-		return "curtain"
 	return ""
+
+
+## Предмети, що вішаються на стіну (картини, штори).
+static func is_wall_item(id: String) -> bool:
+	return id.begins_with("picture") or id.begins_with("curtain_")
+
+
+## Висота низу предмета над підлогою, коли він висить на стіні.
+static func wall_y(id: String) -> float:
+	if id == "curtain_4":
+		return 1.9
+	if id.begins_with("curtain_"):
+		return 0.0
+	return 0.9
 
 
 static func info(id: String) -> Dictionary:

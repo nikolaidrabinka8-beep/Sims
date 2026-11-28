@@ -698,6 +698,8 @@ func can_place(id: String, x0: int, z0: int, rot: int, ignore: Furn = null, slot
 			return false
 		if find_stairs(0) != null and find_stairs(0) != ignore:
 			return false
+	if Catalog.is_wall_item(id) and not wall_behind(x0, z0, fp, rot):
+		return false
 	if fp.x == 1 and fp.y == 1 and is_small(id):
 		var t := Vector2i(x0, z0)
 		if occ.has(t) and occ[t] != ignore:
@@ -722,7 +724,91 @@ func can_place(id: String, x0: int, z0: int, rot: int, ignore: Furn = null, slot
 	return true
 
 
+## Чи за спиною предмета (з боку, протилежного фронту) скрізь є стіна чи вікно.
+func wall_behind(x0: int, z0: int, fp: Vector2i, rot: int) -> bool:
+	var ks: Array = []
+	match rot % 4:
+		0:
+			for x in range(x0, x0 + fp.x):
+				ks.append(Vector3i(x, 0, z0))
+		2:
+			for x in range(x0, x0 + fp.x):
+				ks.append(Vector3i(x, 0, z0 + fp.y))
+		1:
+			for z in range(z0, z0 + fp.y):
+				ks.append(Vector3i(x0, 1, z))
+		_:
+			for z in range(z0, z0 + fp.y):
+				ks.append(Vector3i(x0 + fp.x, 1, z))
+	for k in ks:
+		if not edges.has(k):
+			return false
+		var t: String = edges[k]["type"]
+		if t != "wall" and t != "window":
+			return false
+	return true
+
+
+## Зсув моделі настінного предмета: упритул до стіни й на потрібній висоті.
+func wall_offset(id: String, rot: int) -> Vector3:
+	if not Catalog.is_wall_item(id):
+		return Vector3.ZERO
+	var fd := front_dir(rot)
+	var back := 0.5 - float(Catalog.info(id)["d"]) * 0.5 - 0.01
+	return Vector3(-float(fd.x) * back, Catalog.wall_y(id), -float(fd.y) * back)
+
+
+func _crosses_wall(f: Furn) -> bool:
+	for z in range(int(f.z0), int(f.z0) + int(f.nz)):
+		for x in range(int(f.x0), int(f.x0) + int(f.nx)):
+			var t := Vector2i(x, z)
+			if x + 1 < int(f.x0) + int(f.nx) and edge_blocks(t, Vector2i(x + 1, z)):
+				return true
+			if z + 1 < int(f.z0) + int(f.nz) and edge_blocks(t, Vector2i(x, z + 1)):
+				return true
+	return false
+
+
+## Переставляє меблі, що перетинають стіну (напр. ванна «крізь» стіну), на найближче вільне місце.
+func fix_bad_furniture() -> int:
+	var fixed := 0
+	for f in furn.duplicate():
+		if f.host != null or Catalog.is_wall_item(f.id) or int(f.level) != cur_lv or not _crosses_wall(f):
+			continue
+		var id: String = f.id
+		var tint: Color = f.tint
+		var rot0: int = f.rot
+		var x0: int = f.x0
+		var z0: int = f.z0
+		remove(f)
+		var done := false
+		for r in range(0, 6):
+			for dz in range(-r, r + 1):
+				for dx in range(-r, r + 1):
+					if maxi(absi(dx), absi(dz)) != r:
+						continue
+					for k in 4:
+						var rr := (rot0 + k) % 4
+						if can_place(id, x0 + dx, z0 + dz, rr):
+							place(id, x0 + dx, z0 + dz, rr, tint)
+							done = true
+							break
+					if done:
+						break
+				if done:
+					break
+			if done:
+				break
+		if done:
+			fixed += 1
+		else:
+			place(id, x0, z0, rot0, tint)
+	return fixed
+
+
 func blocking(id: String) -> bool:
+	if Catalog.is_wall_item(id):
+		return false
 	var inf: Dictionary = Catalog.info(id)
 	return float(inf["h"]) > 0.12 and not (float(inf["w"]) * float(inf["d"]) <= 0.2 and float(inf["h"]) < 0.8 and false)
 
@@ -788,7 +874,7 @@ func _position_node(f: Furn) -> void:
 	var off := Vector2.ZERO
 	if f.host != null and f.slot >= 0:
 		off = slot_pos(f.slot)
-	n.position = Vector3(float(f.x0) + float(f.nx) / 2.0 + off.x, f.y + base_h(Vector2i(f.x0, f.z0)), float(f.z0) + float(f.nz) / 2.0 + off.y)
+	n.position = Vector3(float(f.x0) + float(f.nx) / 2.0 + off.x, f.y + base_h(Vector2i(f.x0, f.z0)), float(f.z0) + float(f.nz) / 2.0 + off.y) + wall_offset(f.id, f.rot)
 	n.rotation.y = float(f.rot) * PI / 2.0
 
 
@@ -1135,6 +1221,8 @@ func from_dict(d: Dictionary) -> void:
 		_level_load(d)
 	_bind(0)
 	loading = false
+	if cur_lv == 0:
+		fix_bad_furniture()
 	for i in lvls.size():
 		_bind(i)
 		rebuild_floors()

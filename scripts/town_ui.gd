@@ -91,10 +91,12 @@ func _ready() -> void:
 	card.add_child(v)
 	name_lbl = _lbl(v, "", 30, Color("ee6c12"))
 	desc_lbl = _lbl(v, "", 21, Color("27415f"))
-	desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	desc_lbl.clip_text = true
 	desc_lbl.custom_minimum_size = Vector2(480, 0)
 	price_lbl = _lbl(v, "", 24, Color("1f9d4c"))
 	hint_lbl = _lbl(v, "", 20, Color("5d7390"))
+	hint_lbl.clip_text = true
+	hint_lbl.custom_minimum_size = Vector2(480, 0)
 	go_btn = _btn(v, "", _go, 0.0, 64.0, 26)
 	select("")
 
@@ -118,7 +120,7 @@ func select(id: String) -> void:
 		return
 	var l := Town.lot(id)
 	name_lbl.text = str(l["name"])
-	desc_lbl.text = "%s · %d×%d м. %s" % [str(Town.KIND_NAMES.get(str(l["kind"]), "")), int(l["w"]), int(l["h"]), str(l["desc"])]
+	desc_lbl.text = "%s · %d×%d м" % [str(Town.KIND_NAMES.get(str(l["kind"]), "")), int(l["w"]), int(l["h"])]
 	go_btn.visible = true
 	var here: bool = id == game.cur_lot
 	if Town.is_home(l):
@@ -140,13 +142,13 @@ func select(id: String) -> void:
 	if here:
 		hint_lbl.text = "Ви зараз тут. Можна повернутися на ділянку."
 	else:
-		hint_lbl.text = ""
+		hint_lbl.text = str(l["desc"])
 	_fit_card()
 
 
 func _fit_card() -> void:
-	card.reset_size()
-	card.position.y = size.y - card.size.y - 10.0
+	card.size = Vector2(minf(size.x - 24.0, 520.0), 10.0)
+	card.position = Vector2(12.0, size.y - card.get_combined_minimum_size().y - 10.0)
 
 
 func _go() -> void:
