@@ -30,6 +30,14 @@ func _ready() -> void:
 		_start_game(true, {"name": "Тест", "gender": "f", "skin": 1, "hair": 2, "style": 1, "beard": 0, "head": 0, "shirt": 1, "pants": 1, "traits": ["active", "neat"], "asp": "chef"})
 		return
 	_show_menu()
+	get_viewport().size_changed.connect(_on_vp)
+
+
+func _on_vp() -> void:
+	if menu_on and game == null and cur != null and not menu_busy:
+		menu_busy = true
+		_show_menu()
+		menu_busy = false
 
 
 func _sb(fill: Color, border := Color(1, 1, 1, 0.2), bw := 2, radius := 18) -> StyleBoxFlat:
@@ -43,6 +51,7 @@ func _sb(fill: Color, border := Color(1, 1, 1, 0.2), bw := 2, radius := 18) -> S
 
 
 func _clear() -> void:
+	menu_on = false
 	if cur != null:
 		cur.queue_free()
 		cur = null
@@ -101,13 +110,17 @@ func _tiny_house(parent: Node, pos: Vector2, sc: float, wall: Color, roof: Color
 	parent.add_child(win)
 
 
+var menu_on := false
+var menu_busy := false
+
+
 func _show_menu() -> void:
 	_clear()
 	layer = CanvasLayer.new()
 	add_child(layer)
 	var root := Control.new()
-	root.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	layer.add_child(root)
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.size = get_viewport().get_visible_rect().size
 	cur = null
 	var vs := root.size
@@ -140,9 +153,8 @@ func _show_menu() -> void:
 	_tiny_house(scene, Vector2(vs.x * 0.76, vs.y * 0.9), 1.1, Color("fff1c9"), Color("2fbf71"))
 	# заголовок і кнопки по центру
 	var c := CenterContainer.new()
-	c.set_anchors_preset(Control.PRESET_FULL_RECT)
-	c.size = vs
 	root.add_child(c)
+	c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 12)
 	c.add_child(v)
@@ -174,6 +186,7 @@ func _show_menu() -> void:
 	_mbtn(v, "Налаштування", _menu_settings)
 	_mbtn(v, "Про гру", _about)
 	cur = root
+	menu_on = true
 
 
 func _about() -> void:
