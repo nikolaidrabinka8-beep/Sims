@@ -24,20 +24,30 @@ func _sb(fill: Color, radius := 16, border := Color(1, 1, 1, 0.2)) -> StyleBoxFl
 	return s
 
 
+func _lp(border: Color) -> StyleBoxFlat:
+	var s := _sb(Color("f7faff"), 18, border)
+	s.set_border_width_all(3)
+	s.shadow_color = Color(0, 0, 0, 0.28)
+	s.shadow_size = 6
+	return s
+
+
 func _btn(parent: Node, text: String, cb: Callable, w: float, h: float, fs: int) -> Button:
 	var b := Button.new()
 	b.text = text
 	b.custom_minimum_size = Vector2(w * 0.8, h * 0.8)
 	b.focus_mode = Control.FOCUS_NONE
+	for cn in ["font_color", "font_hover_color", "font_pressed_color", "font_disabled_color"]:
+		b.add_theme_color_override(cn, Color.WHITE)
 	b.add_theme_font_size_override("font_size", int(float(fs) * 0.8))
 	b.pressed.connect(cb)
 	for st in ["normal", "hover", "pressed", "disabled"]:
-		var c := Color("2f4a6a")
+		var c := Color("3d9bff")
 		if st == "pressed":
-			c = Color("4a6a94")
+			c = Color("78bbff")
 		elif st == "disabled":
-			c = Color("23303f")
-		b.add_theme_stylebox_override(st, _sb(c, 14, Color(1, 1, 1, 0.2)))
+			c = Color("aab4c4")
+		b.add_theme_stylebox_override(st, _sb(c, 14, Color("1f6fd0")))
 	parent.add_child(b)
 	return b
 
@@ -59,32 +69,32 @@ func _ready() -> void:
 	var vs := size
 	# верхня смуга
 	var top := PanelContainer.new()
-	top.add_theme_stylebox_override("panel", _sb(Color(0.1, 0.13, 0.18, 0.86), 16))
+	top.add_theme_stylebox_override("panel", _lp(Color("4fb3ff")))
 	top.position = Vector2(12, 8)
 	top.size = Vector2(vs.x - 24.0, 10.0)
 	add_child(top)
 	var hb := HBoxContainer.new()
 	hb.add_theme_constant_override("separation", 14)
 	top.add_child(hb)
-	var t := _lbl(hb, "Карта міста «Тихе життя»", 26, Color("ffe9a8"))
+	var t := _lbl(hb, "Карта міста «Тихе життя»", 26, Color("ee6c12"))
 	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	money_lbl = _lbl(hb, "", 26, Color("9fe39a"))
+	money_lbl = _lbl(hb, "", 26, Color("1f9d4c"))
 	_btn(hb, "Назад", _back, 140.0, 52.0, 24)
 	# картка ділянки
 	card = PanelContainer.new()
-	card.add_theme_stylebox_override("panel", _sb(Color(0.1, 0.13, 0.18, 0.92), 18))
+	card.add_theme_stylebox_override("panel", _lp(Color("ff9f43")))
 	card.size = Vector2(minf(vs.x - 24.0, 520.0), 10.0)
 	card.position = Vector2(12, vs.y - 172.0)
 	add_child(card)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 6)
 	card.add_child(v)
-	name_lbl = _lbl(v, "", 30, Color("ffe9a8"))
-	desc_lbl = _lbl(v, "", 21, Color("dfe6f0"))
+	name_lbl = _lbl(v, "", 30, Color("ee6c12"))
+	desc_lbl = _lbl(v, "", 21, Color("27415f"))
 	desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	desc_lbl.custom_minimum_size = Vector2(480, 0)
-	price_lbl = _lbl(v, "", 24, Color("9fe39a"))
-	hint_lbl = _lbl(v, "", 20, Color("9aa6b8"))
+	price_lbl = _lbl(v, "", 24, Color("1f9d4c"))
+	hint_lbl = _lbl(v, "", 20, Color("5d7390"))
 	go_btn = _btn(v, "", _go, 0.0, 64.0, 26)
 	select("")
 

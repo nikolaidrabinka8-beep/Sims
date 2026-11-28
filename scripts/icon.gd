@@ -108,5 +108,35 @@ func _draw() -> void:
 		"undo":
 			draw_arc(c + Vector2(0.4, 0.4) * u, 3.0 * u, PI, TAU + 1.2, 16, fg, w, true)
 			draw_colored_polygon(PackedVector2Array([c + Vector2(-3.6, -0.4) * u, c + Vector2(-1.0, -0.4) * u, c + Vector2(-2.6, -3.0) * u]), fg)
+		"house":
+			draw_colored_polygon(PackedVector2Array([c + Vector2(0, -4.0) * u, c + Vector2(4.2, -0.2) * u, c + Vector2(-4.2, -0.2) * u]), fg)
+			draw_rect(Rect2(c + Vector2(-3.0, -0.2) * u, Vector2(6.0, 4.0) * u), fg)
+			draw_rect(Rect2(c + Vector2(-0.8, 1.4) * u, Vector2(1.6, 2.4) * u), bg if bg.a > 0.5 else Color("3d9bff"))
+		"hammer":
+			_line(c + Vector2(-3.4, 3.6) * u, c + Vector2(1.0, -1.0) * u, w * 1.1)
+			draw_rect(Rect2(c + Vector2(-0.6, -3.6) * u, Vector2(4.6, 2.4) * u), fg)
+		"bag":
+			draw_rect(Rect2(c + Vector2(-3.4, -1.4) * u, Vector2(6.8, 5.2) * u), fg)
+			draw_arc(c + Vector2(0, -1.4) * u, 1.9 * u, PI, TAU, 10, fg, w * 0.8, true)
+		"pin":
+			draw_circle(c + Vector2(0, -1.0) * u, 2.8 * u, fg)
+			draw_colored_polygon(PackedVector2Array([c + Vector2(-2.3, 0.4) * u, c + Vector2(2.3, 0.4) * u, c + Vector2(0, 4.0) * u]), fg)
+		"menu":
+			for k in 3:
+				_line(c + Vector2(-3.2, -2.6 + 2.6 * float(k)) * u, c + Vector2(3.2, -2.6 + 2.6 * float(k)) * u, w)
+		"person":
+			draw_circle(c + Vector2(0, -2.0) * u, 1.9 * u, fg)
+			draw_arc(c + Vector2(0, 4.2) * u, 3.8 * u, PI, TAU, 12, fg, w * 1.4, true)
+		"people":
+			draw_circle(c + Vector2(-1.8, -1.8) * u, 1.6 * u, fg)
+			draw_circle(c + Vector2(2.2, -1.4) * u, 1.4 * u, Color(fg.r, fg.g, fg.b, 0.75))
+			draw_arc(c + Vector2(-1.8, 4.0) * u, 3.0 * u, PI, TAU, 10, fg, w * 1.3, true)
+			draw_arc(c + Vector2(2.4, 4.0) * u, 2.4 * u, PI, TAU, 10, Color(fg.r, fg.g, fg.b, 0.75), w * 1.2, true)
+		"briefcase":
+			draw_rect(Rect2(c + Vector2(-3.8, -1.8) * u, Vector2(7.6, 5.4) * u), fg)
+			draw_arc(c + Vector2(0, -1.8) * u, 1.6 * u, PI, TAU, 10, fg, w * 0.8, true)
+		"plus":
+			_line(c + Vector2(-3.0, 0) * u, c + Vector2(3.0, 0) * u, w * 1.2)
+			_line(c + Vector2(0, -3.0) * u, c + Vector2(0, 3.0) * u, w * 1.2)
 		_:
 			draw_circle(c, 2.0 * u, fg)

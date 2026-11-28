@@ -19,6 +19,10 @@ var port_sig := ""
 var status_label: Label
 var build_bar: VBoxContainer
 var build_panel: Control
+var btn_cols: Dictionary = {}
+const MODE_COL := {"live": "35c759", "build": "ff9f43", "buy": "ff5fa2"}
+const MODE_ICON := {"live": "house", "build": "hammer", "buy": "bag"}
+const TOOL_COL := {"hand": "5a8cff", "room": "ff7a3d", "wall": "c9824a", "floor": "2fbf71", "door": "a0623a", "window": "3fb8ff", "arch": "9b6bff", "paint": "ff5fa2", "erase": "ff4d4d", "undo": "6b7280"}
 var bubble_layer: Control
 var bubbles: Array = []
 var bubble_sig := ""
@@ -70,6 +74,14 @@ func _sb(fill: Color, border := Color(0, 0, 0, 0), bw := 0, radius := 12) -> Sty
 	return s
 
 
+func _light_panel(radius := 18, border := Color("4fb3ff"), bw := 3) -> StyleBoxFlat:
+	var s := _sb(Color("f7faff"), border, bw, radius)
+	s.shadow_color = Color(0, 0, 0, 0.28)
+	s.shadow_size = 6
+	s.shadow_offset = Vector2(0, 3)
+	return s
+
+
 func _label(parent: Node, text: String, size := 22) -> Label:
 	var l := Label.new()
 	l.text = text
@@ -79,10 +91,14 @@ func _label(parent: Node, text: String, size := 22) -> Label:
 
 
 func _style_btn(b: Button, fill: Color, border: Color, bw: int, radius: int) -> void:
-	b.add_theme_stylebox_override("normal", _sb(fill, border, bw, radius))
+	var n := _sb(fill, border, bw, radius)
+	n.shadow_color = Color(0, 0, 0, 0.25)
+	n.shadow_size = 3
+	n.shadow_offset = Vector2(0, 2)
+	b.add_theme_stylebox_override("normal", n)
 	b.add_theme_stylebox_override("hover", _sb(fill.lightened(0.1), border, bw, radius))
 	b.add_theme_stylebox_override("pressed", _sb(fill.lightened(0.25), Color.WHITE, bw, radius))
-	b.add_theme_stylebox_override("disabled", _sb(fill.darkened(0.45), border, bw, radius))
+	b.add_theme_stylebox_override("disabled", _sb(fill.lerp(Color("aab4c4"), 0.65), border, bw, radius))
 
 
 func _btn(parent: Node, text: String, cb: Callable, w := 0.0, h := 54.0, fs := 22) -> Button:
@@ -92,15 +108,43 @@ func _btn(parent: Node, text: String, cb: Callable, w := 0.0, h := 54.0, fs := 2
 	b.focus_mode = Control.FOCUS_NONE
 	b.add_theme_font_size_override("font_size", maxi(int(float(fs) * UI), 12))
 	b.pressed.connect(cb)
-	_style_btn(b, Color("2f4a6a"), Color(1, 1, 1, 0.18), 2, 14)
+	_style_btn(b, Color("3d9bff"), Color("1f6fd0"), 3, 16)
 	parent.add_child(b)
+	return b
+
+
+func _btn_icon(parent: Node, kind: String, text: String, cb: Callable, w: float, h2: float, fs: int, col: Color) -> Button:
+	var b := Button.new()
+	b.custom_minimum_size = Vector2(w * UI, h2 * UI)
+	b.focus_mode = Control.FOCUS_NONE
+	b.pressed.connect(cb)
+	_style_btn(b, col, col.darkened(0.3), 3, 16)
+	parent.add_child(b)
+	var row := HBoxContainer.new()
+	row.set_anchors_preset(Control.PRESET_FULL_RECT)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 5)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(row)
+	var ic := Icon.make(kind, 24.0, Color(1, 1, 1, 0.0), Color.WHITE, false)
+	ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(ic)
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_size_override("font_size", maxi(int(float(fs) * UI), 12))
+	l.add_theme_color_override("font_color", Color.WHITE)
+	l.add_theme_color_override("font_outline_color", col.darkened(0.45))
+	l.add_theme_constant_override("outline_size", 4)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(l)
+	btn_cols[b] = col
 	return b
 
 
 func _chip(parent: Node, text: String, cb: Callable, on: bool) -> Button:
 	var b := _btn(parent, text, cb, 0.0, 44.0, 19)
-	_style_btn(b, Color("ff9f43") if on else Color("303851"), Color("0c0f18"), 2, 20)
-	var fc := Color("1b1b1b") if on else Color.WHITE
+	_style_btn(b, Color("ff9f43") if on else Color("e3eeff"), Color("d9782a") if on else Color("9bb8e8"), 3, 20)
+	var fc := Color("ffffff") if on else Color("27415f")
 	b.add_theme_color_override("font_color", fc)
 	b.add_theme_color_override("font_hover_color", fc)
 	b.add_theme_color_override("font_pressed_color", fc)
@@ -119,7 +163,7 @@ func _swatch(parent: Node, c: Color, cb: Callable, on: bool, sz := 46.0) -> Butt
 
 func _panel(parent: Node, alpha := 0.78) -> VBoxContainer:
 	var pc := PanelContainer.new()
-	pc.add_theme_stylebox_override("panel", _sb(Color(0.12, 0.14, 0.18, alpha), Color(1, 1, 1, 0.12), 1, 18))
+	pc.add_theme_stylebox_override("panel", _light_panel(18))
 	parent.add_child(pc)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 6)
@@ -205,8 +249,13 @@ func build_ui() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var th := Theme.new()
 	th.default_font_size = 18
-	th.set_color("font_color", "Button", Color("eef2f7"))
-	th.set_color("font_disabled_color", "Button", Color(1, 1, 1, 0.45))
+	th.set_color("font_color", "Button", Color.WHITE)
+	th.set_color("font_hover_color", "Button", Color.WHITE)
+	th.set_color("font_pressed_color", "Button", Color.WHITE)
+	th.set_color("font_disabled_color", "Button", Color(1, 1, 1, 0.7))
+	th.set_color("font_color", "Label", Color("27415f"))
+	th.set_stylebox("background", "ProgressBar", _sb(Color("dbe5f2"), Color("b5c4da"), 2, 8))
+	th.set_stylebox("fill", "ProgressBar", _sb(Color("4cc65a"), Color(0, 0, 0, 0), 0, 8))
 	theme = th
 	# ---- верхній шар: праворуч режими, зверху по центру — поточна дія
 	var tr_root := VBoxContainer.new()
@@ -222,10 +271,10 @@ func build_ui() -> void:
 	mrow.add_theme_constant_override("separation", 6)
 	tr_root.add_child(mrow)
 	for m in [["live", "Жити"], ["build", "Будувати"], ["buy", "Купити"]]:
-		var mb := _btn(mrow, str(m[1]), _on_mode.bind(str(m[0])), 112.0, 50.0, 20)
+		var mb := _btn_icon(mrow, str(MODE_ICON[m[0]]), str(m[1]), _on_mode.bind(str(m[0])), 124.0, 50.0, 20, Color(str(MODE_COL[m[0]])))
 		mode_btns[m[0]] = mb
-	_btn(mrow, "Місто", _open_town, 90.0, 50.0, 20)
-	_btn(mrow, "Меню", _open_menu, 90.0, 50.0, 20)
+	_btn_icon(mrow, "pin", "Місто", _open_town, 104.0, 50.0, 20, Color("3d9bff"))
+	_btn_icon(mrow, "menu", "Меню", _open_menu, 100.0, 50.0, 20, Color("9b6bff"))
 	var tr := HBoxContainer.new()
 	tr.alignment = BoxContainer.ALIGNMENT_END
 	tr.add_theme_constant_override("separation", 6)
@@ -286,18 +335,19 @@ func build_ui() -> void:
 		wish_labels.append(wl)
 		wish_boxes.append(wp)
 	mood_label = _label(live_left, "", 18)
-	mood_label.add_theme_color_override("font_outline_color", Color.BLACK)
+	mood_label.add_theme_color_override("font_color", Color.WHITE)
+	mood_label.add_theme_color_override("font_outline_color", Color("1b2f4a"))
 	mood_label.add_theme_constant_override("outline_size", 6)
 	port_box = HBoxContainer.new()
 	port_box.add_theme_constant_override("separation", 6)
 	port_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	live_left.add_child(port_box)
 	var mpan := PanelContainer.new()
-	mpan.add_theme_stylebox_override("panel", _sb(Color(0.09, 0.1, 0.13, 0.92), Color(1, 1, 1, 0.12), 1, 12))
+	mpan.add_theme_stylebox_override("panel", _sb(Color("2fbf71"), Color("1c8f55"), 3, 14))
 	mpan.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	live_left.add_child(mpan)
 	money_label = _label(mpan, "", 24)
-	money_label.add_theme_color_override("font_color", Color("e8f0ff"))
+	money_label.add_theme_color_override("font_color", Color.WHITE)
 	# ---- право-низ: потреби (2 колонки), під ними — меню особи
 	live_right = VBoxContainer.new()
 	live_right.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
@@ -342,9 +392,9 @@ func build_ui() -> void:
 	bl.alignment = BoxContainer.ALIGNMENT_END
 	bl.add_theme_constant_override("separation", 6)
 	live_right.add_child(bl)
-	_btn(bl, "Особа", show_sim_info, 90.0, 44.0, 18)
-	_btn(bl, "Робота", show_career, 90.0, 44.0, 18)
-	_btn(bl, "Сусіди", show_neighbors, 90.0, 44.0, 18)
+	_btn_icon(bl, "person", "Особа", show_sim_info, 104.0, 46.0, 18, Color("ff5fa2"))
+	_btn_icon(bl, "briefcase", "Робота", show_career, 108.0, 46.0, 18, Color("ff9f43"))
+	_btn_icon(bl, "people", "Сусіди", show_neighbors, 108.0, 46.0, 18, Color("17b8a6"))
 	# ---- низ по центру: дата, час, швидкість
 	var tc := CenterContainer.new()
 	tc.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
@@ -358,7 +408,8 @@ func build_ui() -> void:
 	tc.add_child(time_box)
 	time_label = _label(time_box, "", 18)
 	time_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	time_label.add_theme_color_override("font_outline_color", Color.BLACK)
+	time_label.add_theme_color_override("font_color", Color.WHITE)
+	time_label.add_theme_color_override("font_outline_color", Color("1b2f4a"))
 	time_label.add_theme_constant_override("outline_size", 6)
 	var ppill := PanelContainer.new()
 	ppill.add_theme_stylebox_override("panel", _sb(Color(0.96, 0.97, 0.98, 0.95), Color(0.72, 0.76, 0.82, 1), 2, 22))
@@ -385,7 +436,7 @@ func build_ui() -> void:
 	bcc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bc.add_child(bcc)
 	var bpan := PanelContainer.new()
-	bpan.add_theme_stylebox_override("panel", _sb(Color(0.1, 0.12, 0.16, 0.9), Color(1, 1, 1, 0.15), 1, 16))
+	bpan.add_theme_stylebox_override("panel", _light_panel(18, Color("ff9f43"), 3))
 	bcc.add_child(bpan)
 	build_panel = bpan
 	build_bar = VBoxContainer.new()
@@ -395,7 +446,7 @@ func build_ui() -> void:
 	opts_row.add_theme_constant_override("h_separation", 8)
 	build_bar.add_child(opts_row)
 	cost_label = _label(build_bar, "", 18)
-	cost_label.add_theme_color_override("font_outline_color", Color.BLACK)
+	cost_label.add_theme_color_override("font_color", Color("27415f"))
 	cost_label.add_theme_constant_override("outline_size", 6)
 	cost_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	tools_row = HBoxContainer.new()
@@ -421,7 +472,8 @@ func build_ui() -> void:
 	var ok := _btn(place_bar, "Поставити", _on_place_ok, 200.0, 64.0, 24)
 	_style_btn(ok, Color("2f8f4a"), Color(1, 1, 1, 0.3), 2, 14)
 	place_price = _label(place_bar, "", 24)
-	place_price.add_theme_color_override("font_outline_color", Color.BLACK)
+	place_price.add_theme_color_override("font_color", Color.WHITE)
+	place_price.add_theme_color_override("font_outline_color", Color("1b2f4a"))
 	place_price.add_theme_constant_override("outline_size", 8)
 	_btn(place_bar, "Готово", _on_place_cancel, 150.0, 64.0, 24)
 	place_bar.visible = false
@@ -435,7 +487,7 @@ func build_ui() -> void:
 	add_child(toast_box)
 	# спливаюче меню
 	popup = PanelContainer.new()
-	popup.add_theme_stylebox_override("panel", _sb(Color(0.12, 0.14, 0.18, 0.94), Color(1, 1, 1, 0.2), 2, 18))
+	popup.add_theme_stylebox_override("panel", _light_panel(18))
 	popup.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	popup.visible = false
 	var pl := VBoxContainer.new()
@@ -568,8 +620,8 @@ func set_fps(v: int) -> void:
 	if fps_label == null:
 		fps_label = _label(self, "", 20)
 		fps_label.position = Vector2(14, 690)
-		fps_label.add_theme_color_override("font_color", Color("9be39b"))
-		fps_label.add_theme_color_override("font_outline_color", Color.BLACK)
+		fps_label.add_theme_color_override("font_color", Color("1f9d4c"))
+		fps_label.add_theme_color_override("font_outline_color", Color("1b2f4a"))
 		fps_label.add_theme_constant_override("outline_size", 6)
 	fps_label.visible = true
 	fps_label.text = "FPS %d" % v
@@ -582,7 +634,7 @@ func toast(t: String) -> void:
 		toast_box.get_child(0).queue_free()
 		toast_box.remove_child(toast_box.get_child(0))
 	var pc := PanelContainer.new()
-	pc.add_theme_stylebox_override("panel", _sb(Color(0.1, 0.12, 0.16, 0.88), Color(1, 1, 1, 0.2), 1, 16))
+	pc.add_theme_stylebox_override("panel", _light_panel(16, Color("ffb84a"), 3))
 	pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pc.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	toast_box.add_child(pc)
@@ -637,8 +689,9 @@ func _on_cancel() -> void:
 func on_mode(m: String) -> void:
 	for k in mode_btns:
 		var on: bool = (k == m)
-		_style_btn(mode_btns[k], Color("ff9f43") if on else Color("2f4a6a"), Color(1, 1, 1, 0.18), 2, 14)
-		mode_btns[k].add_theme_color_override("font_color", Color("1b1b1b") if on else Color("eef2f7"))
+		var bc: Color = btn_cols.get(mode_btns[k], Color("3d9bff"))
+		var fillc: Color = bc if on else bc.lerp(Color("c9d3e3"), 0.5)
+		_style_btn(mode_btns[k], fillc, Color.WHITE if on else bc.darkened(0.15), 4 if on else 2, 16)
 	build_panel.visible = m == "build"
 	buy_bar.visible = m == "buy"
 	live_left.visible = m == "live"
@@ -708,8 +761,8 @@ func _tool_btn(parent: Node, kind: String, text: String, on: bool, cb: Callable,
 	b.focus_mode = Control.FOCUS_NONE
 	b.pressed.connect(cb)
 	b.disabled = disabled
-	var fill := Color("ff9f43") if on else Color("2c3a52")
-	_style_btn(b, fill, Color(1, 1, 1, 0.2), 2, 12)
+	var tc := Color(str(TOOL_COL.get(kind, "3d9bff")))
+	_style_btn(b, Color("ffe6bf") if on else Color("eef4ff"), Color("ff9f43") if on else Color("b5c9ea"), 3, 12)
 	parent.add_child(b)
 	var v := VBoxContainer.new()
 	v.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -720,11 +773,11 @@ func _tool_btn(parent: Node, kind: String, text: String, on: bool, cb: Callable,
 	var cc := CenterContainer.new()
 	cc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(cc)
-	cc.add_child(Icon.make(kind, 26.0, Color("1b2434") if not on else Color("fff0d8"), Color("eef2f7") if not on else Color("1b1b1b"), false))
+	cc.add_child(Icon.make(kind, 28.0, tc, Color.WHITE, true))
 	var l := Label.new()
 	l.text = text
 	l.add_theme_font_size_override("font_size", 12)
-	l.add_theme_color_override("font_color", Color("1b1b1b") if on else Color("dfe6f0"))
+	l.add_theme_color_override("font_color", Color("27415f"))
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(l)
@@ -865,7 +918,7 @@ func _popup_clear(title: String) -> void:
 		c.queue_free()
 		popup_body.remove_child(c)
 	var l := _label(popup_body, title, 22)
-	l.add_theme_color_override("font_color", Color("ff9f43"))
+	l.add_theme_color_override("font_color", Color("ee6c12"))
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	popup.visible = true
 
@@ -990,7 +1043,7 @@ func _open_modal(title: String, tablet := false, show_close := true) -> VBoxCont
 	modal.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(modal)
 	var dim := ColorRect.new()
-	dim.color = Color(0.02, 0.03, 0.05, 0.62)
+	dim.color = Color(0.1, 0.2, 0.35, 0.5)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	dim.mouse_filter = Control.MOUSE_FILTER_STOP
 	modal.add_child(dim)
@@ -1001,9 +1054,9 @@ func _open_modal(title: String, tablet := false, show_close := true) -> VBoxCont
 	var panel := PanelContainer.new()
 	center.add_child(panel)
 	if tablet:
-		panel.add_theme_stylebox_override("panel", _sb(Color("20263a"), Color("0c0f18"), 12, 34))
+		panel.add_theme_stylebox_override("panel", _light_panel(30, Color("4fb3ff"), 5))
 	else:
-		panel.add_theme_stylebox_override("panel", _sb(Color("1c2230"), Color(1, 1, 1, 0.2), 2, 22))
+		panel.add_theme_stylebox_override("panel", _light_panel(26, Color("4fb3ff"), 5))
 	var mg := MarginContainer.new()
 	for side in ["left", "right", "top", "bottom"]:
 		mg.add_theme_constant_override("margin_" + side, 22)
@@ -1012,7 +1065,7 @@ func _open_modal(title: String, tablet := false, show_close := true) -> VBoxCont
 	v.add_theme_constant_override("separation", 10)
 	mg.add_child(v)
 	var t := _label(v, title, 32)
-	t.add_theme_color_override("font_color", Color("ff9f43"))
+	t.add_theme_color_override("font_color", Color("ee6c12"))
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var sc := ScrollContainer.new()
 	sc.custom_minimum_size = Vector2(1060, 410) if tablet else Vector2(840, 360)
@@ -1044,8 +1097,8 @@ func _bar(parent: Node, v: float, mx: float, col: Color, w := 260.0) -> Progress
 	pb.min_value = 0
 	pb.max_value = mx
 	pb.value = v
-	pb.add_theme_stylebox_override("background", _sb(Color(0, 0, 0, 0.5), Color(0, 0, 0, 0), 0, 6))
-	pb.add_theme_stylebox_override("fill", _sb(col, Color(0, 0, 0, 0), 0, 6))
+	pb.add_theme_stylebox_override("background", _sb(Color("dbe5f2"), Color("b5c4da"), 2, 8))
+	pb.add_theme_stylebox_override("fill", _sb(col, Color(0, 0, 0, 0), 0, 8))
 	parent.add_child(pb)
 	return pb
 
@@ -1080,8 +1133,8 @@ func show_sim_info() -> void:
 		_label(row, "Мрія: %s — %s" % [str(ad["name"]), str(ad["desc"])], 20)
 		_bar(body, float(mini(int(p[0]), int(p[1]))), float(p[1]), Color("ff9f43"), 500.0)
 		if s.aspiration_done:
-			_label(body, "Мрію здійснено!", 20).add_theme_color_override("font_color", Color("9be39b"))
-	_label(body, "Навички", 26).add_theme_color_override("font_color", Color("ff9f43"))
+			_label(body, "Мрію здійснено!", 20).add_theme_color_override("font_color", Color("1f9d4c"))
+	_label(body, "Навички", 26).add_theme_color_override("font_color", Color("ee6c12"))
 	for k in Data.SKILLS:
 		var row2 := HBoxContainer.new()
 		row2.add_theme_constant_override("separation", 12)
@@ -1090,7 +1143,7 @@ func show_sim_info() -> void:
 		nl.custom_minimum_size = Vector2(300, 0)
 		var lv: int = s.level(str(k))
 		_bar(row2, float(s.skill_xp[k]), Data.xp_needed(lv), Color("4aa8e8"), 360.0)
-	_label(body, "Потреби", 26).add_theme_color_override("font_color", Color("ff9f43"))
+	_label(body, "Потреби", 26).add_theme_color_override("font_color", Color("ee6c12"))
 	for n in Data.NEEDS:
 		var row3 := HBoxContainer.new()
 		row3.add_theme_constant_override("separation", 12)
@@ -1157,12 +1210,12 @@ func show_career() -> void:
 	if lv < levels.size() - 1:
 		var nx: Dictionary = levels[lv + 1]
 		_label(body, "Наступна посада: %s — потрібен %d рівень навички «%s» (у вас %d)" % [str(nx["t"]), int(nx["req"]), str(Data.SKILLS[str(cd2["skill"])]), s.level(str(cd2["skill"]))], 19)
-	_label(body, "Завдання на сьогодні", 26).add_theme_color_override("font_color", Color("ff9f43"))
+	_label(body, "Завдання на сьогодні", 26).add_theme_color_override("font_color", Color("ee6c12"))
 	for t in (s.career["tasks"] as Array):
 		var done: bool = int(t["prog"]) >= int(t["need"])
 		var tl := _label(body, "%s  %d/%d" % [str(t["text"]), mini(int(t["prog"]), int(t["need"])), int(t["need"])], 21)
 		if done:
-			tl.add_theme_color_override("font_color", Color("9be39b"))
+			tl.add_theme_color_override("font_color", Color("1f9d4c"))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	body.add_child(row)
@@ -1218,7 +1271,7 @@ func show_neighbors() -> void:
 	pb.disabled = int(game.money) < 150
 	_label(prow, "Гості підвищують настрій і спілкування", 18)
 	if game.sims.size() > 1:
-		_label(body, "Родина", 26).add_theme_color_override("font_color", Color("ff9f43"))
+		_label(body, "Родина", 26).add_theme_color_override("font_color", Color("ee6c12"))
 		for o in game.sims:
 			if o == s:
 				continue
@@ -1366,7 +1419,7 @@ func open_shop() -> void:
 	row.add_theme_constant_override("separation", 10)
 	body.add_child(row)
 	var money := _label(row, "Гроші: §%d" % int(game.money), 26)
-	money.add_theme_color_override("font_color", Color("9be39b"))
+	money.add_theme_color_override("font_color", Color("1f9d4c"))
 	var flow := HFlowContainer.new()
 	flow.add_theme_constant_override("h_separation", 8)
 	flow.add_theme_constant_override("v_separation", 8)
@@ -1399,7 +1452,7 @@ func _shop_card(parent: Node, id: String) -> void:
 	b.focus_mode = Control.FOCUS_NONE
 	b.pressed.connect(_buy.bind(id))
 	b.disabled = int(game.money) < int(inf["price"])
-	_style_btn(b, Color("2b3249"), Color("0c0f18"), 2, 20)
+	_style_btn(b, Color("ffffff"), Color("4fb3ff"), 3, 20)
 	parent.add_child(b)
 	var v := VBoxContainer.new()
 	v.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -1432,7 +1485,7 @@ func _shop_card(parent: Node, id: String) -> void:
 	nm.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var pr := _label(v, "§%d" % int(inf["price"]), 24)
 	pr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	pr.add_theme_color_override("font_color", Color("9be39b"))
+	pr.add_theme_color_override("font_color", Color("1f9d4c"))
 	pr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
