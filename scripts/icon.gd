@@ -108,6 +108,20 @@ func _draw() -> void:
 		"undo":
 			draw_arc(c + Vector2(0.4, 0.4) * u, 3.0 * u, PI, TAU + 1.2, 16, fg, w, true)
 			draw_colored_polygon(PackedVector2Array([c + Vector2(-3.6, -0.4) * u, c + Vector2(-1.0, -0.4) * u, c + Vector2(-2.6, -3.0) * u]), fg)
+		"play":
+			draw_colored_polygon(PackedVector2Array([c + Vector2(-2.6, -3.8) * u, c + Vector2(3.8, 0) * u, c + Vector2(-2.6, 3.8) * u]), fg)
+		"dots":
+			for dx in [-3.0, 0.0, 3.0]:
+				draw_circle(c + Vector2(dx, 0) * u, 1.1 * u, fg)
+		"plumbob":
+			var top := c + Vector2(0, -4.6) * u
+			var bot := c + Vector2(0, 4.6) * u
+			var lf := c + Vector2(-2.8, 0) * u
+			var rt := c + Vector2(2.8, 0) * u
+			draw_colored_polygon(PackedVector2Array([top, lf, c + Vector2(0, 0.6) * u]), Color("7be04a"))
+			draw_colored_polygon(PackedVector2Array([top, rt, c + Vector2(0, 0.6) * u]), Color("4cbf2a"))
+			draw_colored_polygon(PackedVector2Array([bot, lf, c + Vector2(0, 0.6) * u]), Color("3fae25"))
+			draw_colored_polygon(PackedVector2Array([bot, rt, c + Vector2(0, 0.6) * u]), Color("2e9418"))
 		"house":
 			draw_colored_polygon(PackedVector2Array([c + Vector2(0, -4.0) * u, c + Vector2(4.2, -0.2) * u, c + Vector2(-4.2, -0.2) * u]), fg)
 			draw_rect(Rect2(c + Vector2(-3.0, -0.2) * u, Vector2(6.0, 4.0) * u), fg)

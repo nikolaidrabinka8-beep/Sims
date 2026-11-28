@@ -3,6 +3,7 @@ extends Node
 
 const Data = preload("res://scripts/data.gd")
 const Game = preload("res://scripts/game.gd")
+const Icon = preload("res://scripts/icon.gd")
 const Cas = preload("res://scripts/cas.gd")
 const Town = preload("res://scripts/town.gd")
 const SettingsScript = preload("res://scripts/settings.gd")
@@ -62,32 +63,228 @@ func _show_menu() -> void:
 	layer.add_child(root)
 	root.size = get_viewport().get_visible_rect().size
 	cur = null
+	var vs := root.size
+	var side_w := 300.0
 	var bg := ColorRect.new()
-	bg.color = Color("2f7fe0")
+	bg.color = Color("dff6ff")
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.add_child(bg)
-	var c := CenterContainer.new()
-	c.set_anchors_preset(Control.PRESET_FULL_RECT)
-	root.add_child(c)
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 14)
-	c.add_child(v)
-	var t := Label.new()
-	t.text = "Тихе життя"
-	t.add_theme_font_size_override("font_size", 72)
-	t.add_theme_color_override("font_color", Color("ffd25a"))
-	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(t)
-	var sub := Label.new()
-	sub.text = "Симулятор життя: створюй, будуй, живи"
-	sub.add_theme_font_size_override("font_size", 24)
-	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(sub)
-	_mbtn(v, "Нова гра", _new.bind("town"))
-	var cont := _mbtn(v, "Продовжити", _continue)
+	# ---- ліва частина: вкладки й «новини»
+	var left := VBoxContainer.new()
+	left.position = Vector2(14, 8)
+	left.size = Vector2(vs.x - side_w - 28.0, vs.y - 16.0)
+	left.add_theme_constant_override("separation", 10)
+	root.add_child(left)
+	var tabs := HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", 22)
+	left.add_child(tabs)
+	for tb in ["МІЙ ДІМ", "НАБОРИ", "ДОПОВНЕННЯ"]:
+		var tl := Label.new()
+		tl.text = tb
+		tl.add_theme_font_size_override("font_size", 22)
+		tl.add_theme_color_override("font_color", Color("1f6fd0") if tb == "МІЙ ДІМ" else Color("5d8fc8"))
+		tabs.add_child(tl)
+	var r1 := HBoxContainer.new()
+	r1.add_theme_constant_override("separation", 12)
+	r1.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	left.add_child(r1)
+	_news(r1, "house", Color("19c3f0"), "Тихе місто", "10 ділянок вздовж вулиці: будинки, парк, магазин, спортзал, кафе", false)
+	_news(r1, "hammer", Color("2aa8ff"), "Будуй як у Sims", "Стіни, підлога, дах, двері, вікна, меблі. Тягни камеру двома пальцями", false)
+	_news(left, "people", Color("41cdf5"), "Живі люди", "Спілкування, дружба, романтика, кар'єра, навички й мрії. Запрошуй гостей та влаштовуй вечірки", true)
+	var more := Label.new()
+	more.text = "Що ще цікавого"
+	more.add_theme_font_size_override("font_size", 20)
+	more.add_theme_color_override("font_color", Color("27415f"))
+	left.add_child(more)
+	var tips := HBoxContainer.new()
+	tips.add_theme_constant_override("separation", 12)
+	left.add_child(tips)
+	for tp in [["bag", "Купуй меблі в магазині", "ff5fa2"], ["pin", "Гуляй по карті міста", "3d9bff"], ["briefcase", "Обери кар'єру", "ff9f43"]]:
+		var pc := PanelContainer.new()
+		pc.add_theme_stylebox_override("panel", _sb(Color.WHITE, Color("bfe3f5"), 2, 12))
+		pc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tips.add_child(pc)
+		var hb := HBoxContainer.new()
+		hb.add_theme_constant_override("separation", 10)
+		pc.add_child(hb)
+		hb.add_child(Icon.make(str(tp[0]), 40.0, Color(str(tp[2]))))
+		var tl2 := Label.new()
+		tl2.text = str(tp[1])
+		tl2.add_theme_font_size_override("font_size", 18)
+		tl2.add_theme_color_override("font_color", Color("27415f"))
+		tl2.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		hb.add_child(tl2)
+	# ---- права панель
+	var side := ColorRect.new()
+	side.color = Color("2fb4ff")
+	side.position = Vector2(vs.x - side_w, 0)
+	side.size = Vector2(side_w, vs.y)
+	root.add_child(side)
+	var sv := VBoxContainer.new()
+	sv.position = Vector2(vs.x - side_w + 24.0, 12.0)
+	sv.size = Vector2(side_w - 48.0, vs.y - 24.0)
+	sv.add_theme_constant_override("separation", 12)
+	root.add_child(sv)
+	var logo := HBoxContainer.new()
+	logo.alignment = BoxContainer.ALIGNMENT_CENTER
+	logo.add_theme_constant_override("separation", 6)
+	sv.add_child(logo)
+	logo.add_child(Icon.make("plumbob", 44.0, Color(0, 0, 0, 0), Color.WHITE, false))
+	var lt := Label.new()
+	lt.text = "Тихе життя"
+	lt.add_theme_font_size_override("font_size", 34)
+	lt.add_theme_color_override("font_color", Color.WHITE)
+	lt.add_theme_color_override("font_outline_color", Color("1f6fd0"))
+	lt.add_theme_constant_override("outline_size", 8)
+	logo.add_child(lt)
+	var pcen := CenterContainer.new()
+	sv.add_child(pcen)
+	var play := Button.new()
+	play.custom_minimum_size = Vector2(132, 132)
+	play.focus_mode = Control.FOCUS_NONE
+	for st in ["normal", "hover", "pressed", "disabled"]:
+		var ps := _sb(Color.WHITE if st != "pressed" else Color("e0f2ff"), Color("bfe3f5"), 4, 66)
+		ps.shadow_color = Color(0, 0, 0, 0.3)
+		ps.shadow_size = 8
+		ps.shadow_offset = Vector2(0, 4)
+		play.add_theme_stylebox_override(st, ps)
+	play.pressed.connect(_continue if Game.has_save() else _new.bind("town"))
+	pcen.add_child(play)
+	var pic := Icon.make("play", 80.0, Color(0, 0, 0, 0), Color("2a8ff0"), false)
+	pic.position = Vector2(26, 26)
+	pic.size = Vector2(80, 80)
+	play.add_child(pic)
+	var pill_box := VBoxContainer.new()
+	pill_box.add_theme_constant_override("separation", 10)
+	sv.add_child(pill_box)
+	_pill(pill_box, "Нова гра", _new.bind("town"), true)
+	var cont := _pill(pill_box, "Продовжити гру", _continue, Game.has_save())
 	cont.disabled = not Game.has_save()
-	_mbtn(v, "Налаштування", _menu_settings)
+	var spc := Control.new()
+	spc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	sv.add_child(spc)
+	var ob := HBoxContainer.new()
+	ob.alignment = BoxContainer.ALIGNMENT_CENTER
+	ob.add_theme_constant_override("separation", 26)
+	sv.add_child(ob)
+	_round_btn(ob, "star", "Про гру", _about, Color("ffb84a"))
+	_round_btn(ob, "dots", "Опції", _menu_settings, Color("9b6bff"))
+	var ver := Label.new()
+	ver.text = "Тихе життя · тестова версія"
+	ver.add_theme_font_size_override("font_size", 13)
+	ver.add_theme_color_override("font_color", Color("dff3ff"))
+	ver.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sv.add_child(ver)
 	cur = root
+
+
+func _news(parent: Node, kind: String, col: Color, title: String, text: String, wide: bool) -> void:
+	var pc := PanelContainer.new()
+	pc.add_theme_stylebox_override("panel", _sb(col, col.darkened(0.15), 2, 10))
+	pc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if wide:
+		pc.custom_minimum_size = Vector2(0, 110)
+	parent.add_child(pc)
+	var hb := HBoxContainer.new()
+	hb.add_theme_constant_override("separation", 14)
+	pc.add_child(hb)
+	var tv := VBoxContainer.new()
+	tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tv.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	tv.add_theme_constant_override("separation", 6)
+	hb.add_child(tv)
+	var tl := Label.new()
+	tl.text = title
+	tl.add_theme_font_size_override("font_size", 26)
+	tl.add_theme_color_override("font_color", Color.WHITE)
+	tl.add_theme_color_override("font_outline_color", col.darkened(0.4))
+	tl.add_theme_constant_override("outline_size", 5)
+	tv.add_child(tl)
+	var dl := Label.new()
+	dl.text = text
+	dl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	dl.custom_minimum_size = Vector2(190, 0)
+	dl.add_theme_font_size_override("font_size", 17)
+	dl.add_theme_color_override("font_color", Color.WHITE)
+	tv.add_child(dl)
+	var big := Icon.make(kind, 96.0 if not wide else 80.0, Color(1, 1, 1, 0.22), Color.WHITE, true)
+	big.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	hb.add_child(big)
+
+
+func _pill(parent: Node, text: String, cb: Callable, on: bool) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.custom_minimum_size = Vector2(0, 46)
+	b.focus_mode = Control.FOCUS_NONE
+	b.add_theme_font_size_override("font_size", 22)
+	b.pressed.connect(cb)
+	for cn in ["font_color", "font_hover_color", "font_pressed_color"]:
+		b.add_theme_color_override(cn, Color("1f6fd0"))
+	b.add_theme_color_override("font_disabled_color", Color("8fb3d6"))
+	for st in ["normal", "hover", "pressed", "disabled"]:
+		var f := Color.WHITE
+		if st == "pressed":
+			f = Color("c8e8ff")
+		elif st == "disabled":
+			f = Color("d4e6f3")
+		var ps := _sb(f, Color("bfe3f5"), 2, 23)
+		ps.shadow_color = Color(0, 0, 0, 0.25)
+		ps.shadow_size = 4
+		ps.shadow_offset = Vector2(0, 2)
+		b.add_theme_stylebox_override(st, ps)
+	parent.add_child(b)
+	return b
+
+
+func _round_btn(parent: Node, kind: String, text: String, cb: Callable, col: Color) -> void:
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 2)
+	parent.add_child(v)
+	var b := Button.new()
+	b.custom_minimum_size = Vector2(54, 54)
+	b.focus_mode = Control.FOCUS_NONE
+	b.pressed.connect(cb)
+	for st in ["normal", "hover", "pressed", "disabled"]:
+		b.add_theme_stylebox_override(st, _sb(col if st != "pressed" else col.lightened(0.25), Color.WHITE, 3, 16))
+	v.add_child(b)
+	var ic := Icon.make(kind, 34.0, Color(0, 0, 0, 0), Color.WHITE, false)
+	ic.position = Vector2(10, 10)
+	ic.size = Vector2(34, 34)
+	b.add_child(ic)
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_size_override("font_size", 14)
+	l.add_theme_color_override("font_color", Color.WHITE)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(l)
+
+
+func _about() -> void:
+	var root: Control = cur
+	var pc := PanelContainer.new()
+	pc.add_theme_stylebox_override("panel", _sb(Color("f7faff"), Color("4fb3ff"), 4, 24))
+	var sth := Theme.new()
+	sth.set_color("font_color", "Label", Color("27415f"))
+	pc.theme = sth
+	pc.set_anchors_preset(Control.PRESET_CENTER)
+	pc.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	pc.grow_vertical = Control.GROW_DIRECTION_BOTH
+	root.add_child(pc)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 10)
+	pc.add_child(v)
+	var l := Label.new()
+	l.text = "Тихе життя"
+	l.add_theme_font_size_override("font_size", 30)
+	l.add_theme_color_override("font_color", Color("ee6c12"))
+	v.add_child(l)
+	var d := Label.new()
+	d.text = "Симулятор життя: створюй персонажів, будуй будинки, гуляй містом, дружи й роби кар'єру."
+	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	d.custom_minimum_size = Vector2(460, 0)
+	v.add_child(d)
+	_mbtn(v, "Закрити", _close_settings.bind(pc))
 
 
 var mbtn_n := 0
