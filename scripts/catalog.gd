@@ -468,6 +468,33 @@ static func build(id: String, tint: Color) -> Node3D:
 			pm.position = Vector3(-0.06, 0.11, -0.01)
 			pw.add_child(pm)
 			return pw
+	if id == "easel" and ResourceLoader.exists("res://assets/models/easel.glb"):
+		var eres: Resource = load("res://assets/models/easel.glb")
+		if eres is PackedScene:
+			var ew := Node3D.new()
+			var em := (eres as PackedScene).instantiate() as Node3D
+			ew.add_child(em)
+			# нормалізація: висота ~1.7 м, по центру, низ на підлозі
+			var bb := AABB()
+			var first := true
+			for mn in em.find_children("*", "MeshInstance3D", true, false):
+				var mi := mn as MeshInstance3D
+				if mi.mesh == null:
+					continue
+				var xf := Transform3D.IDENTITY
+				var cn: Node = mi
+				while cn != null and cn != ew:
+					if cn is Node3D:
+						xf = (cn as Node3D).transform * xf
+					cn = cn.get_parent()
+				var ab: AABB = xf * mi.mesh.get_aabb()
+				bb = ab if first else bb.merge(ab)
+				first = false
+			if not first and bb.size.y > 0.0001:
+				var k: float = 1.7 / bb.size.y
+				em.scale = Vector3.ONE * k
+				em.position = Vector3(-(bb.position.x + bb.size.x * 0.5) * k, -bb.position.y * k, -(bb.position.z + bb.size.z * 0.5) * k)
+			return ew
 	if LANTERN_NODES.has(id):
 		var ln := _lantern_node(id)
 		if ln != null:
