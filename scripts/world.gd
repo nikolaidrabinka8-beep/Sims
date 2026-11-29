@@ -49,6 +49,9 @@ var lvls: Array = []
 var cur_lv := 0
 var roof_style := 0
 var roof_hm := 1.0
+var plat := {}
+const PLAT_STEP := 0.2
+const PLAT_MAX := 3
 var roof_ov := 0.45
 const ROOF_NAMES := ["двосхилий", "вальмовий", "плоский", "односхилий", "без даху"]
 var roof_mi: MeshInstance3D
@@ -185,6 +188,17 @@ func auto_roofs() -> void:
 					stack.append(nt)
 		roofs.append({"x0": x0, "z0": z0, "x1": x1, "z1": z1, "lv": top, "st": roof_style})
 	_update_roof()
+
+
+func change_plat(t: Vector2i, dlt: int) -> bool:
+	if cur_lv != 0 or not floors.has(t) or str(floors[t]) == "lawn":
+		return false
+	var v := clampi(int(plat.get(t, 0)) + dlt, 0, PLAT_MAX)
+	if v == int(plat.get(t, 0)):
+		return false
+	plat[t] = v
+	_floors_dirty = true
+	return true
 
 
 func add_roof(x0: int, z0: int, x1: int, z1: int, lv: int, st: int) -> void:
@@ -455,18 +469,19 @@ func rebuild_floors() -> void:
 		any = true
 		var x0 := float(tt.x)
 		var z0 := float(tt.y)
-		var h := FOUND_H
+		var h := base_h(tt)
 		for d: Vector2i in dirs:
-			if base_h(tt + d) > 0.0:
+			var y0 := base_h(tt + d)
+			if y0 >= h:
 				continue
 			if d == Vector2i(0, -1):
-				_quad(fs, Vector3(x0, 0, z0), Vector3(x0 + 1, 0, z0), Vector3(x0 + 1, h, z0), Vector3(x0, h, z0), Vector3.FORWARD)
+				_quad(fs, Vector3(x0, y0, z0), Vector3(x0 + 1, y0, z0), Vector3(x0 + 1, h, z0), Vector3(x0, h, z0), Vector3.FORWARD)
 			elif d == Vector2i(0, 1):
-				_quad(fs, Vector3(x0, 0, z0 + 1), Vector3(x0 + 1, 0, z0 + 1), Vector3(x0 + 1, h, z0 + 1), Vector3(x0, h, z0 + 1), Vector3.BACK)
+				_quad(fs, Vector3(x0, y0, z0 + 1), Vector3(x0 + 1, y0, z0 + 1), Vector3(x0 + 1, h, z0 + 1), Vector3(x0, h, z0 + 1), Vector3.BACK)
 			elif d == Vector2i(-1, 0):
-				_quad(fs, Vector3(x0, 0, z0), Vector3(x0, 0, z0 + 1), Vector3(x0, h, z0 + 1), Vector3(x0, h, z0), Vector3.LEFT)
+				_quad(fs, Vector3(x0, y0, z0), Vector3(x0, y0, z0 + 1), Vector3(x0, h, z0 + 1), Vector3(x0, h, z0), Vector3.LEFT)
 			else:
-				_quad(fs, Vector3(x0 + 1, 0, z0), Vector3(x0 + 1, 0, z0 + 1), Vector3(x0 + 1, h, z0 + 1), Vector3(x0 + 1, h, z0), Vector3.RIGHT)
+				_quad(fs, Vector3(x0 + 1, y0, z0), Vector3(x0 + 1, y0, z0 + 1), Vector3(x0 + 1, h, z0 + 1), Vector3(x0 + 1, h, z0), Vector3.RIGHT)
 	if cur_lv > 0:
 		for t in floors:
 			var sx := float((t as Vector2i).x)
@@ -683,7 +698,7 @@ func surface_h(id: String) -> float:
 
 func base_h(t: Vector2i) -> float:
 	if cur_lv == 0 and floors.has(t) and str(floors[t]) != "lawn":
-		return FOUND_H
+		return FOUND_H + PLAT_STEP * float(int(plat.get(t, 0)))
 	return 0.0
 
 
@@ -1199,7 +1214,11 @@ func to_dict() -> Dictionary:
 		_bind(i)
 		out.append(_level_dict())
 	_bind(keep)
-	return {"levels": out, "walls_mode": walls_mode, "roof_style": roof_style, "roofs": roofs.duplicate(true)}
+	var pl: Array = []
+	for t in plat:
+		if int(plat[t]) > 0:
+			pl.append([(t as Vector2i).x, (t as Vector2i).y, int(plat[t])])
+	return {"levels": out, "walls_mode": walls_mode, "roof_style": roof_style, "roofs": roofs.duplicate(true), "plat": pl}
 
 
 func _clear_level() -> void:
@@ -1225,6 +1244,7 @@ func clear_all() -> void:
 	_bind(keep)
 	lamp_lights.clear()
 	roofs.clear()
+	plat.clear()
 	_floors_dirty = true
 
 
@@ -1251,6 +1271,9 @@ func from_dict(d: Dictionary) -> void:
 	loading = true
 	walls_mode = int(d.get("walls_mode", 0))
 	roof_style = int(d.get("roof_style", 0))
+	plat.clear()
+	for a in d.get("plat", []):
+		plat[Vector2i(int(a[0]), int(a[1]))] = int(a[2])
 	if d.has("levels"):
 		var ls: Array = d["levels"]
 		for i in mini(ls.size(), lvls.size()):

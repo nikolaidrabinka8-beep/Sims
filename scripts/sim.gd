@@ -683,13 +683,17 @@ func _arrive(kind: String) -> void:
 		enter_t = 0.0
 		enter_from = position
 		pose = ps
-		if ps == "sit" or ps == "sleep" or ps == "bathe":
+		if ps == "sit" or ps == "sleep" or ps == "bathe" or ps == "swim":
 			var fd: Vector2i = ctx.world.front_dir(f.rot)
 			var fv := Vector3(float(fd.x), 0, float(fd.y))
 			var h: float = float(ctx.world_item_h(f.id))
 			if ps == "sit":
 				seat_y = -(1.0 - clampf(h * 0.55, 0.38, 0.52))
 				enter_to = fc - fv * 0.08 + Vector3(0, seat_y, 0)
+				yaw = atan2(fv.x, fv.z)
+			elif ps == "swim":
+				seat_y = -0.95
+				enter_to = fc + Vector3(0, seat_y, 0)
 				yaw = atan2(fv.x, fv.z)
 			elif ps == "bathe":
 				var lax := Vector3(1, 0, 0) if f.nx >= f.nz else Vector3(0, 0, 1)
@@ -821,6 +825,8 @@ func _animate(sdt: float) -> void:
 			lra = -1.3
 			la = -0.35
 			ra = -0.35
+			position.y = seat_y
+		"swim":
 			position.y = seat_y
 		"bathe":
 			lla = -1.45
@@ -1085,7 +1091,6 @@ func _animate(sdt: float) -> void:
 			hx = -0.3
 			lla = sin(phase * 8.0) * 0.4
 			lra = -sin(phase * 8.0) * 0.4
-			lift = -0.05
 		"homework":
 			la = -0.8
 			ra = -0.9 + sin(phase * 7.0) * 0.08
@@ -1263,7 +1268,7 @@ func _animate(sdt: float) -> void:
 			la = -0.4
 			ra = -0.4
 			lean = 0.12
-	if p != "sit" and p != "sleep" and p != "bathe":
+	if p != "sit" and p != "sleep" and p != "bathe" and p != "swim":
 		if not (cur.get("state", "") == "enter" or cur.get("state", "") == "exit" or cur.get("state", "") == "climb"):
 			position.y = lift + (0.25 + sin(phase * 1.7) * 0.1 if is_ghost() else 0.0)
 	_sync_props(akey, sdt)

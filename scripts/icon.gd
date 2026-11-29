@@ -85,6 +85,10 @@ func _draw() -> void:
 				_line(c + Vector2(-3.4, -2.4 + 2.4 * float(k)) * u, c + Vector2(3.4, -2.4 + 2.4 * float(k)) * u, w * 0.6)
 			for k in 3:
 				_line(c + Vector2(-2.4 + 2.4 * float(k), -3.4) * u, c + Vector2(-2.4 + 2.4 * float(k), 3.4) * u, w * 0.6)
+		"plat":
+			draw_rect(Rect2(c + Vector2(-3.6, 0.4) * u, Vector2(7.2, 2.6) * u), fg)
+			draw_rect(Rect2(c + Vector2(-1.8, -1.8) * u, Vector2(5.4, 2.2) * u), fg)
+			draw_rect(Rect2(c + Vector2(0.0, -3.6) * u, Vector2(3.6, 1.8) * u), fg)
 		"door":
 			draw_rect(Rect2(c + Vector2(-2.2, -3.6) * u, Vector2(4.4, 7.2) * u), fg, false, w)
 			draw_circle(c + Vector2(1.0, 0.4) * u, u * 0.5, fg)

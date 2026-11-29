@@ -149,6 +149,14 @@ func _process(dt: float) -> void:
 		game.greet_neighbor("Леся")
 		game.queue_invite("Леся")
 		print("SMOKE city npc=%s events=%d invites=%d" % [nbn, ev_n, game.pending_invites.size()])
+		var wp = game.world
+		var pt := Vector2i(1, 1)
+		var had: String = str(wp.floors.get(pt, ""))
+		wp.set_floor(pt, "wood")
+		var ch: bool = wp.change_plat(pt, 1)
+		print("SMOKE plat ch=%s h=%.2f bench=%s pool=%s" % [ch, wp.base_h(pt), Data.furn_actions("bench"), Data.furn_actions("pool")])
+		wp.change_plat(pt, -1)
+		wp.set_floor(pt, had)
 		var hs = game.sims[0]
 		game.pantry = {"veg": 0, "fish": 0}
 		for hid in ["garden", "garden", "garden", "fish", "fish", "fish", "fish", "paint", "piano", "cook_recipe"]:

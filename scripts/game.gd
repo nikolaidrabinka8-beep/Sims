@@ -1309,7 +1309,7 @@ func _build_press(p: Vector2) -> void:
 		return
 	if tool == "erase":
 		edge_hover = _pick_edge(p)
-	if tool in ["room", "floor", "erase", "roof"]:
+	if tool in ["room", "floor", "erase", "roof", "plat"]:
 		drag_a = tile_at(p)
 		drag_b = drag_a
 		drag_active = drag_a.x >= 0
@@ -1395,6 +1395,8 @@ func _build_release(p: Vector2, is_tap: bool) -> void:
 		_commit_floor()
 	elif tool == "roof":
 		_commit_roof()
+	elif tool == "plat":
+		_commit_plat()
 	elif tool == "erase":
 		_commit_erase()
 	_record_undo(b1)
@@ -1520,6 +1522,28 @@ func _commit_floor() -> void:
 			world.set_floor(t, floor_sel)
 		if sfx != null:
 			sfx.play("place")
+
+
+var plat_dir := 1
+
+
+func _commit_plat() -> void:
+	if world.cur_lv != 0:
+		toast("Підвищення — лише на першому поверсі")
+		return
+	var n := 0
+	for t in _rect_tiles():
+		if world.change_plat(t, plat_dir):
+			n += 1
+	if n == 0:
+		toast("Тут це не змінити (потрібна підлога, до 3 рівнів)")
+		return
+	if spend(n * 10):
+		if sfx != null:
+			sfx.play("place")
+	else:
+		for t in _rect_tiles():
+			world.change_plat(t, -plat_dir)
 
 
 func _commit_roof() -> void:
