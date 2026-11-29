@@ -642,7 +642,7 @@ func toast(t: String) -> void:
 	toast_box.add_child(pc)
 	var l := _label(pc, t, 20)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var tw := create_tween()
+	var tw := pc.create_tween()
 	tw.tween_interval(4.5)
 	tw.tween_property(pc, "modulate:a", 0.0, 0.6)
 	tw.tween_callback(pc.queue_free)
