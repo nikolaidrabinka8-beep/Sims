@@ -153,8 +153,9 @@ func _process(dt: float) -> void:
 		var pt := Vector2i(1, 1)
 		var had: String = str(wp.floors.get(pt, ""))
 		wp.set_floor(pt, "wood")
+		wp.set_view(0)
 		var ch: bool = wp.change_plat(pt, 1)
-		print("SMOKE plat ch=%s h=%.2f bench=%s pool=%s" % [ch, wp.base_h(pt), Data.furn_actions("bench"), Data.furn_actions("pool")])
+		print("SMOKE plat lv=%d fl=%s ch=%s h=%.2f bench=%s pool=%s" % [wp.cur_lv, wp.floors.has(pt), ch, wp.base_h(pt), Data.furn_actions("bench"), Data.furn_actions("pool")])
 		wp.change_plat(pt, -1)
 		wp.set_floor(pt, had)
 		var hs = game.sims[0]
