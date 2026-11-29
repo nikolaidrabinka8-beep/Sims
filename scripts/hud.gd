@@ -1441,6 +1441,7 @@ func open_shop() -> void:
 		add_child(thumbs)
 	thumbs.queue.clear()
 	var body := _open_modal("Планшет · Каталог", true)
+	(body.get_parent() as ScrollContainer).vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
 	body.add_child(row)
@@ -1462,10 +1463,19 @@ func open_shop() -> void:
 	var main := HBoxContainer.new()
 	main.add_theme_constant_override("separation", 14)
 	body.add_child(main)
+	var side_sc := ScrollContainer.new()
+	side_sc.custom_minimum_size = Vector2(226, 330)
+	side_sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	main.add_child(side_sc)
 	var side := VBoxContainer.new()
 	side.custom_minimum_size = Vector2(210, 0)
 	side.add_theme_constant_override("separation", 6)
-	main.add_child(side)
+	side_sc.add_child(side)
+	var grid_sc := ScrollContainer.new()
+	grid_sc.custom_minimum_size = Vector2(800, 330)
+	grid_sc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	grid_sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	main.add_child(grid_sc)
 	for cat in Catalog.CATEGORIES:
 		if cat == "Двері й штори":
 			continue
@@ -1476,7 +1486,7 @@ func open_shop() -> void:
 	shop_grid.columns = 4
 	shop_grid.add_theme_constant_override("h_separation", 10)
 	shop_grid.add_theme_constant_override("v_separation", 10)
-	main.add_child(shop_grid)
+	grid_sc.add_child(shop_grid)
 	_shop_fill()
 
 
