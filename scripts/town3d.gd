@@ -240,6 +240,8 @@ func npc_at(p: Vector3) -> String:
 	var best := ""
 	var bd := 2.0
 	for n in npcs:
+		if not (n["node"] as Node3D).visible:
+			continue
 		var q: Vector3 = (n["node"] as Node3D).position
 		var dd := Vector2(q.x - p.x, q.z - p.z).length()
 		if dd < bd:
@@ -252,6 +254,12 @@ func _update_npcs(dt: float) -> void:
 	for n in npcs:
 		var nd: Node3D = n["node"]
 		var body: Node3D = n["body"]
+		if float(n.get("inside", 0.0)) > 0.0:
+			n["inside"] = float(n["inside"]) - dt
+			if float(n["inside"]) <= 0.0:
+				nd.visible = true
+				n["tgt"] = Vector3(nd.position.x, 0.0, -4.4 if nd.position.z < 0.0 else 4.4)
+			continue
 		if float(n["wait"]) > 0.0:
 			n["wait"] = float(n["wait"]) - dt
 			body.position.y = lerpf(body.position.y, 0.0, 0.3)
@@ -260,6 +268,18 @@ func _update_npcs(dt: float) -> void:
 		var dv := tgt - nd.position
 		dv.y = 0.0
 		if dv.length() < 0.3:
+			if str(n.get("enter", "")) != "":
+				n["enter"] = ""
+				n["inside"] = randf_range(8.0, 20.0)
+				nd.visible = false
+				continue
+			if randf() < 0.35 and not lots.is_empty():
+				var keys := lots.keys()
+				var lid := str(keys[randi() % keys.size()])
+				var dpos: Vector3 = door_of(lid)
+				n["enter"] = lid
+				n["tgt"] = Vector3(dpos.x, 0.0, dpos.z)
+				continue
 			var nx := clampf(nd.position.x + randf_range(-30.0, 30.0), 2.0, 205.0)
 			n["tgt"] = Vector3(nx, 0.0, -4.4 if randf() < 0.5 else 4.4)
 			n["wait"] = randf_range(1.0, 6.0)
@@ -341,8 +361,73 @@ func _build_lot(id: String, ent: Dictionary) -> void:
 	ent["label"] = lab
 	ent["sub"] = sub
 	ent["root"] = root
+	ent["fest"] = _build_fest(root, kind, w, h)
 	lots[id] = ent
 
+
+func _lit_tree(parent: Node3D, pos: Vector3, col: Color) -> void:
+	_cyl(parent, pos + Vector3(0, 0.6, 0), 0.0, 0.8, 1.6, Color("2f8f4a"))
+	_cyl(parent, pos + Vector3(0, 1.5, 0), 0.0, 0.55, 1.2, Color("2f8f4a"))
+	_ball(parent, pos + Vector3(0, 2.2, 0), 0.22, Color("ffe066"))
+	for k in 4:
+		var a := float(k) * 1.6
+		_ball(parent, pos + Vector3(cos(a) * 0.5, 0.9 + float(k) * 0.3, sin(a) * 0.5), 0.12, col)
+
+
+func _build_fest(root: Node3D, kind: String, w: float, h: float) -> Dictionary:
+	var out := {}
+	var ny := Node3D.new()
+	ny.visible = false
+	root.add_child(ny)
+	_lit_tree(ny, Vector3(-2.2, 0.08, h * 0.5 - 1.6), Color("ff4a4a"))
+	_lit_tree(ny, Vector3(2.2, 0.08, h * 0.5 - 1.6), Color("4ab0ff"))
+	out["ny"] = ny
+	if kind == "shop":
+		var fair := Node3D.new()
+		fair.visible = false
+		root.add_child(fair)
+		var cols := [Color("ff5a4a"), Color("ffd84a"), Color("4ab0ff"), Color("5fd37a")]
+		for k in 3:
+			var sx := -6.0 + float(k) * 6.0
+			_box(fair, Vector3(sx, 0.08, h * 0.5 - 3.5), Vector3(3.6, 1.0, 1.6), Color("b0875a"))
+			_box(fair, Vector3(sx, 2.4, h * 0.5 - 3.5), Vector3(4.0, 0.2, 2.2), cols[k % cols.size()])
+			_box(fair, Vector3(sx - 1.8, 1.2, h * 0.5 - 3.5), Vector3(0.1, 2.4, 0.1), Color("6a4a2a"))
+			_box(fair, Vector3(sx + 1.8, 1.2, h * 0.5 - 3.5), Vector3(0.1, 2.4, 0.1), Color("6a4a2a"))
+		for k in 8:
+			var bx := -w * 0.5 + 1.5 + float(k) * (w - 3.0) / 7.0
+			_box(fair, Vector3(bx, 4.2, h * 0.5 - 1.0), Vector3(0.9, 0.9, 0.05), cols[k % cols.size()])
+		out["fair"] = fair
+	if kind == "park":
+		var con := Node3D.new()
+		con.visible = false
+		root.add_child(con)
+		_box(con, Vector3(0, 0.1, -h * 0.25), Vector3(12.0, 0.8, 5.0), Color("5a4a8a"))
+		_box(con, Vector3(0, 3.6, -h * 0.25 - 2.3), Vector3(12.0, 5.8, 0.3), Color("3a2f66"))
+		var lc := [Color("ff4aff"), Color("4affff"), Color("ffe84a")]
+		for k in 3:
+			_ball(con, Vector3(-4.0 + float(k) * 4.0, 5.0, -h * 0.25 + 1.0), 0.45, lc[k])
+		for k in 12:
+			_ball(con, Vector3(-7.0 + float(k) * 1.3, 0.5, -h * 0.25 + 5.5 + float(k % 3) * 1.2), 0.3, Color("f1c9a5"))
+		out["concert"] = con
+	return out
+
+
+func set_event(ev: String) -> void:
+	for id in lots:
+		var f: Dictionary = (lots[id] as Dictionary).get("fest", {})
+		if f.has("ny"):
+			(f["ny"] as Node3D).visible = ev == "newyear"
+		if f.has("fair"):
+			(f["fair"] as Node3D).visible = ev == "fair"
+		if f.has("concert"):
+			(f["concert"] as Node3D).visible = ev == "concert"
+	if garland != null:
+		garland.visible = ev != ""
+		var pal := {"newyear": [Color("ff4a4a"), Color("ffd84a"), Color("4aff7a"), Color("4ab0ff"), Color("ff7aff")], "fair": [Color("ffd84a"), Color("ff9a3a"), Color("ffe9a0")], "concert": [Color("b04aff"), Color("4a9aff"), Color("ff4aff")]}
+		if pal.has(ev):
+			var cols: Array = pal[ev]
+			for k in garland.multimesh.instance_count:
+				garland.multimesh.set_instance_color(k, cols[k % cols.size()])
 
 func _decor_empty(root: Node3D, w: float, h: float) -> void:
 	# табличка «Продається» і кілька дерев

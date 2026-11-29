@@ -15,6 +15,7 @@ var hint_lbl: Label
 var card: PanelContainer
 var npc_sel := ""
 var inv_btn: Button
+var ev_btn: Button
 var event_lbl: Label
 
 
@@ -105,6 +106,8 @@ func _ready() -> void:
 	go_btn = _btn(v, "", _go, 0.0, 64.0, 26)
 	inv_btn = _btn(v, "Запросити в гості", _invite_npc, 0.0, 56.0, 22)
 	inv_btn.visible = false
+	ev_btn = _btn(v, "Покликати на свято", _invite_event, 0.0, 56.0, 22)
+	ev_btn.visible = false
 	select("")
 
 
@@ -134,12 +137,21 @@ func show_npc(nm: String) -> void:
 	go_btn.disabled = false
 	inv_btn.visible = true
 	inv_btn.disabled = not bool(r["known"])
+	var te: Dictionary = game.today_event()
+	ev_btn.visible = true
+	ev_btn.disabled = te.is_empty() or not bool(r["known"])
+	ev_btn.text = ("Покликати на «%s»" % str(te["name"])) if not te.is_empty() else "Сьогодні свят немає"
 	_fit_card()
 
 
 func _greet_npc() -> void:
 	game.greet_neighbor(npc_sel)
 	show_npc(npc_sel)
+
+
+func _invite_event() -> void:
+	game.queue_event_invite(npc_sel)
+	ev_btn.disabled = true
 
 
 func _invite_npc() -> void:
@@ -151,6 +163,7 @@ func select(id: String) -> void:
 	sel = id
 	npc_sel = ""
 	inv_btn.visible = false
+	ev_btn.visible = false
 	refresh_money()
 	if game.town3d != null:
 		game.town3d.select_lot(id)

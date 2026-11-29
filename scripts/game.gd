@@ -270,9 +270,33 @@ func greet_neighbor(nm: String) -> void:
 
 
 func queue_invite(nm: String) -> void:
+	if Town.is_home(Town.lot(cur_lot)):
+		invite_neighbor(nm, false)
+		toast("📨 %s вже йде до вас у гості" % nm)
+		return
 	if not pending_invites.has(nm):
 		pending_invites.append(nm)
 	toast("📨 %s прийде в гості, коли ви будете вдома" % nm)
+
+
+var event_invites: Array = []
+
+
+func today_event() -> Dictionary:
+	for e in Data.EVENTS:
+		if str(e["lot"]) != "" and _event_active(e, false):
+			return e
+	return {}
+
+
+func queue_event_invite(nm: String) -> void:
+	var e := today_event()
+	if e.is_empty():
+		toast("Сьогодні немає свят, на які можна покликати")
+		return
+	if not event_invites.has(nm):
+		event_invites.append(nm)
+	toast("📨 %s обіцяє прийти на «%s»" % [nm, str(e["name"])])
 
 
 func _flush_invites() -> void:
@@ -294,6 +318,13 @@ func _event_bonus(lot_id: String) -> void:
 			s.add_need("fun", float(e["fun"]))
 		if e.has("social"):
 			s.add_need("social", float(e["social"]))
+	for nm in event_invites:
+		var ri: Dictionary = get_rel(sims[sel], str(nm))
+		ri["known"] = true
+		ri["fr"] = mini(100, int(ri["fr"]) + 8)
+		ri["ro"] = mini(100, int(ri["ro"]) + 2)
+		toast("🎉 %s приєднався(лась) до вас" % str(nm))
+	event_invites.clear()
 	if str(e["id"]) == "concert":
 		for nb in Data.NEIGHBORS:
 			var r: Dictionary = get_rel(sims[sel], str(nb["name"]))
@@ -476,7 +507,7 @@ func _tick_hour(dm: float) -> void:
 						s0.add_buff(str(e["buff"]), float(e["bv"]), 600.0)
 					money += int(e["gift"])
 	if town3d != null:
-		town3d.set_garland(current_event().get("id", "") == "newyear" or (hh >= 8 and hh < 22 and _event_active(Data.EVENTS[0], false)))
+		town3d.set_event(str(current_event().get("id", "")))
 	for s in sims:
 		_wish_event(s, "tick", "")
 		_emotion_roll(s)
@@ -761,6 +792,7 @@ func open_map() -> void:
 	add_child(town_ui)
 	town_ui.z_index = 10
 	town3d.refresh(owned, cur_lot, money)
+	town3d.set_event(str(current_event().get("id", "")))
 
 
 func close_map() -> void:

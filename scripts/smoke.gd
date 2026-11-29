@@ -145,6 +145,7 @@ func _process(dt: float) -> void:
 			if not game.current_event().is_empty():
 				ev_n += 1
 		game.minutes = m_save
+		game.queue_event_invite("Леся")
 		game.greet_neighbor("Леся")
 		game.queue_invite("Леся")
 		print("SMOKE city npc=%s events=%d invites=%d" % [nbn, ev_n, game.pending_invites.size()])
