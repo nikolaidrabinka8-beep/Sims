@@ -42,6 +42,16 @@ var climb_y0 := 0.0
 var climb_y1 := 0.0
 var buffs: Array = []
 var preg_min: float = 0.0
+var age_min: float = 0.0
+
+
+func stage() -> String:
+	return str(info.get("stage", "adult"))
+
+
+func apply_stage() -> void:
+	var k: float = {"baby": 0.42, "child": 0.62, "teen": 0.86}.get(stage(), 1.0)
+	scale = Vector3(k, k, k)
 var wishes: Array = []
 var enter_t := 1.0
 var enter_from := Vector3.ZERO
@@ -1467,7 +1477,7 @@ func set_selected(on: bool) -> void:
 
 func to_dict() -> Dictionary:
 	return {"info": info, "needs": needs, "lvl": skill_lvl, "xp": skill_xp, "career": career, "rel": rel,
-		"tile": [tile.x, tile.y], "lv": lv, "asp_done": aspiration_done, "buffs": buffs, "wishes": wishes, "preg": preg_min}
+		"tile": [tile.x, tile.y], "lv": lv, "asp_done": aspiration_done, "buffs": buffs, "wishes": wishes, "preg": preg_min, "age": age_min}
 
 
 func from_dict(d: Dictionary) -> void:
@@ -1485,4 +1495,5 @@ func from_dict(d: Dictionary) -> void:
 		set_level(int(d.get("lv", 0)))
 	buffs = d.get("buffs", [])
 	preg_min = float(d.get("preg", 0.0))
+	age_min = float(d.get("age", 0.0))
 	wishes = d.get("wishes", [])

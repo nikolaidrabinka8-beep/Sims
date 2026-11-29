@@ -966,6 +966,8 @@ func _social_refresh() -> void:
 		return
 	var r: Dictionary = game.get_rel(s, str(t.info["name"]))
 	var items: Array = []
+	if str(t.stage()) == "baby":
+		social_cat = 3
 	if social_cat < 0:
 		for i in 3:
 			items.append([str(Data.SOCIAL_CATS[i]), _social_cat.bind(i), true])
@@ -982,7 +984,8 @@ func _social_refresh() -> void:
 				elif int(sd["need_ro"]) > 0 and int(r["ro"]) < int(sd["need_ro"]):
 					txt += " (романтика %d+)" % int(sd["need_ro"])
 			items.append([txt, _do_social.bind(str(sid)), avail and not s.away])
-		items.append(["< Назад", _social_cat.bind(-1), true])
+		if social_cat != 3:
+			items.append(["< Назад", _social_cat.bind(-1), true])
 	_pie("%s · дружба %d, романтика %d" % [str(t.info["name"]), int(r["fr"]), int(r["ro"])], items, t.global_position + Vector3(0, 1.0, 0))
 
 
@@ -1123,6 +1126,12 @@ func show_sim_info() -> void:
 		for b in s.buffs:
 			bl.append("%s (%+d)" % [str(b["t"]), int(b["v"])])
 		_label(body, "Настрій: " + ", ".join(PackedStringArray(bl)), 19)
+	var stg: String = str(s.stage())
+	if stg != "adult":
+		var left := float(Data.STAGE_AT[stg]) - float(s.age_min)
+		_label(body, "Етап: %s (до наступного ≈ %.1f дн.) · успішність у школі: %d" % [str(Data.STAGE_NAMES[stg]), left / 1440.0, int(s.info.get("grade", 50.0))] if stg != "baby" else "Етап: Немовля (до наступного ≈ %.1f дн.)" % (left / 1440.0), 20)
+	if str(s.info.get("spouse", "")) != "":
+		_label(body, "💍 У шлюбі з: %s" % str(s.info["spouse"]), 20)
 	var tr := "Риси: "
 	var tl: Array = []
 	for t in (s.info.get("traits", []) as Array):

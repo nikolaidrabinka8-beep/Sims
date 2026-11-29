@@ -284,7 +284,11 @@ func cur_sim() -> Sim:
 func select_sim(i: int) -> void:
 	if sims.is_empty():
 		return
-	sel = clampi(i, 0, sims.size() - 1)
+	i = clampi(i, 0, sims.size() - 1)
+	if (sims[i] as Sim).stage() == "baby":
+		toast("Немовля ще не може діяти самостійно. Торкніться його, щоб доглянути")
+		return
+	sel = i
 	for j in sims.size():
 		(sims[j] as Sim).set_selected(j == sel)
 	var s: Sim = cur_sim()
@@ -332,6 +336,9 @@ func _process(dt: float) -> void:
 	if dm > 0.0:
 		for s in sims.duplicate():
 			s.decay(dm)
+			if s.stage() != "adult":
+				s.age_min += dm
+				_check_growth(s)
 			if s.preg_min > 0.0:
 				s.preg_min -= dm
 				if s.preg_min <= 0.0:
@@ -341,6 +348,8 @@ func _process(dt: float) -> void:
 				if s.away_left <= 0.0:
 					if s.away_kind == "visit":
 						_finish_visit(s)
+					elif s.away_kind == "school":
+						_finish_school(s)
 					else:
 						_finish_shift(s)
 		_tick_hour(dm)
@@ -382,8 +391,17 @@ func _tick_hour(dm: float) -> void:
 		return
 	_hour_acc -= 60.0
 	_check_aspiration()
+	var hh := int(clock_min() / 60.0)
 	for s in sims:
 		_wish_event(s, "tick", "")
+		if s.stage() == "baby" and not s.away:
+			if float(s.needs["hunger"]) < 25.0 or float(s.needs["hygiene"]) < 20.0 or float(s.needs["fun"]) < 15.0:
+				toast("👶 %s плаче! Погодуйте або доглядіть" % str(s.info["name"]))
+				for o in sims:
+					if o != s and o.stage() != "baby":
+						o.add_buff("Плач немовляти", -4.0, 90.0)
+		elif (s.stage() == "child" or s.stage() == "teen") and hh == 8 and weekday() < 5 and not s.away and int(s.info.get("school_day", -1)) != day():
+			go_school(s)
 		if is_raining() and not s.away:
 			world.push_level(s.lv)
 			var inside: bool = world.is_indoor(s.tile)
@@ -481,6 +499,7 @@ func _add_household_sim(info: Dictionary, t: Vector2i) -> Node3D:
 	world.unit_root(0).add_child(s)
 	s.ctx = self
 	s.setup(info, false)
+	s.apply_stage()
 	world.push_level(0)
 	var ft := world.nearest_free(t)
 	world.pop_level()
@@ -1603,6 +1622,16 @@ func command_social(s: Sim, other: Sim, sid: String) -> void:
 	s.enqueue({"kind": "social", "id": sid, "other": other, "left": float(sd["min"])})
 
 
+func _wedding_party() -> void:
+	for h in sims:
+		if not h.away:
+			h.add_buff("Весілля!", 10.0, 600.0)
+			h.add_need("fun", 35.0)
+			h.add_need("social", 35.0)
+	money += 500
+	toast("🎉 Весілля! Гості подарували §500")
+
+
 func _try_pregnancy(a: Sim, b: Sim, pct: float) -> void:
 	var f: Sim = null
 	if str(a.info["gender"]) == "f" and str(b.info["gender"]) == "m":
@@ -1624,9 +1653,8 @@ func _birth(mom: Sim) -> void:
 	var names_b := ["Максим", "Данило", "Ярослав", "Тарас"]
 	var names_g := ["Софія", "Оля", "Злата", "Яна"]
 	var nm: String = (names_b if boy else names_g)[randi() % 4]
-	var info := {"name": nm, "gender": "m" if boy else "f", "skin": int(mom.info.get("skin", 0)), "hair": int(mom.info.get("hair", 1)), "style": 1, "beard": 0, "shirt": randi() % 8, "pants": 0, "head": 0, "traits": [], "asp": "", "child": true}
+	var info := {"name": nm, "gender": "m" if boy else "f", "skin": int(mom.info.get("skin", 0)), "hair": int(mom.info.get("hair", 1)), "style": 1, "beard": 0, "shirt": randi() % 8, "pants": 0, "head": 0, "traits": [], "asp": "", "stage": "baby"}
 	var c := _add_household_sim(info, mom.tile)
-	c.scale = Vector3(0.6, 0.6, 0.6)
 	mom.add_buff("Щаслива мама", 15.0, 2880.0)
 	toast("👶 Народилась дитина: %s!" % nm)
 
@@ -1643,6 +1671,13 @@ func social_available(s: Sim, other: Sim, sid: String) -> bool:
 	if int(r["fr"]) < int(sd["need_fr"]):
 		return false
 	if int(r["ro"]) < int(sd["need_ro"]):
+		return false
+	var os := other.stage()
+	if sd.has("care"):
+		return os == "baby"
+	if os == "baby" or s.stage() == "baby":
+		return false
+	if int(sd["cat"]) == 1 and (os != "adult" or s.stage() != "adult"):
 		return false
 	var g: String = str(sd.get("gate", ""))
 	if g == "single" and (bool(r.get("married", false)) or s.info.get("spouse", "") != ""):
@@ -1664,6 +1699,10 @@ func on_action_done(s: Sim, a: Dictionary) -> void:
 	if kind == "act":
 		var id: String = a["id"]
 		var ad: Dictionary = Data.ACTIONS[id]
+		if id == "homework":
+			s.info["hw_day"] = day()
+			if s.stage() != "adult":
+				s.info["grade"] = clampf(float(s.info.get("grade", 50.0)) + 5.0, 0.0, 100.0)
 		for sk in (ad.get("sk", {}) as Dictionary):
 			_task_event(s, "skill", str(sk))
 		if id in ["shower", "bath"]:
@@ -1694,6 +1733,15 @@ func _resolve_social(s: Sim, a: Dictionary) -> void:
 		return
 	var sid: String = a["id"]
 	var sd: Dictionary = Data.SOCIAL[sid]
+	if sd.has("care"):
+		for k in (sd["care"] as Dictionary):
+			o.add_need(str(k), float(sd["care"][k]))
+		s.add_buff("Піклується про малюка", 5.0, 120.0)
+		s.add_xp("charisma", 3.0)
+		toast("👶 %s: «%s» — готово" % [str(s.info["name"]), str(sd["name"])])
+		if sfx != null:
+			sfx.play("click")
+		return
 	var r: Dictionary = get_rel(s, str(o.info["name"]))
 	var rr: Dictionary = {}
 	if not o.is_npc:
@@ -1734,7 +1782,10 @@ func _resolve_social(s: Sim, a: Dictionary) -> void:
 			rr["married"] = true
 		s.add_buff("Одружені!", 20.0, 2880.0)
 		o.add_buff("Одружені!", 20.0, 2880.0)
+		s.info["spouse"] = n
+		o.info["spouse"] = str(s.info["name"])
 		toast("💍 %s і %s тепер у шлюбі!" % [str(s.info["name"]), n])
+		_wedding_party()
 	if ok and sd.has("preg"):
 		_try_pregnancy(s, o, float(sd["preg"]))
 	r["fr"] = clampi(int(r["fr"]) + dfr, -100, 100)
@@ -1760,6 +1811,8 @@ func autonomy(s: Sim) -> void:
 
 
 func _autonomy_inner(s: Sim) -> void:
+	if s.stage() == "baby":
+		return
 	var worst := ""
 	var wv := 28.0
 	for n in ["energy", "hunger", "hygiene", "fun", "social", "comfort"]:
@@ -1771,7 +1824,7 @@ func _autonomy_inner(s: Sim) -> void:
 	if worst == "social":
 		var cands: Array = []
 		for o in sims:
-			if o != s and not o.away and o.lv == s.lv:
+			if o != s and not o.away and o.lv == s.lv and o.stage() != "baby":
 				cands.append(o)
 		cands.append_array(visitors if s.lv == 0 else [])
 		if not cands.is_empty():
@@ -1864,6 +1917,9 @@ func sim_left_lot(s: Sim) -> void:
 	if s.away_kind == "visit":
 		s.away_left = 180.0
 		toast("%s пішов(ла) в гості до сусіда: %s" % [str(s.info["name"]), s.away_who])
+	elif s.away_kind == "school":
+		s.away_left = 360.0
+		toast("%s пішов(ла) до школи" % str(s.info["name"]))
 	else:
 		s.away_left = 480.0
 		toast("%s пішов(ла) на роботу" % str(s.info["name"]))
@@ -1877,7 +1933,60 @@ func choose_career(s: Sim, cid: String) -> void:
 	toast("%s: нова кар'єра — %s" % [str(s.info["name"]), str(Data.CAREERS[cid]["name"])])
 
 
+func _check_growth(s: Sim) -> void:
+	var st := s.stage()
+	if not Data.STAGE_AT.has(st):
+		return
+	if s.age_min < float(Data.STAGE_AT[st]):
+		return
+	var nxt := {"baby": "child", "child": "teen", "teen": "adult"}[st] as String
+	s.info["stage"] = nxt
+	s.apply_stage()
+	s.add_buff("День народження!", 12.0, 600.0)
+	toast("🎂 %s подорослішав(ла): %s" % [str(s.info["name"]), str(Data.STAGE_NAMES[nxt])])
+	if nxt == "adult":
+		var gr := float(s.info.get("grade", 50.0))
+		if gr >= 70.0:
+			s.add_xp("logic", 60.0)
+			toast("🎓 %s закінчив(ла) школу з відзнакою" % str(s.info["name"]))
+		else:
+			toast("🎓 %s закінчив(ла) школу" % str(s.info["name"]))
+
+
+func go_school(s: Sim) -> void:
+	s.info["school_day"] = day()
+	s.cancel_all()
+	if not _route(s, 0):
+		return
+	s.away_kind = "school"
+	s.enqueue({"kind": "leave"})
+
+
+func _finish_school(s: Sim) -> void:
+	s.away = false
+	s.visible = true
+	s.set_level(0)
+	world.push_level(0)
+	s.place_at(world.nearest_free(Vector2i(world.GW / 2, world.GH - 3)))
+	world.pop_level()
+	s.position.y = 0.0
+	var g := 4.0
+	if s.mood() >= 62.0:
+		g += 4.0
+	if int(s.info.get("hw_day", -1)) == day() - 1 or int(s.info.get("hw_day", -1)) == day():
+		g += 6.0
+	s.info["grade"] = clampf(float(s.info.get("grade", 50.0)) + g - 3.0, 0.0, 100.0)
+	s.add_need("fun", -8.0)
+	s.add_need("energy", -15.0)
+	s.add_need("hunger", -20.0)
+	s.add_xp("logic", 6.0)
+	toast("🎒 %s повернувся(лась) зі школи. Успішність: %d" % [str(s.info["name"]), int(s.info["grade"])])
+
+
 func go_work(s: Sim) -> void:
+	if s.stage() != "adult":
+		toast("Працювати можна лише дорослим")
+		return
 	if str(s.career["id"]) == "":
 		return
 	if weekday() >= 5:

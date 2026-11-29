@@ -82,6 +82,7 @@ const ACTIONS := {
 	"read": {"name": "Читати", "min": 60, "pose": "read", "eff": {"fun": 8.0, "comfort": 2.0}, "sk": {"logic": 30.0}},
 	"research": {"name": "Досліджувати", "min": 60, "pose": "read", "eff": {"fun": 5.0}, "sk": {"logic": 42.0}},
 	"write": {"name": "Писати оповідання", "min": 60, "pose": "read", "eff": {"fun": 7.0}, "sk": {"creativity": 36.0}},
+	"homework": {"name": "Робити домашнє завдання", "min": 60, "pose": "read", "eff": {"fun": -3.0}, "sk": {"logic": 22.0}},
 	"puzzle": {"name": "Розв'язувати задачі", "min": 60, "pose": "read", "eff": {"fun": 4.0}, "sk": {"logic": 38.0}},
 	"guitar": {"name": "Грати на гітарі", "min": 60, "pose": "play", "eff": {"fun": 14.0}, "sk": {"creativity": 42.0}},
 	"drums": {"name": "Грати на барабанах", "min": 60, "pose": "play", "eff": {"fun": 16.0, "energy": -4.0}, "sk": {"creativity": 40.0, "fitness": 8.0}},
@@ -122,10 +123,16 @@ const SOCIAL := {
 	"propose": {"cat": 1, "name": "Освідчитися (шлюб)", "min": 10, "fr": 5, "ro": 10, "soc": 30.0, "need_fr": 50, "need_ro": 70, "diff": 40, "gate": "single"},
 	"woohoo": {"cat": 1, "name": "Усамітнитися", "min": 40, "fr": 2, "ro": 10, "soc": 35.0, "need_fr": 30, "need_ro": 60, "diff": 30, "preg": 8.0},
 	"tryforbaby": {"cat": 1, "name": "Спробувати дитину", "min": 45, "fr": 2, "ro": 8, "soc": 35.0, "need_fr": 30, "need_ro": 40, "diff": 10, "gate": "married", "preg": 35.0},
+	"baby_feed": {"cat": 3, "name": "Погодувати", "min": 10, "fr": 0, "ro": 0, "soc": 10.0, "need_fr": -100, "need_ro": 0, "diff": 0, "care": {"hunger": 55.0}},
+	"baby_change": {"cat": 3, "name": "Поміняти підгузок", "min": 6, "fr": 0, "ro": 0, "soc": 5.0, "need_fr": -100, "need_ro": 0, "diff": 0, "care": {"hygiene": 70.0}},
+	"baby_play": {"cat": 3, "name": "Пограти з немовлям", "min": 15, "fr": 0, "ro": 0, "soc": 20.0, "need_fr": -100, "need_ro": 0, "diff": 0, "care": {"fun": 45.0, "social": 30.0}},
+	"baby_sleep": {"cat": 3, "name": "Вкласти спати", "min": 12, "fr": 0, "ro": 0, "soc": 8.0, "need_fr": -100, "need_ro": 0, "diff": 0, "care": {"energy": 60.0}},
 	"tease": {"cat": 2, "name": "Підколоти", "min": 5, "fr": -6, "ro": 0, "soc": 8.0, "need_fr": -100, "need_ro": 0, "diff": 0},
 	"prank": {"cat": 2, "name": "Розіграш", "min": 8, "fr": 7, "ro": 0, "soc": 14.0, "need_fr": 0, "need_ro": 0, "diff": 40},
 	"insult": {"cat": 2, "name": "Образити", "min": 3, "fr": -14, "ro": -4, "soc": 4.0, "need_fr": -100, "need_ro": 0, "diff": 0},
 }
+const STAGE_NAMES := {"baby": "Немовля", "child": "Дитина", "teen": "Підліток", "adult": "Дорослий"}
+const STAGE_AT := {"baby": 2880.0, "child": 8640.0, "teen": 14400.0}  # вік (хв гри), коли закінчується етап
 const SOCIAL_CATS := ["Дружні", "Романтичні", "Пустощі"]
 
 
@@ -157,9 +164,9 @@ static func furn_actions(id: String) -> Array:
 	if id == "bookshelf" or id.begins_with("shelf") or id.begins_with("books") or id == "vitrine":
 		return ["read"]
 	if id == "desk_2":
-		return ["work", "game"]
+		return ["work", "game", "homework"]
 	if id == "desk":
-		return ["write", "puzzle"]
+		return ["write", "puzzle", "homework"]
 	if id == "med_3" or id.begins_with("med_"):
 		return ["research"]
 	if id == "guitar":

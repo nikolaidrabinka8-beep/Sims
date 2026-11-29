@@ -100,6 +100,19 @@ func _process(dt: float) -> void:
 			var ln: Node3D = Catalog.build("lantern_%d" % li, Color.WHITE)
 			if ln.find_children("*", "MeshInstance3D", true, false).size() > 0:
 				lan_ok += 1
+		var mom = game.sims[0]
+		game._birth(mom)
+		var kid = game.sims[game.sims.size() - 1]
+		var st0: String = kid.stage()
+		kid.age_min = 3000.0
+		game._check_growth(kid)
+		var st1: String = kid.stage()
+		kid.age_min = 9000.0
+		game._check_growth(kid)
+		game.go_school(kid)
+		game._finish_school(kid)
+		var care_ok: bool = game.social_available(mom, kid, "baby_feed")
+		print("SMOKE life %s>%s>%s grade=%d care_for_nonbaby=%s" % [st0, st1, kid.stage(), int(kid.info.get("grade", 0)), str(care_ok)])
 		print("SMOKE lanterns ok=%d/9" % lan_ok)
 		print("SMOKE roofs before=%d after_add=%d removed=%d" % [rn0, rn1, rm])
 		var an_sim = game.sims[0]
