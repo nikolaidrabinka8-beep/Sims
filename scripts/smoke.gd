@@ -115,6 +115,13 @@ func _process(dt: float) -> void:
 		kid.away_kind = ""
 		var care_ok: bool = game.social_available(mom, kid, "baby_feed")
 		print("SMOKE life %s>%s>%s grade=%d care_for_nonbaby=%s" % [st0, st1, kid.stage(), int(kid.info.get("grade", 0)), str(care_ok)])
+		game.hud.open_shop()
+		var all_n: int = game.hud._shop_ids().size()
+		game.hud.shop_query = "ліхтар"
+		var found_n: int = game.hud._shop_ids().size()
+		game.hud.shop_query = ""
+		game.hud._close_modal()
+		print("SMOKE shop all=%d search_lantern=%d" % [all_n, found_n])
 		print("SMOKE lanterns ok=%d/9" % lan_ok)
 		print("SMOKE roofs before=%d after_add=%d removed=%d" % [rn0, rn1, rm])
 		var an_sim = game.sims[0]

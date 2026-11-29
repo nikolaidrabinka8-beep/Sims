@@ -1428,31 +1428,101 @@ func _settings_changed() -> void:
 
 # ---------------------------------------------------------------- магазин (планшет)
 
+var shop_query := ""
+var shop_sort := 0
+var shop_grid: GridContainer
+var thumbs: ThumbMaker
+
+
 func open_shop() -> void:
+	if thumbs == null:
+		thumbs = ThumbMaker.new()
+		add_child(thumbs)
+	thumbs.queue.clear()
 	var body := _open_modal("Планшет · Каталог", true)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
 	body.add_child(row)
 	var money := _label(row, "Гроші: §%d" % int(game.money), 26)
 	money.add_theme_color_override("font_color", Color("1f9d4c"))
-	var flow := HFlowContainer.new()
-	flow.add_theme_constant_override("h_separation", 8)
-	flow.add_theme_constant_override("v_separation", 8)
-	body.add_child(flow)
+	var se := LineEdit.new()
+	se.placeholder_text = "Пошук…"
+	se.text = shop_query
+	se.custom_minimum_size = Vector2(300, 48)
+	se.clear_button_enabled = true
+	se.add_theme_font_size_override("font_size", 22)
+	se.add_theme_color_override("font_color", Color("27415f"))
+	se.add_theme_stylebox_override("normal", _sb(Color.WHITE, Color("4fb3ff"), 3, 14))
+	se.add_theme_stylebox_override("focus", _sb(Color.WHITE, Color("ff9f43"), 3, 14))
+	se.text_changed.connect(_shop_search)
+	row.add_child(se)
+	var sb := _btn(row, ["Сортування: за списком", "Сортування: ціна ↑", "Сортування: ціна ↓", "Сортування: назва"][shop_sort], _shop_sort_next, 300.0, 48.0, 19)
+	_style_btn(sb, Color("4fb3ff"), Color(1, 1, 1, 0.3), 2, 14)
+	var main := HBoxContainer.new()
+	main.add_theme_constant_override("separation", 14)
+	body.add_child(main)
+	var side := VBoxContainer.new()
+	side.custom_minimum_size = Vector2(210, 0)
+	side.add_theme_constant_override("separation", 6)
+	main.add_child(side)
 	for cat in Catalog.CATEGORIES:
 		if cat == "Двері й штори":
 			continue
-		_chip(flow, cat, _set_cat.bind(cat), cat == shop_cat)
-	var grid := GridContainer.new()
-	grid.columns = 5
-	grid.add_theme_constant_override("h_separation", 10)
-	grid.add_theme_constant_override("v_separation", 10)
-	body.add_child(grid)
+		var cb := _btn(side, cat, _set_cat.bind(cat), 210.0, 44.0, 19)
+		var on: bool = cat == shop_cat
+		_style_btn(cb, Color("ff9f43") if on else Color("8fb8e8"), Color(1, 1, 1, 0.35), 2, 14)
+	shop_grid = GridContainer.new()
+	shop_grid.columns = 4
+	shop_grid.add_theme_constant_override("h_separation", 10)
+	shop_grid.add_theme_constant_override("v_separation", 10)
+	main.add_child(shop_grid)
+	_shop_fill()
+
+
+func _shop_ids() -> Array:
+	var out: Array = []
+	var q := shop_query.strip_edges().to_lower()
 	for id in Catalog.SHOP_ORDER:
 		if Catalog.mount_kind(id) != "":
 			continue
-		if shop_cat == "Усі" or Catalog.category(id) == shop_cat:
-			_shop_card(grid, id)
+		if shop_cat != "Усі" and Catalog.category(id) != shop_cat:
+			continue
+		if q != "":
+			var nm := str(Catalog.info(id)["name"]).to_lower()
+			if not (nm.contains(q) or Catalog.category(id).to_lower().contains(q)):
+				continue
+		out.append(id)
+	if shop_sort == 1:
+		out.sort_custom(func(a, b): return int(Catalog.info(a)["price"]) < int(Catalog.info(b)["price"]))
+	elif shop_sort == 2:
+		out.sort_custom(func(a, b): return int(Catalog.info(a)["price"]) > int(Catalog.info(b)["price"]))
+	elif shop_sort == 3:
+		out.sort_custom(func(a, b): return str(Catalog.info(a)["name"]) < str(Catalog.info(b)["name"]))
+	return out
+
+
+func _shop_fill() -> void:
+	if shop_grid == null or not is_instance_valid(shop_grid):
+		return
+	thumbs.queue.clear()
+	for c in shop_grid.get_children():
+		c.queue_free()
+	var ids := _shop_ids()
+	if ids.is_empty():
+		_label(shop_grid, "Нічого не знайдено", 22)
+		return
+	for id in ids:
+		_shop_card(shop_grid, id)
+
+
+func _shop_search(txt: String) -> void:
+	shop_query = txt
+	_shop_fill()
+
+
+func _shop_sort_next() -> void:
+	shop_sort = (shop_sort + 1) % 4
+	open_shop()
 
 
 func _set_cat(cat: String) -> void:
@@ -1478,10 +1548,12 @@ func _shop_card(parent: Node, id: String) -> void:
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_theme_constant_override("separation", 2)
 	b.add_child(v)
-	var path := "res://assets/thumbs/%s.png" % id
-	if ResourceLoader.exists(path):
+	var ctex: Texture2D = ThumbMaker.cached(id)
+	if ctex != null or id != "stairs":
 		var tr := TextureRect.new()
-		tr.texture = load(path)
+		tr.texture = ctex
+		if ctex == null:
+			thumbs.request(id, tr)
 		tr.custom_minimum_size = Vector2(0, 120)
 		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
