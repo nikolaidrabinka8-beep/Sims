@@ -2,6 +2,7 @@ extends Node3D
 ## Карта міста в 3D: вулиця, ділянки з будівлями, парк, магазин; фігурка гравця ходить по тротуарах.
 
 const Town = preload("res://scripts/town.gd")
+const Data = preload("res://scripts/data.gd")
 
 signal arrived(lot_id: String)
 
@@ -15,6 +16,8 @@ var dest_mark: MeshInstance3D
 var mats: Dictionary = {}
 var walk_t := 0.0
 var built := false
+var npcs: Array = []
+var garland: MultiMeshInstance3D
 
 
 func _mat(c: Color, unshaded := false) -> StandardMaterial3D:
@@ -165,6 +168,107 @@ func build() -> void:
 	dest_mark.visible = false
 	add_child(dest_mark)
 	_make_token()
+	_make_npcs()
+	_make_garland()
+
+
+const NPC_SHIRTS := [Color("e0584a"), Color("4f8fe0"), Color("5fbf6a"), Color("e8b84a"), Color("a66ee0"), Color("e07fb0")]
+
+
+func _make_npcs() -> void:
+	var i := 0
+	for nb in Data.NEIGHBORS:
+		var n := Node3D.new()
+		add_child(n)
+		var body := Node3D.new()
+		n.add_child(body)
+		var cap := MeshInstance3D.new()
+		var cm := CapsuleMesh.new()
+		cm.radius = 0.4
+		cm.height = 1.6
+		cap.mesh = cm
+		cap.material_override = _mat(NPC_SHIRTS[i % NPC_SHIRTS.size()])
+		cap.position = Vector3(0, 0.8, 0)
+		body.add_child(cap)
+		_ball(body, Vector3(0, 1.88, 0), 0.33, Color("f1c9a5"))
+		_label(n, str(nb["name"]), Vector3(0, 3.0, 0), 0.014, Color("ffffff"))
+		n.position = Vector3(12.0 + float(i) * 33.0, 0.0, -4.4 if i % 2 == 0 else 4.4)
+		npcs.append({"node": n, "body": body, "name": str(nb["name"]), "tgt": n.position, "wait": randf() * 3.0, "t": randf() * 6.0})
+		i += 1
+
+
+func _make_garland() -> void:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	var sm := SphereMesh.new()
+	sm.radius = 0.2
+	sm.height = 0.4
+	sm.radial_segments = 6
+	sm.rings = 3
+	mm.mesh = sm
+	var cols := [Color("ff4a4a"), Color("ffd84a"), Color("4aff7a"), Color("4ab0ff"), Color("ff7aff")]
+	var xs: Array = []
+	var xx := 0.0
+	while xx < 208.0:
+		xs.append(xx)
+		xx += 3.0
+	mm.instance_count = xs.size() * 2
+	var k := 0
+	for side in [-5.0, 5.0]:
+		for xv in xs:
+			var sag := absf(sin(float(xv) * 0.6)) * 0.25
+			mm.set_instance_transform(k, Transform3D(Basis(), Vector3(float(xv), 3.6 - sag, side)))
+			mm.set_instance_color(k, cols[k % cols.size()])
+			k += 1
+	garland = MultiMeshInstance3D.new()
+	garland.multimesh = mm
+	var gm := StandardMaterial3D.new()
+	gm.vertex_color_use_as_albedo = true
+	gm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	garland.material_override = gm
+	garland.visible = false
+	add_child(garland)
+
+
+func set_garland(on: bool) -> void:
+	if garland != null:
+		garland.visible = on
+
+
+func npc_at(p: Vector3) -> String:
+	var best := ""
+	var bd := 2.0
+	for n in npcs:
+		var q: Vector3 = (n["node"] as Node3D).position
+		var dd := Vector2(q.x - p.x, q.z - p.z).length()
+		if dd < bd:
+			bd = dd
+			best = str(n["name"])
+	return best
+
+
+func _update_npcs(dt: float) -> void:
+	for n in npcs:
+		var nd: Node3D = n["node"]
+		var body: Node3D = n["body"]
+		if float(n["wait"]) > 0.0:
+			n["wait"] = float(n["wait"]) - dt
+			body.position.y = lerpf(body.position.y, 0.0, 0.3)
+			continue
+		var tgt: Vector3 = n["tgt"]
+		var dv := tgt - nd.position
+		dv.y = 0.0
+		if dv.length() < 0.3:
+			var nx := clampf(nd.position.x + randf_range(-30.0, 30.0), 2.0, 205.0)
+			n["tgt"] = Vector3(nx, 0.0, -4.4 if randf() < 0.5 else 4.4)
+			n["wait"] = randf_range(1.0, 6.0)
+			continue
+		var dir := dv.normalized()
+		nd.position += dir * 1.7 * dt
+		nd.rotation.y = lerp_angle(nd.rotation.y, atan2(dir.x, dir.z), 0.2)
+		n["t"] = float(n["t"]) + dt
+		body.position.y = absf(sin(float(n["t"]) * 7.0)) * 0.1
 
 
 func _make_token() -> void:
@@ -436,6 +540,7 @@ func is_walking() -> bool:
 func _process(dt: float) -> void:
 	if not visible or token == null:
 		return
+	_update_npcs(dt)
 	if path.is_empty():
 		token_body.position.y = lerpf(token_body.position.y, 0.0, 0.3)
 		return

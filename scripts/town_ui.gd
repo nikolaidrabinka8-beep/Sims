@@ -2,6 +2,7 @@ extends Control
 ## Інтерфейс карти міста: заголовок, картка ділянки, кнопки.
 
 const Town = preload("res://scripts/town.gd")
+const Data = preload("res://scripts/data.gd")
 
 var game: Node
 var sel := ""
@@ -12,6 +13,9 @@ var price_lbl: Label
 var go_btn: Button
 var hint_lbl: Label
 var card: PanelContainer
+var npc_sel := ""
+var inv_btn: Button
+var event_lbl: Label
 
 
 func _sb(fill: Color, radius := 16, border := Color(1, 1, 1, 0.2)) -> StyleBoxFlat:
@@ -78,6 +82,7 @@ func _ready() -> void:
 	top.add_child(hb)
 	var t := _lbl(hb, "Карта міста «Тихе життя»", 26, Color("ee6c12"))
 	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	event_lbl = _lbl(hb, "", 22, Color("c2410c"))
 	money_lbl = _lbl(hb, "", 26, Color("1f9d4c"))
 	_btn(hb, "Назад", _back, 140.0, 52.0, 24)
 	# картка ділянки
@@ -98,15 +103,54 @@ func _ready() -> void:
 	hint_lbl.clip_text = true
 	hint_lbl.custom_minimum_size = Vector2(480, 0)
 	go_btn = _btn(v, "", _go, 0.0, 64.0, 26)
+	inv_btn = _btn(v, "Запросити в гості", _invite_npc, 0.0, 56.0, 22)
+	inv_btn.visible = false
 	select("")
 
 
 func refresh_money() -> void:
 	money_lbl.text = "§%d" % int(game.money)
+	var ev: Dictionary = game.current_event()
+	event_lbl.text = ("%s %s" % [str(ev["emoji"]), str(ev["name"])]) if not ev.is_empty() else ""
+
+
+func show_npc(nm: String) -> void:
+	sel = ""
+	npc_sel = nm
+	if game.town3d != null:
+		game.town3d.select_lot("")
+	refresh_money()
+	var bio := ""
+	for nb in Data.NEIGHBORS:
+		if str(nb["name"]) == nm:
+			bio = str(nb["bio"])
+	var r: Dictionary = game.get_rel(game.sims[game.sel], nm)
+	name_lbl.text = nm
+	desc_lbl.text = bio
+	price_lbl.text = ("Дружба %d, романтика %d" % [int(r["fr"]), int(r["ro"])]) if bool(r["known"]) else "Ви ще не знайомі"
+	hint_lbl.text = "Привітайтесь, а потім запросіть у гості."
+	go_btn.visible = true
+	go_btn.text = "Привітатися"
+	go_btn.disabled = false
+	inv_btn.visible = true
+	inv_btn.disabled = not bool(r["known"])
+	_fit_card()
+
+
+func _greet_npc() -> void:
+	game.greet_neighbor(npc_sel)
+	show_npc(npc_sel)
+
+
+func _invite_npc() -> void:
+	game.queue_invite(npc_sel)
+	inv_btn.disabled = true
 
 
 func select(id: String) -> void:
 	sel = id
+	npc_sel = ""
+	inv_btn.visible = false
 	refresh_money()
 	if game.town3d != null:
 		game.town3d.select_lot(id)
@@ -152,6 +196,9 @@ func _fit_card() -> void:
 
 
 func _go() -> void:
+	if npc_sel != "":
+		_greet_npc()
+		return
 	if sel == "":
 		return
 	game.map_walk_to(sel)

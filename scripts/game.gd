@@ -231,6 +231,77 @@ func apply_settings() -> void:
 
 # ============================================================ ЧАС
 
+var pending_invites: Array = []
+var greet_day: Dictionary = {}
+
+
+func _event_active(e: Dictionary, hour_check := true) -> bool:
+	var ok := false
+	if e.has("wd"):
+		ok = weekday() == int(e["wd"])
+	else:
+		ok = (day() - 1) % int(e["every"]) == int(e["off"])
+	if not ok:
+		return false
+	if hour_check:
+		var h := int(clock_min() / 60.0)
+		return h >= int(e["h0"]) and h < int(e["h1"])
+	return true
+
+
+func current_event() -> Dictionary:
+	for e in Data.EVENTS:
+		if _event_active(e):
+			return e
+	return {}
+
+
+func greet_neighbor(nm: String) -> void:
+	var s: Sim = sims[sel]
+	var r: Dictionary = get_rel(s, nm)
+	var first: bool = not bool(r["known"])
+	r["known"] = true
+	if int(greet_day.get(nm + str(s.info["name"]), -1)) != day():
+		greet_day[nm + str(s.info["name"])] = day()
+		r["fr"] = mini(100, int(r["fr"]) + (6 if first else 3))
+		s.add_need("social", 10.0)
+		s.add_xp("charisma", 4.0)
+	toast("👋 %s вітається з %s (дружба %d)" % [str(s.info["name"]), nm, int(r["fr"])])
+
+
+func queue_invite(nm: String) -> void:
+	if not pending_invites.has(nm):
+		pending_invites.append(nm)
+	toast("📨 %s прийде в гості, коли ви будете вдома" % nm)
+
+
+func _flush_invites() -> void:
+	if pending_invites.is_empty() or not Town.is_home(Town.lot(cur_lot)):
+		return
+	var list := pending_invites.duplicate()
+	pending_invites.clear()
+	for nm in list:
+		invite_neighbor(str(nm), false)
+
+
+func _event_bonus(lot_id: String) -> void:
+	var e := current_event()
+	if e.is_empty() or str(e["lot"]) != lot_id:
+		return
+	for s in sims:
+		s.add_buff(str(e["buff"]), float(e["bv"]), 360.0)
+		if e.has("fun"):
+			s.add_need("fun", float(e["fun"]))
+		if e.has("social"):
+			s.add_need("social", float(e["social"]))
+	if str(e["id"]) == "concert":
+		for nb in Data.NEIGHBORS:
+			var r: Dictionary = get_rel(sims[sel], str(nb["name"]))
+			r["known"] = true
+			r["fr"] = mini(100, int(r["fr"]) + 3)
+	toast("%s %s: чудова атмосфера!" % [str(e["emoji"]), str(e["name"])])
+
+
 func day() -> int:
 	return int(minutes / 1440.0) + 1
 
@@ -396,6 +467,16 @@ func _tick_hour(dm: float) -> void:
 	_hour_acc -= 60.0
 	_check_aspiration()
 	var hh := int(clock_min() / 60.0)
+	if hh == 8:
+		for e in Data.EVENTS:
+			if _event_active(e, false):
+				toast("%s %s" % [str(e["emoji"]), str(e["ann"])])
+				if str(e["id"]) == "newyear":
+					for s0 in sims:
+						s0.add_buff(str(e["buff"]), float(e["bv"]), 600.0)
+					money += int(e["gift"])
+	if town3d != null:
+		town3d.set_garland(current_event().get("id", "") == "newyear" or (hh >= 8 and hh < 22 and _event_active(Data.EVENTS[0], false)))
 	for s in sims:
 		_wish_event(s, "tick", "")
 		_emotion_roll(s)
@@ -627,6 +708,8 @@ func go_to_lot(id: String) -> bool:
 		hud.on_mode("live")
 		hud.on_lot_changed()
 	toast("Ви на ділянці «%s»" % str(l["name"]))
+	_event_bonus(id)
+	_flush_invites()
 	save_game()
 	return true
 
@@ -705,6 +788,7 @@ func close_map() -> void:
 	_cam_snap()
 	hud.on_lot_changed()
 	hud.refresh()
+	_flush_invites()
 
 
 func _map_tap(p: Vector2) -> void:
@@ -714,6 +798,10 @@ func _map_tap(p: Vector2) -> void:
 	if g == null or town3d == null:
 		return
 	var v := g as Vector3
+	var nn: String = town3d.npc_at(v)
+	if nn != "":
+		town_ui.show_npc(nn)
+		return
 	var id: String = town3d.lot_at(v)
 	if id != "":
 		town_ui.select(id)

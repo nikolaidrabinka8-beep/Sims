@@ -135,6 +135,19 @@ func _process(dt: float) -> void:
 		game._check_death(victim, 800.0)
 		print("SMOKE traits+emo+death mood %d>%d emo=%s ghost=%s" % [int(m0), int(m1), emo_a, str(victim.is_ghost())])
 		game.release_ghost(victim)
+		var nbn: String = game.town3d.npc_at(game.town3d.npcs[0]["node"].position) if game.town3d != null else "none"
+		var ev_n := 0
+		var m_save: float = game.minutes
+		for e in Data.EVENTS:
+			game.minutes = float(int(e.get("off", 0)) * 1440) + 12.0 * 60.0
+			if e.has("wd"):
+				game.minutes = float(int(e["wd"]) * 1440) + 20.0 * 60.0
+			if not game.current_event().is_empty():
+				ev_n += 1
+		game.minutes = m_save
+		game.greet_neighbor("Леся")
+		game.queue_invite("Леся")
+		print("SMOKE city npc=%s events=%d invites=%d" % [nbn, ev_n, game.pending_invites.size()])
 		print("SMOKE lanterns ok=%d/9" % lan_ok)
 		print("SMOKE roofs before=%d after_add=%d removed=%d" % [rn0, rn1, rm])
 		var an_sim = game.sims[0]
