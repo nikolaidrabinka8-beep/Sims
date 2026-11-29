@@ -465,7 +465,7 @@ static func build(id: String, tint: Color) -> Node3D:
 			var pw := Node3D.new()
 			var pm := (pres as PackedScene).instantiate() as Node3D
 			pm.scale = Vector3.ONE * 1.4
-			pm.position = Vector3(-0.08, 0.3, -0.01)
+			pm.position = Vector3(-0.08, 0.5, -0.01)
 			pw.add_child(pm)
 			return pw
 	if id == "easel" and ResourceLoader.exists("res://assets/models/easel.glb"):
@@ -473,6 +473,7 @@ static func build(id: String, tint: Color) -> Node3D:
 		if eres is PackedScene:
 			var ew := Node3D.new()
 			var em := (eres as PackedScene).instantiate() as Node3D
+			em.rotation.y = PI / 2.0
 			ew.add_child(em)
 			# нормалізація: висота ~1.7 м, по центру, низ на підлозі
 			var bb := AABB()
