@@ -151,9 +151,9 @@ func _process(dt: float) -> void:
 		print("SMOKE city npc=%s events=%d invites=%d" % [nbn, ev_n, game.pending_invites.size()])
 		var wp = game.world
 		var pt := Vector2i(1, 1)
+		wp.set_view(0)
 		var had: String = str(wp.floors.get(pt, ""))
 		wp.set_floor(pt, "wood")
-		wp.set_view(0)
 		var ch: bool = wp.change_plat(pt, 1)
 		print("SMOKE plat lv=%d fl=%s ch=%s h=%.2f bench=%s pool=%s" % [wp.cur_lv, wp.floors.has(pt), ch, wp.base_h(pt), Data.furn_actions("bench"), Data.furn_actions("pool")])
 		wp.change_plat(pt, -1)
