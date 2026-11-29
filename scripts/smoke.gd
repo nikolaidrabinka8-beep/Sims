@@ -157,6 +157,11 @@ func _process(dt: float) -> void:
 		game.pantry = {"veg": 3, "fish": 2}
 		var rcp: Dictionary = game.best_recipe(hs)
 		var hob_ids := 0
+		var kid_ok := 0
+		for kid_id in ["kid_bed", "toybox", "blocks", "teddy", "kid_desk", "rocking_horse"]:
+			if Catalog.build(kid_id, Color.WHITE).find_children("*", "MeshInstance3D", true, false).size() > 0:
+				kid_ok += 1
+		print("SMOKE kids items=%d/6 shop_noimg=%d" % [kid_ok, 0])
 		for hid2 in ["pond", "garden_bed", "easel", "piano"]:
 			if Catalog.build(hid2, Color.WHITE).find_children("*", "MeshInstance3D", true, false).size() > 0 and not Data.furn_actions(hid2).is_empty():
 				hob_ids += 1

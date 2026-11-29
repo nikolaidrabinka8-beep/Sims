@@ -93,6 +93,7 @@ const ACTIONS := {
 	"research": {"name": "Досліджувати", "min": 60, "pose": "read", "eff": {"fun": 5.0}, "sk": {"logic": 42.0}},
 	"write": {"name": "Писати оповідання", "min": 60, "pose": "read", "eff": {"fun": 7.0}, "sk": {"creativity": 36.0}},
 	"homework": {"name": "Робити домашнє завдання", "min": 60, "pose": "read", "eff": {"fun": -3.0}, "sk": {"logic": 22.0}},
+	"play_toys": {"name": "Гратися іграшками", "min": 40, "pose": "stand", "eff": {"fun": 18.0, "comfort": 2.0}, "sk": {"creativity": 10.0}},
 	"fish": {"name": "Ловити рибу", "min": 60, "pose": "stand", "eff": {"fun": 12.0, "comfort": 3.0}, "sk": {"fishing": 40.0}},
 	"garden": {"name": "Доглядати грядку", "min": 45, "pose": "stand", "eff": {"fun": 5.0, "comfort": 4.0, "hygiene": -6.0}, "sk": {"gardening": 40.0}},
 	"paint": {"name": "Малювати картину", "min": 60, "pose": "stand", "eff": {"fun": 15.0}, "sk": {"painting": 40.0, "creativity": 10.0}},
@@ -183,6 +184,12 @@ static func furn_actions(id: String) -> Array:
 		return ["tv"]
 	if id in ["stove", "counter"] or id.begins_with("kcab"):
 		return ["cook", "cook_recipe", "snack"]
+	if id == "kid_bed":
+		return ["sleep", "nap"]
+	if id in ["toybox", "blocks", "rocking_horse"]:
+		return ["play_toys"]
+	if id == "kid_desk":
+		return ["homework", "puzzle"]
 	if id == "pond":
 		return ["fish"]
 	if id == "garden_bed":
