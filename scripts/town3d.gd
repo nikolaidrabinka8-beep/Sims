@@ -42,6 +42,7 @@ func _box(parent: Node3D, pos: Vector3, size: Vector3, col: Color) -> MeshInstan
 	bm.size = size
 	mi.mesh = bm
 	mi.material_override = _mat(col)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.position = pos + Vector3(0, size.y * 0.5, 0)
 	parent.add_child(mi)
 	return mi
@@ -57,6 +58,7 @@ func _cyl(parent: Node3D, pos: Vector3, r_top: float, r_bot: float, h: float, co
 	cm.rings = 1
 	mi.mesh = cm
 	mi.material_override = _mat(col)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.position = pos + Vector3(0, h * 0.5, 0)
 	parent.add_child(mi)
 	return mi
@@ -71,6 +73,7 @@ func _ball(parent: Node3D, pos: Vector3, r: float, col: Color) -> MeshInstance3D
 	sm.rings = 6
 	mi.mesh = sm
 	mi.material_override = _mat(col)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.position = pos
 	parent.add_child(mi)
 	return mi
@@ -82,6 +85,7 @@ func _roof(parent: Node3D, pos: Vector3, size: Vector3, col: Color) -> MeshInsta
 	pm.size = size
 	mi.mesh = pm
 	mi.material_override = _mat(col)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.position = pos + Vector3(0, size.y * 0.5, 0)
 	parent.add_child(mi)
 	return mi
@@ -96,13 +100,13 @@ func _tree(parent: Node3D, pos: Vector3, sc := 1.0) -> void:
 func _label(parent: Node3D, text: String, pos: Vector3, size: float, col: Color) -> Label3D:
 	var l := Label3D.new()
 	l.text = text
-	l.font_size = 64
-	l.pixel_size = size
+	l.font_size = 40
+	l.pixel_size = size * 1.6
 	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	l.no_depth_test = true
 	l.shaded = false
 	l.modulate = col
-	l.outline_size = 14
+	l.outline_size = 6
 	l.outline_modulate = Color(0.05, 0.07, 0.1, 0.95)
 	l.position = pos
 	parent.add_child(l)
@@ -622,10 +626,34 @@ func is_walking() -> bool:
 	return not path.is_empty()
 
 
+var cull_t := 0.0
+var npc_t := 0.0
+
+
+func _cull_lots() -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	var cp := cam.global_position
+	for id in lots:
+		var rt: Node3D = lots[id]["root"]
+		var d := Vector2(rt.position.x - cp.x, rt.position.z - cp.z).length()
+		var vis := d < 95.0
+		if rt.visible != vis:
+			rt.visible = vis
+
+
 func _process(dt: float) -> void:
 	if not visible or token == null:
 		return
-	_update_npcs(dt)
+	cull_t -= dt
+	if cull_t <= 0.0:
+		cull_t = 0.3
+		_cull_lots()
+	npc_t += dt
+	if npc_t >= 0.05:
+		_update_npcs(npc_t)
+		npc_t = 0.0
 	if path.is_empty():
 		token_body.position.y = lerpf(token_body.position.y, 0.0, 0.3)
 		return

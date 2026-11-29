@@ -1078,6 +1078,100 @@ func _animate(sdt: float) -> void:
 			ra = -1.7
 			hx = 0.05
 			hy = sin(phase * 0.4) * 0.3
+		"homework":
+			la = -0.8
+			ra = -0.9 + sin(phase * 7.0) * 0.08
+			hx = 0.45
+			lean = 0.15
+			hy = sin(phase * 1.5) * 0.1
+		"fish":
+			var fc := maxf(0.0, sin(phase * 0.5))
+			ra = -1.1 - 0.9 * pow(fc, 6.0)
+			la = -1.0 - 0.9 * pow(fc, 6.0)
+			hx = 0.1
+			lean = -0.08 * pow(fc, 6.0)
+			hy = sin(phase * 0.8) * 0.15
+		"garden":
+			var gd := 0.5 + 0.5 * sin(phase * 2.0)
+			lean = 0.55 * gd
+			la = -0.6 - 0.7 * gd
+			ra = -0.6 - 0.7 * gd
+			hx = 0.2
+		"paint":
+			la = -0.9
+			ra = -1.6 + sin(phase * 3.0) * 0.35
+			hx = 0.1
+			hy = sin(phase * 0.7) * 0.2
+			yaw = sin(phase * 0.7) * 0.1
+		"piano":
+			la = -1.0 + sin(phase * 6.0) * 0.25
+			ra = -1.0 + sin(phase * 6.0 + 2.2) * 0.25
+			hx = 0.15
+			ty = sin(phase * 2.0) * 0.08
+			roll = sin(phase * 1.5) * 0.06
+		"cook_recipe":
+			la = -1.1 + sin(phase * 6.0) * 0.3
+			ra = -1.3 + sin(phase * 6.0 + 1.6) * 0.3
+			hx = 0.3
+			hy = sin(phase * 1.1) * 0.2
+		"play_toys":
+			var pt := 0.5 + 0.5 * sin(phase * 1.8)
+			lean = 0.3 * pt
+			la = -0.9 - 0.4 * pt
+			ra = -0.9 + sin(phase * 7.0) * 0.3
+			hx = 0.2
+			ty = sin(phase * 3.0) * 0.05
+		"s_propose":
+			ra = -1.0
+			la = -1.3
+			lean = 0.2
+			hx = 0.2
+		"s_woohoo", "s_tryforbaby":
+			lean = 0.15 + sin(phase * 4.0) * 0.04
+			la = -1.2
+			ra = -1.2
+		"s_baby_feed":
+			ra = -1.3 + sin(phase * 3.0) * 0.2
+			la = -1.1
+			lean = 0.25
+			hx = 0.2
+		"s_baby_change":
+			la = -0.9 + sin(phase * 5.0) * 0.25
+			ra = -0.9 - sin(phase * 5.0) * 0.25
+			lean = 0.4
+			hx = 0.2
+		"s_baby_play":
+			la = -1.4 + sin(phase * 6.0) * 0.5
+			ra = -1.4 - sin(phase * 6.0) * 0.5
+			lean = 0.3
+			ty = sin(phase * 3.0) * 0.08
+		"s_baby_sleep":
+			la = -1.1 + sin(phase * 1.2) * 0.1
+			ra = -1.1 + sin(phase * 1.2) * 0.1
+			lean = 0.3
+			roll = sin(phase * 1.2) * 0.05
+		"s_rant":
+			la = -1.3 + sin(phase * 11.0) * 0.5
+			ra = -1.3 - sin(phase * 11.0) * 0.5
+			lean = 0.1
+			hx = 0.1
+			yaw = sin(phase * 5.0) * 0.15
+		"s_inspire":
+			la = -2.7 + sin(phase * 3.0) * 0.2
+			ra = -2.7 - sin(phase * 3.0) * 0.2
+			hx = -0.15
+			lift = absf(sin(phase * 3.0)) * 0.05
+		"s_confess":
+			la = -1.0
+			ra = -1.0
+			hx = 0.3
+			roll = sin(phase * 1.2) * 0.05
+			hy = sin(phase * 0.9) * 0.2
+		"s_cheer_up":
+			ra = -0.9 + sin(phase * 3.0) * 0.35
+			la = -0.2
+			hx = 0.1
+			lean = 0.1
 		"s_hi":
 			ra = -2.5 + sin(phase * 9.0) * 0.3
 			la = -0.1
@@ -1163,7 +1257,7 @@ func _animate(sdt: float) -> void:
 			lean = 0.12
 	if p != "sit" and p != "sleep" and p != "bathe":
 		if not (cur.get("state", "") == "enter" or cur.get("state", "") == "exit" or cur.get("state", "") == "climb"):
-			position.y = lift
+			position.y = lift + (0.25 + sin(phase * 1.7) * 0.1 if is_ghost() else 0.0)
 	_sync_props(akey, sdt)
 	if model_root != null and ctx != null:
 		ctx.world.push_level(lv)
@@ -1200,10 +1294,10 @@ func _animate(sdt: float) -> void:
 
 # ============================================================ ПРЕДМЕТИ В РУКАХ І ЕФЕКТИ
 
-const PROP_OF := {"guitar": "guitar", "read": "book", "research": "book", "write": "notebook", "cook": "pan",
+const PROP_OF := {"guitar": "guitar", "read": "book", "research": "book", "write": "notebook", "cook": "pan", "cook_recipe": "pan", "homework": "notebook",
 	"snack": "plate", "dine": "plate", "lift": "barbell", "ball": "ball", "water": "can", "drums": "sticks", "train": "gloves",
 	"work": "laptop", "game": "laptop", "coffee": "cup", "drink": "cup", "photo": "camera", "curl": "dumbbell", "plunge": "plunger", "dry": "towel", "fruit": "apple"}
-const FX_OF := {"shower": "shower", "wash": "tap", "bath": "bath", "cook": "steam", "sleep": "zzz", "nap": "zzz",
+const FX_OF := {"cook_recipe": "steam", "shower": "shower", "wash": "tap", "bath": "bath", "cook": "steam", "sleep": "zzz", "nap": "zzz",
 	"dance": "notes", "guitar": "notes", "drums": "notes", "water": "can_drops", "laundry": "soap", "coffee": "steam", "keys": "notes"}
 
 var prop: Node3D = null

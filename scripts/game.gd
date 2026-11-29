@@ -818,7 +818,10 @@ func open_map() -> void:
 	saved_cam = {"focus": focus, "dist": tz_dist, "yaw": tz_yaw, "pitch": tz_pitch}
 	map_mode = true
 	world.visible = false
+	world.process_mode = Node.PROCESS_MODE_DISABLED
 	hud.visible = false
+	hud.process_mode = Node.PROCESS_MODE_DISABLED
+	sun.shadow_enabled = false
 	if town3d == null:
 		town3d = Town3D.new()
 		add_child(town3d)
@@ -859,7 +862,10 @@ func close_map() -> void:
 		town3d.visible = false
 		town3d.select_lot("")
 	world.visible = true
+	world.process_mode = Node.PROCESS_MODE_INHERIT
 	hud.visible = true
+	hud.process_mode = Node.PROCESS_MODE_INHERIT
+	sun.shadow_enabled = settings.shadows > 0 if settings != null else true
 	_lot_cam_bounds()
 	focus = Vector3(float(world.GW) / 2.0, 0, float(world.GH) / 2.0)
 	focus_goal = null
