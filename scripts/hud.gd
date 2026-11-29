@@ -6,6 +6,7 @@ const Data = preload("res://scripts/data.gd")
 const Furn = preload("res://scripts/furn.gd")
 const World = preload("res://scripts/world.gd")
 const Icon = preload("res://scripts/icon.gd")
+const ThumbMaker = preload("res://scripts/thumb_maker.gd")
 
 var game: Node
 var needs_bars: Dictionary = {}
@@ -1431,7 +1432,7 @@ func _settings_changed() -> void:
 var shop_query := ""
 var shop_sort := 0
 var shop_grid: GridContainer
-var thumbs: ThumbMaker
+var thumbs: Node
 
 
 func open_shop() -> void:

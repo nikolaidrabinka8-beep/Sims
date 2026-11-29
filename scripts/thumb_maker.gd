@@ -1,5 +1,6 @@
-class_name ThumbMaker
 extends Node
+
+const Catalog = preload("res://scripts/catalog.gd")
 
 ## Малює мініатюри меблів «на льоту» (для предметів без готової картинки) і кешує їх у user://thumbs.
 
