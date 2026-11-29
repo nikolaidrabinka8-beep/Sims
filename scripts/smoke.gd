@@ -122,6 +122,19 @@ func _process(dt: float) -> void:
 		game.hud.shop_query = ""
 		game.hud._close_modal()
 		print("SMOKE shop all=%d search_lantern=%d" % [all_n, found_n])
+		var tsim = game.sims[0]
+		var m0: float = tsim.mood()
+		tsim.info["traits"] = ["cheerful"]
+		var m1: float = tsim.mood()
+		tsim.info["traits"] = []
+		tsim.add_buff("Злий", -6.0, 100.0)
+		var emo_a: String = tsim.emotion()
+		tsim.remove_buff("Злий")
+		kid.needs["hunger"] = 0.0
+		var victim = kid
+		game._check_death(victim, 800.0)
+		print("SMOKE traits+emo+death mood %d>%d emo=%s ghost=%s" % [int(m0), int(m1), emo_a, str(victim.is_ghost())])
+		game.release_ghost(victim)
 		print("SMOKE lanterns ok=%d/9" % lan_ok)
 		print("SMOKE roofs before=%d after_add=%d removed=%d" % [rn0, rn1, rm])
 		var an_sim = game.sims[0]

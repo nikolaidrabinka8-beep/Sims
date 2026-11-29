@@ -1133,6 +1133,9 @@ func show_sim_info() -> void:
 		_label(body, "Етап: %s (до наступного ≈ %.1f дн.) · успішність у школі: %d" % [str(Data.STAGE_NAMES[stg]), left / 1440.0, int(s.info.get("grade", 50.0))] if stg != "baby" else "Етап: Немовля (до наступного ≈ %.1f дн.)" % (left / 1440.0), 20)
 	if str(s.info.get("spouse", "")) != "":
 		_label(body, "💍 У шлюбі з: %s" % str(s.info["spouse"]), 20)
+	if s.is_ghost():
+		_label(body, "👻 Привид", 22)
+		_btn(modal_footer, "Відпустити привида", game.release_ghost.bind(s), 260.0, 54.0, 20)
 	var tr := "Риси: "
 	var tl: Array = []
 	for t in (s.info.get("traits", []) as Array):

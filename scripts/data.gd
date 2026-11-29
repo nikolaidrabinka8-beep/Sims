@@ -18,8 +18,14 @@ const TRAITS := {
 	"smart": {"name": "Розумний", "desc": "Швидше росте логіка"},
 	"neat": {"name": "Охайний", "desc": "Гігієна падає швидше, але душ дає більше"},
 	"foodie": {"name": "Ласун", "desc": "Швидше голодніє, краще готує"},
+	"cheerful": {"name": "Життєрадісний", "desc": "Настрій вищий на 6, рідше злиться"},
+	"gloomy": {"name": "Похмурий", "desc": "Настрій нижчий на 5, але швидше росте творчість"},
+	"hothead": {"name": "Запальний", "desc": "Часто злиться, але в гніві не втомлюється"},
+	"romantic": {"name": "Романтик", "desc": "Романтичні дії вдаються частіше, легше закохується"},
+	"lazy": {"name": "Лінивий", "desc": "Швидше втомлюється, повільніше вчиться"},
 }
 
+const EMO_BUFFS := ["Злий", "Натхненний", "Закоханий", "Наляканий", "Горе"]
 const ASPIRATIONS := {
 	"chef": {"name": "Шеф-кухар", "desc": "Досягти 8 рівня готування", "skill": "cooking", "goal": 8},
 	"athlete": {"name": "Чемпіон", "desc": "Досягти 8 рівня спорту", "skill": "fitness", "goal": 8},
@@ -127,6 +133,10 @@ const SOCIAL := {
 	"baby_change": {"cat": 3, "name": "Поміняти підгузок", "min": 6, "fr": 0, "ro": 0, "soc": 5.0, "need_fr": -100, "need_ro": 0, "diff": 0, "care": {"hygiene": 70.0}},
 	"baby_play": {"cat": 3, "name": "Пограти з немовлям", "min": 15, "fr": 0, "ro": 0, "soc": 20.0, "need_fr": -100, "need_ro": 0, "diff": 0, "care": {"fun": 45.0, "social": 30.0}},
 	"baby_sleep": {"cat": 3, "name": "Вкласти спати", "min": 12, "fr": 0, "ro": 0, "soc": 8.0, "need_fr": -100, "need_ro": 0, "diff": 0, "care": {"energy": 60.0}},
+	"rant": {"cat": 2, "name": "Вилити злість", "min": 8, "fr": -4, "ro": 0, "soc": 14.0, "need_fr": -100, "need_ro": 0, "diff": 0, "emo": "Злий"},
+	"inspire": {"cat": 0, "name": "Поділитися натхненням", "min": 12, "fr": 5, "ro": 0, "soc": 18.0, "need_fr": -100, "need_ro": 0, "diff": 0, "emo": "Натхненний"},
+	"confess": {"cat": 1, "name": "Зізнатися в коханні", "min": 12, "fr": 3, "ro": 12, "soc": 20.0, "need_fr": 20, "need_ro": 30, "diff": 10, "emo": "Закоханий"},
+	"cheer_up": {"cat": 0, "name": "Підбадьорити", "min": 12, "fr": 5, "ro": 0, "soc": 15.0, "need_fr": -100, "need_ro": 0, "diff": 0, "oemo": "Пригнічений"},
 	"tease": {"cat": 2, "name": "Підколоти", "min": 5, "fr": -6, "ro": 0, "soc": 8.0, "need_fr": -100, "need_ro": 0, "diff": 0},
 	"prank": {"cat": 2, "name": "Розіграш", "min": 8, "fr": 7, "ro": 0, "soc": 14.0, "need_fr": 0, "need_ro": 0, "diff": 40},
 	"insult": {"cat": 2, "name": "Образити", "min": 3, "fr": -14, "ro": -4, "soc": 4.0, "need_fr": -100, "need_ro": 0, "diff": 0},

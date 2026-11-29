@@ -285,6 +285,9 @@ func select_sim(i: int) -> void:
 	if sims.is_empty():
 		return
 	i = clampi(i, 0, sims.size() - 1)
+	if (sims[i] as Sim).is_ghost():
+		toast("Привид не слухається команд")
+		return
 	if (sims[i] as Sim).stage() == "baby":
 		toast("Немовля ще не може діяти самостійно. Торкніться його, щоб доглянути")
 		return
@@ -336,6 +339,7 @@ func _process(dt: float) -> void:
 	if dm > 0.0:
 		for s in sims.duplicate():
 			s.decay(dm)
+			_check_death(s, dm)
 			if s.stage() != "adult":
 				s.age_min += dm
 				_check_growth(s)
@@ -394,6 +398,7 @@ func _tick_hour(dm: float) -> void:
 	var hh := int(clock_min() / 60.0)
 	for s in sims:
 		_wish_event(s, "tick", "")
+		_emotion_roll(s)
 		if s.stage() == "baby" and not s.away:
 			if float(s.needs["hunger"]) < 25.0 or float(s.needs["hygiene"]) < 20.0 or float(s.needs["fun"]) < 15.0:
 				toast("👶 %s плаче! Погодуйте або доглядіть" % str(s.info["name"]))
@@ -500,6 +505,7 @@ func _add_household_sim(info: Dictionary, t: Vector2i) -> Node3D:
 	s.ctx = self
 	s.setup(info, false)
 	s.apply_stage()
+	s.apply_ghost()
 	world.push_level(0)
 	var ft := world.nearest_free(t)
 	world.pop_level()
@@ -1672,6 +1678,12 @@ func social_available(s: Sim, other: Sim, sid: String) -> bool:
 		return false
 	if int(r["ro"]) < int(sd["need_ro"]):
 		return false
+	if sd.has("emo") and s.emotion() != str(sd["emo"]):
+		return false
+	if sd.has("oemo") and other.emotion() != str(sd["oemo"]):
+		return false
+	if other.is_ghost() or s.is_ghost():
+		return false
 	var os := other.stage()
 	if sd.has("care"):
 		return os == "baby"
@@ -1755,6 +1767,12 @@ func _resolve_social(s: Sim, a: Dictionary) -> void:
 		chance += float(r["ro"]) * 0.2
 	if s.has_trait("social"):
 		chance += 8.0
+	if s.has_trait("romantic") and int(sd["cat"]) == 1:
+		chance += 10.0
+	if s.has_buff("Злий") and int(sd["cat"]) != 2:
+		chance -= 15.0
+	if o.has_buff("Злий") and int(sd["cat"]) == 0:
+		chance -= 8.0
 	chance = clampf(chance, 5.0, 95.0)
 	var ok := randf() * 100.0 < chance
 	var dfr := int(sd["fr"])
@@ -1762,6 +1780,25 @@ func _resolve_social(s: Sim, a: Dictionary) -> void:
 	var n: String = str(o.info["name"])
 	if sid == "tease" or sid == "insult":
 		ok = false
+	if sid == "rant":
+		ok = false
+		s.remove_buff("Злий")
+		s.add_need("social", 10.0)
+		o.add_buff("Наляканий", -4.0, 120.0)
+	if sid == "inspire":
+		ok = true
+		s.remove_buff("Натхненний")
+		o.add_buff("Натхненний", 6.0, 240.0)
+		o.add_xp("creativity", 10.0)
+	if sid == "cheer_up":
+		ok = true
+		o.add_buff("Підбадьорений", 8.0, 240.0)
+		o.remove_buff("Незручна розмова")
+	if sid == "confess":
+		ok = ok or randf() < 0.5
+		if ok:
+			s.remove_buff("Закоханий")
+			o.add_buff("Закоханий", 8.0, 360.0)
 	if sid == "prank":
 		if ok:
 			s.add_need("fun", 10.0)
@@ -1788,6 +1825,9 @@ func _resolve_social(s: Sim, a: Dictionary) -> void:
 		_wedding_party()
 	if ok and sd.has("preg"):
 		_try_pregnancy(s, o, float(sd["preg"]))
+	if ok and int(sd["cat"]) == 1 and sid != "confess":
+		s.add_buff("Закоханий", 8.0, 360.0)
+		o.add_buff("Закоханий", 8.0, 360.0)
 	r["fr"] = clampi(int(r["fr"]) + dfr, -100, 100)
 	r["ro"] = clampi(int(r["ro"]) + dro, 0, 100)
 	if not rr.is_empty():
@@ -1799,6 +1839,8 @@ func _resolve_social(s: Sim, a: Dictionary) -> void:
 		toast("%s: «%s» — вдало! Дружба з %s: %d" % [str(s.info["name"]), str(sd["name"]), n, int(r["fr"])])
 	else:
 		s.add_buff("Незручна розмова", -6.0, 180.0)
+		if sid != "rant" and (s.has_trait("hothead") or randf() < 0.15):
+			s.add_buff("Злий", -6.0, 180.0)
 		toast("%s: «%s» — не вийшло. Дружба з %s: %d" % [str(s.info["name"]), str(sd["name"]), n, int(r["fr"])])
 	if sfx != null:
 		sfx.play("click" if ok else "error")
@@ -1811,7 +1853,7 @@ func autonomy(s: Sim) -> void:
 
 
 func _autonomy_inner(s: Sim) -> void:
-	if s.stage() == "baby":
+	if s.stage() == "baby" or s.is_ghost():
 		return
 	var worst := ""
 	var wv := 28.0
@@ -1931,6 +1973,76 @@ func choose_career(s: Sim, cid: String) -> void:
 	s.career = {"id": cid, "level": 0, "perf": 0.0, "tasks": [], "task_day": -1}
 	_gen_tasks(s)
 	toast("%s: нова кар'єра — %s" % [str(s.info["name"]), str(Data.CAREERS[cid]["name"])])
+
+
+func _emotion_roll(s: Sim) -> void:
+	if s.away or s.is_npc or s.stage() == "baby":
+		return
+	if s.is_ghost():
+		for o in sims:
+			if o != s and not o.is_ghost() and not o.away and o.lv == s.lv and randf() < 0.2:
+				o.add_buff("Наляканий", -5.0, 120.0)
+				toast("👻 %s лякає %s" % [str(s.info["name"]), str(o.info["name"])])
+				break
+		return
+	var m := s.mood()
+	var pa := 0.25 if s.has_trait("hothead") else (0.05 if s.has_trait("cheerful") else 0.12)
+	if m < 38.0 and not s.has_buff("Злий") and randf() < pa * 2.0:
+		s.add_buff("Злий", -6.0, 180.0)
+		toast("😠 %s розлютився(лась)" % str(s.info["name"]))
+	elif m > 80.0 and not s.has_buff("Натхненний") and randf() < 0.2:
+		s.add_buff("Натхненний", 6.0, 240.0)
+		toast("✨ %s відчуває натхнення" % str(s.info["name"]))
+	elif s.has_trait("hothead") and not s.has_buff("Злий") and randf() < 0.06:
+		s.add_buff("Злий", -6.0, 120.0)
+		toast("😠 %s розлютився(лась)" % str(s.info["name"]))
+
+
+func _check_death(s: Sim, dm: float) -> void:
+	if s.is_ghost() or s.is_npc or s.away:
+		return
+	if float(s.needs["hunger"]) <= 0.5:
+		s.starve_min += dm
+	else:
+		s.starve_min = maxf(0.0, s.starve_min - dm * 2.0)
+	if s.starve_min >= 720.0:
+		die(s, "від голоду")
+
+
+func die(s: Sim, cause: String) -> void:
+	s.cancel_all()
+	s.starve_min = 0.0
+	s.info["ghost"] = true
+	s.buffs.clear()
+	for n in Data.NEEDS:
+		s.needs[n] = 70.0
+	s.apply_ghost()
+	toast("💀 %s помер(ла) %s. Тепер це привид" % [str(s.info["name"]), cause])
+	var sp := str(s.info.get("spouse", ""))
+	for o in sims:
+		if o == s or o.is_ghost():
+			continue
+		if str(o.info["name"]) == sp:
+			o.add_buff("Горе", -15.0, 2880.0)
+		else:
+			o.add_buff("Горе", -6.0, 1440.0)
+	if sel < sims.size() and sims[sel] == s:
+		for j in sims.size():
+			if not (sims[j] as Sim).is_ghost() and (sims[j] as Sim).stage() != "baby":
+				select_sim(j)
+				break
+
+
+func release_ghost(s: Sim) -> void:
+	if not s.is_ghost():
+		return
+	var i := sims.find(s)
+	if i < 0 or sims.size() <= 1:
+		return
+	sims.remove_at(i)
+	s.queue_free()
+	sel = clampi(sel, 0, sims.size() - 1)
+	toast("🕊️ Привид відпущено")
 
 
 func _check_growth(s: Sim) -> void:

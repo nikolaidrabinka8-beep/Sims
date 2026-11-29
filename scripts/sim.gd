@@ -43,6 +43,7 @@ var climb_y1 := 0.0
 var buffs: Array = []
 var preg_min: float = 0.0
 var age_min: float = 0.0
+var starve_min: float = 0.0
 
 
 func stage() -> String:
@@ -218,10 +219,39 @@ func mood() -> float:
 	var bf := 0.0
 	for b in buffs:
 		bf += float(b["v"])
+	if has_trait("cheerful"):
+		bf += 6.0
+	if has_trait("gloomy"):
+		bf -= 5.0
 	return clampf(sum / 6.0 - low + bf, 0.0, 100.0)
 
 
+func has_buff(t: String) -> bool:
+	for b in buffs:
+		if str(b["t"]) == t:
+			return true
+	return false
+
+
+func remove_buff(t: String) -> void:
+	for i in range(buffs.size() - 1, -1, -1):
+		if str(buffs[i]["t"]) == t:
+			buffs.remove_at(i)
+
+
+func is_ghost() -> bool:
+	return bool(info.get("ghost", false))
+
+
+func apply_ghost() -> void:
+	var tr := 0.55 if is_ghost() else 0.0
+	for n in find_children("*", "GeometryInstance3D", true, false):
+		(n as GeometryInstance3D).transparency = tr
+
+
 func emotion() -> String:
+	if is_ghost():
+		return "Привид"
 	var lows := {"hunger": "Голодний", "energy": "Виснажений", "hygiene": "Неохайний", "fun": "Нудьгує", "social": "Самотній", "comfort": "Незатишно"}
 	var wn := "energy"
 	var wv := 100.0
@@ -231,6 +261,9 @@ func emotion() -> String:
 			wn = n
 	if wv < 22.0:
 		return lows[wn]
+	for eb in Data.EMO_BUFFS:
+		if has_buff(str(eb)):
+			return str(eb)
 	var m := mood()
 	if m >= 82.0:
 		return "Щасливий"
@@ -277,6 +310,10 @@ func decay(dm: float) -> void:
 		var f := 1.0
 		if n == "energy" and has_trait("active"):
 			f = 0.8
+		if n == "energy" and has_trait("lazy"):
+			f = 1.25
+		if n == "energy" and has_trait("hothead") and has_buff("Злий"):
+			f = 0.5
 		if n == "hunger" and has_trait("foodie"):
 			f = 1.25
 		if n == "hygiene" and has_trait("neat"):
@@ -291,7 +328,7 @@ func decay(dm: float) -> void:
 		ctx.world.pop_level()
 	var cv: float = needs["comfort"]
 	needs["comfort"] = clampf(cv + clampf(target - cv, -6.0 * h, 6.0 * h), 0.0, 100.0)
-	if is_npc:
+	if is_npc or is_ghost():
 		for n in Data.NEEDS:
 			needs[n] = 70.0
 
@@ -302,6 +339,10 @@ func add_need(n: String, v: float) -> void:
 
 func add_xp(s: String, amt: float) -> void:
 	var mult := mood_mult()
+	if has_trait("lazy"):
+		mult *= 0.8
+	if s == "creativity" and has_trait("gloomy"):
+		mult *= 1.3
 	if (s == "fitness" and has_trait("active")) or (s == "creativity" and has_trait("creative")) or (s == "logic" and has_trait("smart")) or (s == "cooking" and has_trait("foodie")):
 		mult *= 1.3
 	if str(info.get("asp", "")) != "" and Data.ASPIRATIONS.get(str(info["asp"]), {}).get("skill", "") == s:
