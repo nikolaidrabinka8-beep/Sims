@@ -1008,6 +1008,7 @@ const COST_DOOR := 60
 const COST_WINDOW := 80
 const COST_ARCH := 40
 const COST_PAINT := 5
+const COST_ROOF := 15
 
 
 func set_mode(m: String) -> void:
@@ -1104,7 +1105,7 @@ func _build_press(p: Vector2) -> void:
 		return
 	if tool == "erase":
 		edge_hover = _pick_edge(p)
-	if tool in ["room", "floor", "erase"]:
+	if tool in ["room", "floor", "erase", "roof"]:
 		drag_a = tile_at(p)
 		drag_b = drag_a
 		drag_active = drag_a.x >= 0
@@ -1188,6 +1189,8 @@ func _build_release(p: Vector2, is_tap: bool) -> void:
 		_commit_room()
 	elif tool == "floor":
 		_commit_floor()
+	elif tool == "roof":
+		_commit_roof()
 	elif tool == "erase":
 		_commit_erase()
 	_record_undo(b1)
@@ -1315,12 +1318,31 @@ func _commit_floor() -> void:
 			sfx.play("place")
 
 
+func _commit_roof() -> void:
+	var x0 := clampi(mini(drag_a.x, drag_b.x), 0, world.GW - 1)
+	var x1 := clampi(maxi(drag_a.x, drag_b.x), 0, world.GW - 1)
+	var z0 := clampi(mini(drag_a.y, drag_b.y), 0, world.GH - 1)
+	var z1 := clampi(maxi(drag_a.y, drag_b.y), 0, world.GH - 1)
+	var n := (x1 - x0 + 1) * (z1 - z0 + 1)
+	if n < 2:
+		toast("Проведіть по ділянці, щоб накрити її дахом")
+		return
+	if world.roof_style >= 4:
+		toast("Оберіть стиль даху")
+		return
+	if spend(n * COST_ROOF):
+		world.add_roof(x0, z0, x1, z1, world.cur_lv, world.roof_style)
+		if sfx != null:
+			sfx.play("place")
+
+
 func _commit_erase() -> void:
 	var x0 := clampi(mini(drag_a.x, drag_b.x), 0, world.GW - 1)
 	var x1 := clampi(maxi(drag_a.x, drag_b.x), 0, world.GW - 1)
 	var z0 := clampi(mini(drag_a.y, drag_b.y), 0, world.GH - 1)
 	var z1 := clampi(maxi(drag_a.y, drag_b.y), 0, world.GH - 1)
 	var refund := 0
+	refund += world.remove_roofs_in(x0, z0, x1, z1, world.cur_lv) * COST_ROOF * 2
 	for k in world.edges.keys():
 		var kk: Vector3i = k
 		var inside := false

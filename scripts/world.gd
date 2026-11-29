@@ -50,6 +50,7 @@ var cur_lv := 0
 var roof_style := 0
 const ROOF_NAMES := ["двосхилий", "вальмовий", "плоский", "односхилий", "без даху"]
 var roof_mi: MeshInstance3D
+var roofs: Array = []
 var loading := false
 var _lv_stack: Array = []
 
@@ -154,17 +155,11 @@ func find_stairs(level: int) -> Furn:
 	return null
 
 
-func _update_roof() -> void:
-	if roof_mi != null:
-		roof_mi.queue_free()
-		roof_mi = null
+func auto_roofs() -> void:
+	# стартові будинки: готовий дах над верхнім поверхом (гравець будує свій сам)
+	roofs.clear()
 	var top := top_level()
 	var fl: Dictionary = lvls[top]["floors"]
-	if fl.is_empty() or roof_style >= 4 or walls_mode != 0 or cur_lv != top:
-		return
-	var y0 := float(top) * LEVEL_H + WALL_H
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var seen := {}
 	for t0 in fl:
 		if seen.has(t0):
@@ -178,15 +173,58 @@ func _update_roof() -> void:
 		while not stack.is_empty():
 			var tt: Vector2i = stack.pop_back()
 			x0 = mini(x0, tt.x)
-			x1 = maxi(x1, tt.x + 1)
+			x1 = maxi(x1, tt.x)
 			z0 = mini(z0, tt.y)
-			z1 = maxi(z1, tt.y + 1)
+			z1 = maxi(z1, tt.y)
 			for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
 				var nt: Vector2i = tt + (d as Vector2i)
 				if fl.has(nt) and not seen.has(nt):
 					seen[nt] = true
 					stack.append(nt)
-		_roof_gable(st, float(x0), float(x1), float(z0), float(z1), y0)
+		roofs.append({"x0": x0, "z0": z0, "x1": x1, "z1": z1, "lv": top, "st": roof_style})
+	_update_roof()
+
+
+func add_roof(x0: int, z0: int, x1: int, z1: int, lv: int, st: int) -> void:
+	roofs.append({"x0": x0, "z0": z0, "x1": x1, "z1": z1, "lv": lv, "st": st})
+	_update_roof()
+
+
+func remove_roofs_in(x0: int, z0: int, x1: int, z1: int, lv: int) -> int:
+	var n := 0
+	for r in roofs.duplicate():
+		if int(r["lv"]) != lv:
+			continue
+		if int(r["x1"]) < x0 or int(r["x0"]) > x1 or int(r["z1"]) < z0 or int(r["z0"]) > z1:
+			continue
+		roofs.erase(r)
+		n += 1
+	_update_roof()
+	return n
+
+
+func _update_roof() -> void:
+	if roof_mi != null:
+		roof_mi.queue_free()
+		roof_mi = null
+	if roofs.is_empty() or walls_mode != 0:
+		return
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var any := false
+	var saved := roof_style
+	for r in roofs:
+		if int(r["lv"]) != cur_lv:
+			continue
+		var y0 := float(int(r["lv"])) * LEVEL_H + WALL_H
+		roof_style = int(r["st"])
+		if roof_style >= 4:
+			continue
+		_roof_gable(st, float(r["x0"]), float(int(r["x1"]) + 1), float(r["z0"]), float(int(r["z1"]) + 1), y0)
+		any = true
+	roof_style = saved
+	if not any:
+		return
 	roof_mi = MeshInstance3D.new()
 	roof_mi.mesh = st.commit()
 	roof_mi.material_override = mat(Color("a8503c"), 0.8)
@@ -1160,7 +1198,7 @@ func to_dict() -> Dictionary:
 		_bind(i)
 		out.append(_level_dict())
 	_bind(keep)
-	return {"levels": out, "walls_mode": walls_mode, "roof_style": roof_style}
+	return {"levels": out, "walls_mode": walls_mode, "roof_style": roof_style, "roofs": roofs.duplicate(true)}
 
 
 func _clear_level() -> void:
@@ -1185,6 +1223,7 @@ func clear_all() -> void:
 		_clear_level()
 	_bind(keep)
 	lamp_lights.clear()
+	roofs.clear()
 	_floors_dirty = true
 
 
@@ -1228,6 +1267,10 @@ func from_dict(d: Dictionary) -> void:
 		rebuild_floors()
 		nav_dirty = true
 	_bind(0)
+	if d.has("roofs"):
+		roofs = (d["roofs"] as Array).duplicate(true)
+	elif not public_lot:
+		auto_roofs()
 	apply_walls_mode()
 	set_view(0)
 

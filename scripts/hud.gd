@@ -22,7 +22,7 @@ var build_panel: Control
 var btn_cols: Dictionary = {}
 const MODE_COL := {"live": "35c759", "build": "ff9f43", "buy": "ff5fa2"}
 const MODE_ICON := {"live": "house", "build": "hammer", "buy": "bag"}
-const TOOL_COL := {"hand": "5a8cff", "room": "ff7a3d", "wall": "c9824a", "floor": "2fbf71", "door": "a0623a", "window": "3fb8ff", "arch": "9b6bff", "paint": "ff5fa2", "erase": "ff4d4d", "undo": "6b7280"}
+const TOOL_COL := {"hand": "5a8cff", "room": "ff7a3d", "wall": "c9824a", "floor": "2fbf71", "roof": "d9573a", "door": "a0623a", "window": "3fb8ff", "arch": "9b6bff", "paint": "ff5fa2", "erase": "ff4d4d", "undo": "6b7280"}
 var bubble_layer: Control
 var bubbles: Array = []
 var bubble_sig := ""
@@ -44,7 +44,6 @@ var buy_bar: HBoxContainer
 var mode_btns: Dictionary = {}
 var walls_btn: Button
 var level_btn: Button
-var roof_btn: Button
 var toast_box: VBoxContainer
 var popup: PanelContainer
 var popup_body: VBoxContainer
@@ -59,7 +58,7 @@ var cost_label: Label
 var cancel_btn: Button
 
 const UI := 0.8
-const TOOLS := [["hand", "Камера"], ["room", "Кімната"], ["wall", "Стіна"], ["floor", "Підлога"], ["door", "Двері"], ["window", "Вікно"], ["arch", "Арка"], ["paint", "Фарба"], ["erase", "Стерти"]]
+const TOOLS := [["hand", "Камера"], ["room", "Кімната"], ["wall", "Стіна"], ["floor", "Підлога"], ["roof", "Дах"], ["door", "Двері"], ["window", "Вікно"], ["arch", "Арка"], ["paint", "Фарба"], ["erase", "Стерти"]]
 
 
 # ============================================================ ХЕЛПЕРИ
@@ -284,7 +283,6 @@ func build_ui() -> void:
 	tr.add_theme_constant_override("separation", 6)
 	tr_root.add_child(tr)
 	level_btn = _btn(tr, "Поверх 1", _on_level, 0.0, 44.0, 17)
-	roof_btn = _btn(tr, "Дах: двосхилий", _on_roof, 0.0, 44.0, 17)
 	walls_btn = _btn(tr, "Стіни: повні", _on_walls, 0.0, 44.0, 17)
 	# поточна дія (зверху по центру)
 	var act_c := CenterContainer.new()
@@ -665,13 +663,8 @@ func _on_level() -> void:
 	game.toggle_level()
 
 
-func _on_roof() -> void:
-	game.toggle_roof()
-
-
 func on_level() -> void:
 	level_btn.text = "Поверх %d" % (game.world.cur_lv + 1)
-	roof_btn.text = "Дах: " + str(World.ROOF_NAMES[game.world.roof_style])
 
 
 func _on_walls() -> void:
@@ -742,6 +735,9 @@ func on_tool() -> void:
 		for k in World.FLOOR_TYPES:
 			var fd: Dictionary = World.FLOOR_TYPES[k]
 			_card(opts_row, str(fd["name"]), "§%d" % int(fd["price"]), fd["color"], _pick_floor.bind(str(k)), k == game.floor_sel)
+	if tool == "roof":
+		for i in 4:
+			_card(opts_row, str(World.ROOF_NAMES[i]), "§%d/м²" % game.COST_ROOF, Color("d9573a"), _pick_roof.bind(i), i == game.world.roof_style)
 	if tool == "room" or tool == "wall" or tool == "paint":
 		for i in World.WALL_COLORS.size():
 			_card(opts_row, "", "", World.WALL_COLORS[i], _pick_wall_col.bind(i), i == game.wall_col_sel)
@@ -750,6 +746,7 @@ func on_tool() -> void:
 		"room": "Проведіть пальцем по землі: кімната зі стінами й підлогою. Стіна §20/м",
 		"wall": "Проведіть вздовж лінії сітки. §20 за метр",
 		"floor": "Проведіть, щоб покрити підлогу",
+		"roof": "Оберіть стиль і проведіть по будинку: дах §15/м². Дах видно в режимі «Стіни: повні»",
 		"door": "Торкніться стіни: двері §60",
 		"window": "Торкніться стіни: вікно §80",
 		"arch": "Торкніться стіни: арка §40",
@@ -816,6 +813,11 @@ func _on_undo() -> void:
 
 func _pick_tool(t: String) -> void:
 	game.set_tool(t)
+
+
+func _pick_roof(i: int) -> void:
+	game.world.roof_style = i
+	on_tool()
 
 
 func _pick_floor(k: String) -> void:

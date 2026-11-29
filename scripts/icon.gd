@@ -102,6 +102,9 @@ func _draw() -> void:
 			_line(c + Vector2(3.0, -2.0) * u, c + Vector2(3.0, 0.4) * u, w * 0.7)
 			_line(c + Vector2(3.0, 0.4) * u, c + Vector2(0.0, 0.4) * u, w * 0.7)
 			_line(c + Vector2(0.0, 0.4) * u, c + Vector2(0.0, 3.4) * u, w)
+		"roof":
+			draw_colored_polygon(PackedVector2Array([c + Vector2(-4.2, 0.8) * u, c + Vector2(0, -3.6) * u, c + Vector2(4.2, 0.8) * u]), fg)
+			draw_rect(Rect2(c + Vector2(-2.8, 0.8) * u, Vector2(5.6, 2.8) * u), fg)
 		"erase":
 			_line(c + Vector2(-3.0, -3.0) * u, c + Vector2(3.0, 3.0) * u, w)
 			_line(c + Vector2(3.0, -3.0) * u, c + Vector2(-3.0, 3.0) * u, w)

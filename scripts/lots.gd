@@ -33,6 +33,10 @@ static func windows(W: Node3D, keys: Array) -> void:
 static func finish(W: Node3D) -> void:
 	W.fix_bad_furniture()
 	W.rebuild_floors()
+	if W.public_lot:
+		W.roofs.clear()
+	else:
+		W.auto_roofs()
 	W._update_roof()
 
 

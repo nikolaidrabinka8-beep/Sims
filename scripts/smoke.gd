@@ -91,6 +91,11 @@ func _process(dt: float) -> void:
 			game.world.set_view(game.world.top_level())
 			game.world._update_roof()
 		print("SMOKE roof style=%d" % game.world.roof_style)
+		var rn0: int = game.world.roofs.size()
+		game.world.add_roof(2, 2, 5, 5, 0, 0)
+		var rn1: int = game.world.roofs.size()
+		var rm: int = game.world.remove_roofs_in(2, 2, 5, 5, 0)
+		print("SMOKE roofs before=%d after_add=%d removed=%d" % [rn0, rn1, rm])
 		var an_sim = game.sims[0]
 		var an_n := 0
 		var an_old: Dictionary = an_sim.cur
