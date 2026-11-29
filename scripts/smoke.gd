@@ -95,6 +95,12 @@ func _process(dt: float) -> void:
 		game.world.add_roof(2, 2, 5, 5, 0, 0)
 		var rn1: int = game.world.roofs.size()
 		var rm: int = game.world.remove_roofs_in(2, 2, 5, 5, 0)
+		var lan_ok := 0
+		for li in range(1, 10):
+			var ln: Node3D = Catalog.build("lantern_%d" % li, Color.WHITE)
+			if ln.find_children("*", "MeshInstance3D", true, false).size() > 0:
+				lan_ok += 1
+		print("SMOKE lanterns ok=%d/9" % lan_ok)
 		print("SMOKE roofs before=%d after_add=%d removed=%d" % [rn0, rn1, rm])
 		var an_sim = game.sims[0]
 		var an_n := 0

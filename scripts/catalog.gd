@@ -36,6 +36,15 @@ const ITEMS := {
 	"floorlamp_1": {"name": "Торшер", "price": 35, "w": 0.592, "d": 0.592, "h": 1.788},
 	"lamp_5": {"name": "Лампа 5", "price": 20, "w": 0.563, "d": 0.563, "h": 0.944},
 	"picture_1": {"name": "Картина", "price": 40, "w": 1.140, "d": 0.098, "h": 1.446},
+	"lantern_1": {"name": "Ліхтар дерев'яний", "price": 40, "w": 0.32, "d": 0.32, "h": 0.48},
+	"lantern_2": {"name": "Ліхтар малий", "price": 35, "w": 0.62, "d": 0.62, "h": 0.71},
+	"lantern_3": {"name": "Ліхтар темний", "price": 30, "w": 0.42, "d": 0.42, "h": 0.58},
+	"lantern_4": {"name": "Ліхтар середній", "price": 55, "w": 0.76, "d": 0.68, "h": 0.87},
+	"lantern_5": {"name": "Ліхтар високий", "price": 60, "w": 0.48, "d": 0.48, "h": 1.49},
+	"lantern_6": {"name": "Паперовий ліхтар", "price": 70, "w": 1.02, "d": 0.72, "h": 2.27},
+	"lantern_7": {"name": "Садовий ліхтар", "price": 65, "w": 0.6, "d": 0.6, "h": 2.05},
+	"lantern_8": {"name": "Ліхтар на стійці", "price": 75, "w": 0.3, "d": 0.9, "h": 2.26},
+	"lantern_9": {"name": "Ліхтар з кронштейном", "price": 70, "w": 0.3, "d": 0.9, "h": 2.23},
 	"picture_2": {"name": "Пейзаж", "price": 30, "w": 1.0, "d": 0.06, "h": 0.7},
 	"mirror_1": {"name": "Дзеркало", "price": 45, "w": 0.9, "d": 0.06, "h": 1.5},
 	"mirror_2": {"name": "Високе дзеркало", "price": 70, "w": 0.7, "d": 0.06, "h": 1.9},
@@ -163,7 +172,7 @@ const ITEMS := {
 	"pillow_4": {"name": "Подушка 4", "price": 15, "w": 0.468, "d": 0.221, "h": 0.244},
 }
 
-const SHOP_ORDER := ["stairs", "bed", "sofa", "table", "chair", "wardrobe", "counter", "toilet", "bathtub", "tv", "plant", "fridge", "stove", "sink", "bookshelf", "desk", "armchair", "rug", "lamp", "nightstand", "office_chair", "dresser", "table_lamp", "crib", "plant2", "vitrine", "guitar", "armchair_1", "armchair_2", "armchair_3", "armchair_4", "bath_1", "bath_2", "bath_3", "bath_4", "bath_5", "bath_6", "bath_7", "bed_1", "bed_2", "bed_3", "books_1", "books_2", "books_3", "books_4", "books_5", "cabinet_1", "cabinet_2", "cabinet_3", "cabinet_4", "chair_1", "chair_2", "chair_3", "chair_4", "curtain_1", "curtain_2", "curtain_3", "curtain_4", "door_1", "door_2", "door_3", "door_4", "gym_1", "gym_2", "gym_3", "gym_4", "gym_5", "med_1", "med_2", "med_3", "med_4", "med_5", "med_6", "lamp_1", "lamp_2", "lamp_3", "lamp_4", "music_1", "music_2", "music_3", "music_4", "ochair_1", "planter_1", "planter_2", "planter_3", "prop_1", "prop_2", "prop_3", "prop_4", "prop_5", "prop_6", "prop_7", "prop_8", "prop_9", "prop_10", "prop_11", "prop_12", "prop_13", "shelf_1", "shelf_2", "shelf_3", "shelf_4", "sofa_1", "sofa_2", "ktable_1", "kitem_1", "kitem_2", "kitem_3", "kitem_4", "kitem_5", "kitem_6", "kitem_7", "kitem_8", "kitem_9", "kitem_10", "kitem_11", "pillow_1", "pillow_2", "pillow_3", "pillow_4", "bed_4", "chair_5", "armchair_5", "sofa_3", "desk_2", "ctable_1", "dresser_2", "wardrobe_2", "cabinet_5", "kcab_1", "fridge_2", "micro_1", "washer_1", "hamper_1", "towel_1", "jacket_1", "glass_1", "bottle_1", "ketchup_1", "fruit_1", "plunger_1", "plant3", "planter_4", "camera_1", "tv_2", "music_5", "music_6", "gym_6", "gym_7", "gym_8", "floorlamp_1", "lamp_5", "picture_1", "picture_2", "mirror_1", "mirror_2", "clock_1", "sconce_1"]
+const SHOP_ORDER := ["stairs", "bed", "sofa", "table", "chair", "wardrobe", "counter", "toilet", "bathtub", "tv", "plant", "fridge", "stove", "sink", "bookshelf", "desk", "armchair", "rug", "lamp", "nightstand", "office_chair", "dresser", "table_lamp", "crib", "plant2", "vitrine", "guitar", "armchair_1", "armchair_2", "armchair_3", "armchair_4", "bath_1", "bath_2", "bath_3", "bath_4", "bath_5", "bath_6", "bath_7", "bed_1", "bed_2", "bed_3", "books_1", "books_2", "books_3", "books_4", "books_5", "cabinet_1", "cabinet_2", "cabinet_3", "cabinet_4", "chair_1", "chair_2", "chair_3", "chair_4", "curtain_1", "curtain_2", "curtain_3", "curtain_4", "door_1", "door_2", "door_3", "door_4", "gym_1", "gym_2", "gym_3", "gym_4", "gym_5", "med_1", "med_2", "med_3", "med_4", "med_5", "med_6", "lamp_1", "lamp_2", "lamp_3", "lamp_4", "music_1", "music_2", "music_3", "music_4", "ochair_1", "planter_1", "planter_2", "planter_3", "prop_1", "prop_2", "prop_3", "prop_4", "prop_5", "prop_6", "prop_7", "prop_8", "prop_9", "prop_10", "prop_11", "prop_12", "prop_13", "shelf_1", "shelf_2", "shelf_3", "shelf_4", "sofa_1", "sofa_2", "ktable_1", "kitem_1", "kitem_2", "kitem_3", "kitem_4", "kitem_5", "kitem_6", "kitem_7", "kitem_8", "kitem_9", "kitem_10", "kitem_11", "pillow_1", "pillow_2", "pillow_3", "pillow_4", "bed_4", "chair_5", "armchair_5", "sofa_3", "desk_2", "ctable_1", "dresser_2", "wardrobe_2", "cabinet_5", "kcab_1", "fridge_2", "micro_1", "washer_1", "hamper_1", "towel_1", "jacket_1", "glass_1", "bottle_1", "ketchup_1", "fruit_1", "plunger_1", "plant3", "planter_4", "camera_1", "tv_2", "music_5", "music_6", "gym_6", "gym_7", "gym_8", "floorlamp_1", "lamp_5", "picture_1", "picture_2", "mirror_1", "mirror_2", "clock_1", "sconce_1", "lantern_1", "lantern_2", "lantern_3", "lantern_4", "lantern_5", "lantern_6", "lantern_7", "lantern_8", "lantern_9"]
 
 
 const CATEGORIES := ["Усі", "Дивани й крісла", "Ліжка", "Столи", "Кухня", "Ванна", "Шафи й полиці", "Освітлення", "Рослини", "Декор", "Будинок", "Двері й штори"]
@@ -176,7 +185,7 @@ static func category(id: String) -> String:
 		return "Настінний декор"
 	if id.begins_with("door_"):
 		return "Двері й штори"
-	if id.begins_with("lamp") or id == "table_lamp" or id.begins_with("floorlamp"):
+	if id.begins_with("lamp") or id == "table_lamp" or id.begins_with("floorlamp") or id.begins_with("lantern_"):
 		return "Освітлення"
 	if id.begins_with("plant"):
 		return "Рослини"
@@ -337,6 +346,29 @@ static func _furniture2_tpl() -> Node:
 	return _tpl2
 
 
+static var _tpl3: Node = null
+
+const LANTERN_NODES := {"lantern_1": "lantern_wooden", "lantern_2": "lantern_small", "lantern_3": "lantern_smal_dark", "lantern_4": "lantern_medium", "lantern_5": "lantern_tall", "lantern_6": "lantern_paper_wood", "lantern_7": "lamp", "lantern_8": "lamp.002", "lantern_9": "lamp.001"}
+
+
+static func _lantern_node(id: String) -> Node3D:
+	if _tpl3 == null and ResourceLoader.exists("res://assets/models/lanterns.glb"):
+		var res: Resource = load("res://assets/models/lanterns.glb")
+		if res is PackedScene:
+			_tpl3 = (res as PackedScene).instantiate()
+	if _tpl3 == null:
+		return null
+	var nm: String = str(LANTERN_NODES[id])
+	var src: Node = _tpl3.find_child(nm, true, false)
+	if src == null:
+		src = _tpl3.find_child(nm.replace(".", "_"), true, false)
+	if src == null:
+		return null
+	var d := src.duplicate() as Node3D
+	d.position = Vector3.ZERO
+	return d
+
+
 static func _furniture_tpl() -> Node:
 	if _tpl == null and ResourceLoader.exists("res://assets/models/furniture.glb"):
 		var res: Resource = load("res://assets/models/furniture.glb")
@@ -349,6 +381,15 @@ static func build(id: String, tint: Color) -> Node3D:
 	if id == "stairs":
 		return _stairs_node()
 	# Моделі з assets/models/furniture.glb (вузол = id предмета, у файлі передом -Z, тут розвертаються на 180°; початок на підлозі).
+	if LANTERN_NODES.has(id):
+		var ln := _lantern_node(id)
+		if ln != null:
+			var lw := Node3D.new()
+			var lf := Node3D.new()
+			lf.rotation.y = PI
+			lf.add_child(ln)
+			lw.add_child(lf)
+			return lw
 	var tpl := _furniture_tpl()
 	if tpl != null and tpl.has_node(id):
 		var wrap := Node3D.new()
