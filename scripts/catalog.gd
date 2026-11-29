@@ -233,6 +233,35 @@ static func mount_kind(id: String) -> String:
 
 
 ## Предмети, що вішаються на стіну (картини, штори).
+static var _backz := {}
+
+
+static func _aabb_of(n: Node3D, xf: Transform3D, acc: Array) -> void:
+	var t := xf * n.transform
+	if n is MeshInstance3D and (n as MeshInstance3D).mesh != null:
+		var ab: AABB = t * (n as MeshInstance3D).mesh.get_aabb()
+		acc[0] = ab if acc[1] == 0 else (acc[0] as AABB).merge(ab)
+		acc[1] = 1
+	for c in n.get_children():
+		if c is Node3D:
+			_aabb_of(c as Node3D, t, acc)
+
+
+## Найдальша точка моделі назад (локальний -Z): щоб настінні речі лягали впритул до стіни.
+static func back_z(id: String) -> float:
+	if _backz.has(id):
+		return float(_backz[id])
+	var z := -float(info(id)["d"]) * 0.5
+	var nd := build(id, default_tint(id))
+	var acc: Array = [AABB(), 0]
+	_aabb_of(nd, Transform3D.IDENTITY, acc)
+	if int(acc[1]) == 1:
+		z = (acc[0] as AABB).position.z
+	nd.free()
+	_backz[id] = z
+	return z
+
+
 static func is_wall_item(id: String) -> bool:
 	return id.begins_with("picture") or id.begins_with("curtain_") or id.begins_with("mirror") or id.begins_with("clock") or id.begins_with("sconce")
 
@@ -473,20 +502,19 @@ static func build(id: String, tint: Color) -> Node3D:
 			var pw := Node3D.new()
 			var pm := (pres as PackedScene).instantiate() as Node3D
 			pm.scale = Vector3.ONE * 1.4
-			pm.position = Vector3(-0.08, 0.3, -0.01)
+			pm.position = Vector3(-0.08, 0.12, -0.01)
 			pw.add_child(pm)
 			var wt := MeshInstance3D.new()
 			var wc := CylinderMesh.new()
-			wc.top_radius = 1.0
-			wc.bottom_radius = 1.0
-			wc.height = 0.04
+			wc.top_radius = 0.72
+			wc.bottom_radius = 0.72
+			wc.height = 0.3
 			wc.radial_segments = 24
 			wt.mesh = wc
 			wt.scale = Vector3(1.0, 1.0, 0.85)
-			wt.position = Vector3(0.0, 0.42, 0.0)
+			wt.position = Vector3(0.0, 0.15, 0.0)
 			var wm2 := StandardMaterial3D.new()
-			wm2.albedo_color = Color(0.25, 0.62, 0.88, 0.85)
-			wm2.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			wm2.albedo_color = Color(0.3, 0.7, 0.95)
 			wm2.roughness = 0.15
 			wt.material_override = wm2
 			wt.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

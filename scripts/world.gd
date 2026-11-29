@@ -842,7 +842,7 @@ func wall_offset(id: String, rot: int) -> Vector3:
 	if not Catalog.is_wall_item(id):
 		return Vector3.ZERO
 	var fd := front_dir(rot)
-	var back := 0.5 - float(Catalog.info(id)["d"]) * 0.5 - 0.01
+	var back := 0.445 + Catalog.back_z(id)
 	return Vector3(-float(fd.x) * back, Catalog.wall_y(id), -float(fd.y) * back)
 
 
@@ -916,7 +916,7 @@ func apply_tint(node: Node, c: Color) -> void:
 		apply_tint(ch, c)
 
 
-func place(id: String, x0: int, z0: int, rot: int, tint: Color = Color.WHITE, slot := -1) -> Furn:
+func place(id: String, x0: int, z0: int, rot: int, tint: Color = Color.WHITE, slot := -1, fo := Vector2.ZERO) -> Furn:
 	var fp := footprint(id, rot)
 	var f := Furn.new()
 	f.id = id
@@ -927,6 +927,8 @@ func place(id: String, x0: int, z0: int, rot: int, tint: Color = Color.WHITE, sl
 	f.nz = fp.y
 	f.tint = tint
 	f.level = cur_lv
+	f.ox = fo.x
+	f.oz = fo.y
 	var node := Catalog.build(id, Catalog.default_tint(id))
 	apply_tint(node, tint)
 	furn_root.add_child(node)
@@ -962,7 +964,8 @@ func _position_node(f: Furn) -> void:
 	var off := Vector2.ZERO
 	if f.host != null and f.slot >= 0:
 		off = slot_pos(f.slot)
-	n.position = Vector3(float(f.x0) + float(f.nx) / 2.0 + off.x, f.y + base_h(Vector2i(f.x0, f.z0)), float(f.z0) + float(f.nz) / 2.0 + off.y) + wall_offset(f.id, f.rot)
+	var fo3 := Vector3(f.ox, 0, f.oz) if f.host == null else Vector3.ZERO
+	n.position = Vector3(float(f.x0) + float(f.nx) / 2.0 + off.x, f.y + base_h(Vector2i(f.x0, f.z0)), float(f.z0) + float(f.nz) / 2.0 + off.y) + wall_offset(f.id, f.rot) + fo3
 	n.rotation.y = float(f.rot) * PI / 2.0
 
 
@@ -986,7 +989,7 @@ func remove(f: Furn) -> void:
 	nav_dirty = true
 
 
-func move_to(f: Furn, x0: int, z0: int, rot: int, slot := -1) -> void:
+func move_to(f: Furn, x0: int, z0: int, rot: int, slot := -1, fo := Vector2.ZERO) -> void:
 	var ox := f.x0
 	var oz := f.z0
 	var orot := f.rot
@@ -1008,6 +1011,8 @@ func move_to(f: Furn, x0: int, z0: int, rot: int, slot := -1) -> void:
 	f.host = null
 	f.slot = -1
 	f.y = 0.0
+	f.ox = fo.x
+	f.oz = fo.y
 	var t0 := Vector2i(x0, z0)
 	if fp.x == 1 and fp.y == 1 and is_small(str(f.id)) and occ.has(t0):
 		var host: Furn = occ[t0]
@@ -1237,7 +1242,7 @@ func _level_dict() -> Dictionary:
 		ed.append([(k as Vector3i).x, (k as Vector3i).y, (k as Vector3i).z, edges[k]["type"], edges[k]["col"], float((edges[k] as Dictionary).get("h", WALL_H))])
 	var fu: Array = []
 	for f: Furn in furn:
-		fu.append([f.id, f.x0, f.z0, f.rot, f.tint.to_html(), f.slot])
+		fu.append([f.id, f.x0, f.z0, f.rot, f.tint.to_html(), f.slot, f.ox, f.oz])
 	return {"floors": fl, "edges": ed, "furn": fu}
 
 
@@ -1297,7 +1302,7 @@ func _level_load(d: Dictionary) -> void:
 			if (pass_i == 0) == small:
 				continue
 			if Catalog.ITEMS.has(id):
-				place(id, int(a[1]), int(a[2]), int(a[3]), Color(str(a[4])), int(a[5]) if a.size() > 5 else -1)
+				place(id, int(a[1]), int(a[2]), int(a[3]), Color(str(a[4])), int(a[5]) if a.size() > 5 else -1, Vector2(float(a[6]), float(a[7])) if a.size() > 7 else Vector2.ZERO)
 
 
 func from_dict(d: Dictionary) -> void:

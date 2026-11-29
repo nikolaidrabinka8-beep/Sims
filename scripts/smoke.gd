@@ -157,6 +157,7 @@ func _process(dt: float) -> void:
 		var ch: bool = wp.change_plat(pt, 1)
 		print("SMOKE plat lv=%d fl=%s ch=%s h=%.2f bench=%s pool=%s" % [wp.cur_lv, wp.floors.has(pt), ch, wp.base_h(pt), Data.furn_actions("bench"), Data.furn_actions("pool")])
 		wp.change_plat(pt, -1)
+		print("SMOKE backz picture_1=%.3f curtain_1=%.3f off=%s" % [Catalog.back_z("picture_1"), Catalog.back_z("curtain_1"), wp.wall_offset("picture_1", 0)])
 		var wh_n: int = wp.set_wall_h(0, 0, wp.GW, wp.GH, 2.4)
 		var wh_n2: int = wp.set_wall_h(0, 0, wp.GW, wp.GH, 2.6)
 		print("SMOKE wallh %d %d" % [wh_n, wh_n2])

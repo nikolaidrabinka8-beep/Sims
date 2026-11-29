@@ -40,6 +40,7 @@ var act_key := ""
 var tools_row: HBoxContainer
 var opts_row: HFlowContainer
 var place_bar: HBoxContainer
+var grid_btn: Button
 var place_price: Label
 var buy_bar: HBoxContainer
 var mode_btns: Dictionary = {}
@@ -472,6 +473,7 @@ func build_ui() -> void:
 	place_bar.add_theme_constant_override("separation", 12)
 	pc2.add_child(place_bar)
 	_btn(place_bar, "Повернути", _on_rotate, 170.0, 64.0, 24)
+	grid_btn = _btn(place_bar, "Сітка: вкл", _on_grid, 190.0, 64.0, 24)
 	var ok := _btn(place_bar, "Поставити", _on_place_ok, 200.0, 64.0, 24)
 	_style_btn(ok, Color("2f8f4a"), Color(1, 1, 1, 0.3), 2, 14)
 	place_price = _label(place_bar, "", 24)
@@ -701,8 +703,14 @@ func on_mode(m: String) -> void:
 		on_tool()
 
 
+func _on_grid() -> void:
+	game.toggle_grid()
+
+
 func on_place(on: bool) -> void:
 	place_bar.visible = on
+	if grid_btn != null:
+		grid_btn.text = "Сітка: вкл" if game.grid_snap else "Сітка: викл"
 	if on:
 		build_panel.visible = false
 		buy_bar.visible = false

@@ -73,6 +73,9 @@ var pinch_mid0 := Vector2.ZERO
 var rmb := false
 var mmb := false
 var place_free_rot := false
+var grid_snap := true
+var free_off := Vector2.ZERO
+var place_fo := Vector2.ZERO
 var edge_hover := Vector3i(-1, -1, -1)
 
 # введення
@@ -1627,6 +1630,7 @@ func start_place(id: String, move_f: Furn = null) -> void:
 	placing = id
 	place_free_rot = false
 	place_move = move_f
+	free_off = Vector2(move_f.ox, move_f.oz) if (move_f != null and not grid_snap) else Vector2.ZERO
 	place_rot = move_f.rot if move_f != null else 0
 	place_tint = move_f.tint if move_f != null else Color.WHITE
 	ghost = Catalog.build(id, Catalog.default_tint(id))
@@ -1653,10 +1657,18 @@ func _ghostify(n: Node) -> void:
 const SNAP_PREFIX := ["wardrobe", "bookshelf", "dresser", "vitrine", "nightstand", "bed", "sofa", "tv", "fridge", "stove", "counter", "kcab", "sink", "toilet", "bath", "desk", "shelf", "cabinet", "music", "armchair", "washer", "hamper", "bathtub"]
 
 
+func toggle_grid() -> void:
+	grid_snap = not grid_snap
+	free_off = Vector2.ZERO
+	if placing != "":
+		_update_ghost()
+	hud.on_place(placing != "")
+
+
 func _snap_eligible(id: String) -> bool:
 	if Catalog.is_wall_item(id):
 		return not place_free_rot
-	if world.is_small(id) or place_free_rot:
+	if not grid_snap or world.is_small(id) or place_free_rot:
 		return false
 	for pr in SNAP_PREFIX:
 		if id.begins_with(pr):
@@ -1706,9 +1718,16 @@ func _ghost_to(p: Vector2) -> void:
 	if g == null:
 		return
 	var v := g as Vector3
+	free_off = Vector2.ZERO
 	if _snap_eligible(placing) and _wall_snap(v):
 		place_fx = 0.5
 		place_fz = 0.5
+		if not grid_snap:
+			var wf := world.footprint(placing, place_rot)
+			if place_rot % 2 == 0:
+				free_off.x = clampf(v.x - (float(place_x) + float(wf.x) / 2.0), -0.5, 0.5)
+			else:
+				free_off.y = clampf(v.z - (float(place_z) + float(wf.y) / 2.0), -0.5, 0.5)
 		_update_ghost()
 		return
 	var fp := world.footprint(placing, place_rot)
@@ -1716,6 +1735,8 @@ func _ghost_to(p: Vector2) -> void:
 	place_z = clampi(roundi(v.z - float(fp.y) / 2.0), 0, world.GH - fp.y)
 	place_fx = clampf(v.x - float(place_x), 0.0, 0.999)
 	place_fz = clampf(v.z - float(place_z), 0.0, 0.999)
+	if not grid_snap:
+		free_off = Vector2(clampf(v.x - (float(place_x) + float(fp.x) / 2.0), -0.5, 0.5), clampf(v.z - (float(place_z) + float(fp.y) / 2.0), -0.5, 0.5))
 	_update_ghost()
 
 
@@ -1737,7 +1758,8 @@ func _update_ghost() -> void:
 		var host: Furn = world.occ[t0]
 		y += maxf(world.surface_h(host.id), 0.0)
 		off = world.slot_pos(place_slot)
-	ghost.position = Vector3(float(place_x) + float(fp.x) / 2.0 + off.x, y + float(world.cur_lv) * World.LEVEL_H, float(place_z) + float(fp.y) / 2.0 + off.y) + world.wall_offset(placing, place_rot)
+	place_fo = free_off if (place_slot < 0 and grid_snap == false) else Vector2.ZERO
+	ghost.position = Vector3(float(place_x) + float(fp.x) / 2.0 + off.x, y + float(world.cur_lv) * World.LEVEL_H, float(place_z) + float(fp.y) / 2.0 + off.y) + world.wall_offset(placing, place_rot) + Vector3(place_fo.x, 0, place_fo.y)
 	ghost.rotation.y = float(place_rot) * PI / 2.0
 	var price := int(Catalog.info(placing)["price"])
 	var afford := place_move != null or money >= price
@@ -1768,7 +1790,7 @@ func confirm_place() -> void:
 		return
 	var id := placing
 	if place_move != null:
-		world.move_to(place_move, place_x, place_z, place_rot, place_slot)
+		world.move_to(place_move, place_x, place_z, place_rot, place_slot, place_fo)
 		world.show_sel(place_move)
 		cancel_place()
 		return
@@ -1776,7 +1798,7 @@ func confirm_place() -> void:
 	var b2 := _snap()
 	if not spend(price):
 		return
-	world.place(id, place_x, place_z, place_rot, place_tint, place_slot)
+	world.place(id, place_x, place_z, place_rot, place_tint, place_slot, place_fo)
 	_record_undo(b2)
 	for sm_ in sims:
 		sm_.add_buff("Нова річ в домі", 4.0, 120.0)
