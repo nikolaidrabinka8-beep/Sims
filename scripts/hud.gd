@@ -1136,6 +1136,7 @@ func show_sim_info() -> void:
 	if s.is_ghost():
 		_label(body, "👻 Привид", 22)
 		_btn(modal_footer, "Відпустити привида", game.release_ghost.bind(s), 260.0, 54.0, 20)
+	_label(body, game.pantry_text(), 20)
 	var tr := "Риси: "
 	var tl: Array = []
 	for t in (s.info.get("traits", []) as Array):

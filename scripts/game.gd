@@ -232,6 +232,7 @@ func apply_settings() -> void:
 # ============================================================ ЧАС
 
 var pending_invites: Array = []
+var pantry: Dictionary = {"veg": 0, "fish": 0}
 var greet_day: Dictionary = {}
 
 
@@ -254,6 +255,58 @@ func current_event() -> Dictionary:
 		if _event_active(e):
 			return e
 	return {}
+
+
+func pantry_text() -> String:
+	return "Комора: овочі %d, риба %d" % [int(pantry.get("veg", 0)), int(pantry.get("fish", 0))]
+
+
+func best_recipe(s: Sim) -> Dictionary:
+	for r in Data.RECIPES:
+		if s.level("cooking") >= int(r["lvl"]) and int(pantry.get("veg", 0)) >= int(r["veg"]) and int(pantry.get("fish", 0)) >= int(r["fish"]):
+			return r
+	return {}
+
+
+func _hobby_done(s: Sim, id: String) -> void:
+	var nm := str(s.info["name"])
+	if id == "fish":
+		var lvl := s.level("fishing")
+		if randf() * 100.0 < 45.0 + float(lvl) * 5.0:
+			var idx := clampi(int(randf() * float(2 + lvl / 2)), 0, Data.FISH.size() - 1)
+			if lvl >= 3 and randf() < 0.04:
+				money += 150
+				toast("🐟 %s упіймав(ла) золоту рибку і продав(ла) за §150!" % nm)
+			else:
+				pantry["fish"] = int(pantry.get("fish", 0)) + 1
+				toast("🐟 %s упіймав(ла): %s. %s" % [nm, str(Data.FISH[idx]), pantry_text()])
+		else:
+			toast("🎣 %s: сьогодні не клює" % nm)
+	elif id == "garden":
+		var n := 1 + s.level("gardening") / 3
+		pantry["veg"] = int(pantry.get("veg", 0)) + n
+		toast("🥕 %s зібрав(ла) овочі +%d. %s" % [nm, n, pantry_text()])
+	elif id == "paint":
+		var lv := s.level("painting")
+		if lv >= 1:
+			var pr := 12 + lv * 16 + randi() % 15
+			money += pr
+			toast("🎨 %s продав(ла) картину за §%d" % [nm, pr])
+	elif id in ["piano", "guitar", "keys", "drums"]:
+		if s.level("music") >= 3:
+			s.add_buff("Натхненний музикою", 4.0, 240.0)
+	elif id == "cook_recipe":
+		var r := best_recipe(s)
+		if r.is_empty():
+			toast("🍳 %s приготував(ла) омлет (немає продуктів для рецептів — ловіть рибу й ростіть овочі)" % nm)
+		else:
+			pantry["veg"] = int(pantry.get("veg", 0)) - int(r["veg"])
+			pantry["fish"] = int(pantry.get("fish", 0)) - int(r["fish"])
+			s.add_need("hunger", float(r["hunger"]))
+			s.add_need("fun", float(r["fun"]))
+			if str(r["buff"]) != "":
+				s.add_buff(str(r["buff"]), float(r["bv"]), 360.0)
+			toast("🍽️ %s приготував(ла): %s. %s" % [nm, str(r["name"]), pantry_text()])
 
 
 func greet_neighbor(nm: String) -> void:
@@ -1831,6 +1884,7 @@ func on_action_done(s: Sim, a: Dictionary) -> void:
 	if kind == "act":
 		var id: String = a["id"]
 		var ad: Dictionary = Data.ACTIONS[id]
+		_hobby_done(s, id)
 		if id == "homework":
 			s.info["hw_day"] = day()
 			if s.stage() != "adult":
@@ -2364,7 +2418,7 @@ func save_game() -> void:
 		sl.append(d)
 	if Town.is_home(Town.lot(cur_lot)):
 		lots_saved[cur_lot] = world.to_dict()
-	var data := {"money": money, "minutes": minutes, "speed": speed_idx, "lots": lots_saved, "cur_lot": cur_lot, "home_lot": home_lot, "owned": owned, "sims": sl,
+	var data := {"money": money, "minutes": minutes, "speed": speed_idx, "lots": lots_saved, "cur_lot": cur_lot, "home_lot": home_lot, "owned": owned, "pantry": pantry, "sims": sl,
 		"focus": [focus.x, focus.z], "yaw": cam_yaw, "dist": cam_dist}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f != null:
@@ -2386,6 +2440,7 @@ func _load_save() -> void:
 	if d.has("lots"):
 		lots_saved = d["lots"]
 		owned = d.get("owned", [])
+		pantry = d.get("pantry", {"veg": 0, "fish": 0})
 		home_lot = str(d.get("home_lot", "R1"))
 		_enter_lot(str(d.get("cur_lot", home_lot)))
 	else:

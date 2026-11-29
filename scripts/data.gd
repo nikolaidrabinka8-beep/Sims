@@ -7,8 +7,8 @@ const NEED_COLORS := {"energy": "f2c14e", "hunger": "e8864a", "hygiene": "4aa8e8
 # спад за годину гри
 const DECAY := {"energy": 4.0, "hunger": 5.0, "hygiene": 3.0, "fun": 3.5, "social": 2.5}
 
-const SKILLS := {"cooking": "Готування", "logic": "Логіка", "charisma": "Обаяння", "fitness": "Спорт", "creativity": "Творчість"}
-const SKILL_ICONS := {"cooking": "Г", "logic": "Л", "charisma": "О", "fitness": "С", "creativity": "Т"}
+const SKILLS := {"cooking": "Готування", "logic": "Логіка", "charisma": "Обаяння", "fitness": "Спорт", "creativity": "Творчість", "gardening": "Садівництво", "fishing": "Риболовля", "painting": "Малювання", "music": "Музика"}
+const SKILL_ICONS := {"cooking": "Г", "logic": "Л", "charisma": "О", "fitness": "С", "creativity": "Т", "gardening": "Д", "fishing": "Р", "painting": "М", "music": "Н"}
 const DAYS := ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Нд"]
 
 const TRAITS := {
@@ -32,6 +32,10 @@ const ASPIRATIONS := {
 	"genius": {"name": "Геній", "desc": "Досягти 8 рівня логіки", "skill": "logic", "goal": 8},
 	"artist": {"name": "Митець", "desc": "Досягти 8 рівня творчості", "skill": "creativity", "goal": 8},
 	"socialite": {"name": "Душа компанії", "desc": "Мати 4 друзів (дружба 60+)", "skill": "", "goal": 4},
+	"gardener": {"name": "Садівник", "desc": "Досягти 8 рівня садівництва", "skill": "gardening", "goal": 8},
+	"angler": {"name": "Рибалка", "desc": "Досягти 8 рівня риболовлі", "skill": "fishing", "goal": 8},
+	"painter": {"name": "Художник", "desc": "Досягти 8 рівня малювання", "skill": "painting", "goal": 8},
+	"musician": {"name": "Музикант", "desc": "Досягти 8 рівня музики", "skill": "music", "goal": 8},
 	"tycoon": {"name": "Багатій", "desc": "Накопичити §20000", "skill": "", "goal": 20000},
 }
 
@@ -89,9 +93,14 @@ const ACTIONS := {
 	"research": {"name": "Досліджувати", "min": 60, "pose": "read", "eff": {"fun": 5.0}, "sk": {"logic": 42.0}},
 	"write": {"name": "Писати оповідання", "min": 60, "pose": "read", "eff": {"fun": 7.0}, "sk": {"creativity": 36.0}},
 	"homework": {"name": "Робити домашнє завдання", "min": 60, "pose": "read", "eff": {"fun": -3.0}, "sk": {"logic": 22.0}},
+	"fish": {"name": "Ловити рибу", "min": 60, "pose": "stand", "eff": {"fun": 12.0, "comfort": 3.0}, "sk": {"fishing": 40.0}},
+	"garden": {"name": "Доглядати грядку", "min": 45, "pose": "stand", "eff": {"fun": 5.0, "comfort": 4.0, "hygiene": -6.0}, "sk": {"gardening": 40.0}},
+	"paint": {"name": "Малювати картину", "min": 60, "pose": "stand", "eff": {"fun": 15.0}, "sk": {"painting": 40.0, "creativity": 10.0}},
+	"piano": {"name": "Грати на піаніно", "min": 60, "pose": "stand", "eff": {"fun": 15.0}, "sk": {"music": 42.0, "creativity": 10.0}},
+	"cook_recipe": {"name": "Готувати за рецептом", "min": 50, "pose": "cook", "eff": {"hunger": 55.0, "fun": 2.0}, "sk": {"cooking": 44.0}},
 	"puzzle": {"name": "Розв'язувати задачі", "min": 60, "pose": "read", "eff": {"fun": 4.0}, "sk": {"logic": 38.0}},
-	"guitar": {"name": "Грати на гітарі", "min": 60, "pose": "play", "eff": {"fun": 14.0}, "sk": {"creativity": 42.0}},
-	"drums": {"name": "Грати на барабанах", "min": 60, "pose": "play", "eff": {"fun": 16.0, "energy": -4.0}, "sk": {"creativity": 40.0, "fitness": 8.0}},
+	"guitar": {"name": "Грати на гітарі", "min": 60, "pose": "play", "eff": {"fun": 14.0}, "sk": {"creativity": 30.0, "music": 36.0}},
+	"drums": {"name": "Грати на барабанах", "min": 60, "pose": "play", "eff": {"fun": 16.0, "energy": -4.0}, "sk": {"creativity": 26.0, "music": 34.0, "fitness": 8.0}},
 	"dance": {"name": "Танцювати", "min": 45, "pose": "dance", "eff": {"fun": 18.0, "energy": -6.0, "hygiene": -4.0}, "sk": {"fitness": 22.0, "charisma": 10.0}},
 	"lift": {"name": "Піднімати штангу", "min": 45, "pose": "workout", "eff": {"energy": -12.0, "hygiene": -12.0, "fun": 3.0}, "sk": {"fitness": 50.0}},
 	"train": {"name": "Тренуватися", "min": 45, "pose": "workout", "eff": {"energy": -11.0, "hygiene": -11.0, "fun": 3.0}, "sk": {"fitness": 46.0}},
@@ -106,7 +115,7 @@ const ACTIONS := {
 	"fruit": {"name": "З'їсти фрукти", "min": 10, "pose": "stand", "eff": {"hunger": 35.0, "comfort": 3.0}},
 	"drink": {"name": "Випити", "min": 5, "pose": "stand", "eff": {"hunger": 6.0, "comfort": 3.0, "fun": 3.0}},
 	"photo": {"name": "Фотографувати", "min": 30, "pose": "stand", "eff": {"fun": 14.0}, "sk": {"creativity": 30.0}},
-	"keys": {"name": "Грати на синтезаторі", "min": 60, "pose": "stand", "eff": {"fun": 15.0}, "sk": {"creativity": 40.0}},
+	"keys": {"name": "Грати на синтезаторі", "min": 60, "pose": "stand", "eff": {"fun": 15.0}, "sk": {"creativity": 26.0, "music": 34.0}},
 	"curl": {"name": "Піднімати гантелі", "min": 40, "pose": "stand", "eff": {"energy": -10.0, "hygiene": -10.0, "fun": 3.0}, "sk": {"fitness": 40.0}},
 	"plunge": {"name": "Прочистити сантехніку", "min": 8, "pose": "stand", "eff": {"comfort": 3.0, "fun": -2.0}},
 	"dry": {"name": "Витертися рушником", "min": 5, "pose": "stand", "eff": {"hygiene": 12.0, "comfort": 5.0}},
@@ -141,6 +150,16 @@ const SOCIAL := {
 	"prank": {"cat": 2, "name": "Розіграш", "min": 8, "fr": 7, "ro": 0, "soc": 14.0, "need_fr": 0, "need_ro": 0, "diff": 40},
 	"insult": {"cat": 2, "name": "Образити", "min": 3, "fr": -14, "ro": -4, "soc": 4.0, "need_fr": -100, "need_ro": 0, "diff": 0},
 }
+# Рецепти: від найкращого. Потрібні продукти з комори (veg — овочі, fish — риба) і рівень готування.
+const RECIPES := [
+	{"id": "gourmet", "name": "Вишукана вечеря", "veg": 2, "fish": 2, "lvl": 5, "hunger": 45.0, "fun": 14.0, "buff": "Гурман", "bv": 12.0},
+	{"id": "fishsoup", "name": "Юшка", "veg": 1, "fish": 1, "lvl": 2, "hunger": 35.0, "fun": 8.0, "buff": "Смачна юшка", "bv": 8.0},
+	{"id": "grillfish", "name": "Риба на грилі", "veg": 0, "fish": 1, "lvl": 1, "hunger": 28.0, "fun": 8.0, "buff": "Смачна риба", "bv": 6.0},
+	{"id": "pie", "name": "Овочевий пиріг", "veg": 3, "fish": 0, "lvl": 3, "hunger": 30.0, "fun": 10.0, "buff": "Смачний пиріг", "bv": 8.0},
+	{"id": "salad", "name": "Салат", "veg": 2, "fish": 0, "lvl": 0, "hunger": 15.0, "fun": 6.0, "buff": "", "bv": 0.0},
+]
+const FISH := ["Карась", "Окунь", "Короп", "Щука", "Сом"]
+
 const STAGE_NAMES := {"baby": "Немовля", "child": "Дитина", "teen": "Підліток", "adult": "Дорослий"}
 const STAGE_AT := {"baby": 2880.0, "child": 8640.0, "teen": 14400.0}  # вік (хв гри), коли закінчується етап
 # Міські події. wd = день тижня (0=Пн), або every/off = за номером дня. h0..h1 — години, lot — ділянка події.
@@ -163,7 +182,15 @@ static func furn_actions(id: String) -> Array:
 	if id == "tv" or id.begins_with("tv_"):
 		return ["tv"]
 	if id in ["stove", "counter"] or id.begins_with("kcab"):
-		return ["cook", "snack"]
+		return ["cook", "cook_recipe", "snack"]
+	if id == "pond":
+		return ["fish"]
+	if id == "garden_bed":
+		return ["garden"]
+	if id == "easel":
+		return ["paint"]
+	if id == "piano":
+		return ["piano"]
 	if id.begins_with("fridge"):
 		return ["snack", "cook"]
 	if id == "table" or id.begins_with("ktable"):

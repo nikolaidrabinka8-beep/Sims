@@ -154,6 +154,13 @@ static func park(W: Node3D) -> void:
 		put(W, "table", int(p[0]), int(p[1]), 0)
 		put(W, "chair_1", int(p[0]), int(p[1]) - 1, 0)
 		put(W, "chair_2", int(p[0]) + 1, int(p[1]) + 2, 2)
+	# хобі: ставок, грядки, мольберт, піаніно
+	put(W, "pond", cx - 13, cz - 9, 0)
+	put(W, "pond", cx - 13, cz - 6, 0)
+	put(W, "garden_bed", 4, cz + 3, 0)
+	put(W, "garden_bed", 4, cz + 5, 0)
+	put(W, "easel", cx + 13, cz - 5, 0)
+	put(W, "piano", cx - 14, cz + 6, 0)
 	# спортмайданчик
 	put(W, "gym_4", cx + 6, cz + 6, 0)
 	put(W, "gym_4", cx + 9, cz + 6, 0)

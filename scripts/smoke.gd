@@ -149,6 +149,19 @@ func _process(dt: float) -> void:
 		game.greet_neighbor("Леся")
 		game.queue_invite("Леся")
 		print("SMOKE city npc=%s events=%d invites=%d" % [nbn, ev_n, game.pending_invites.size()])
+		var hs = game.sims[0]
+		game.pantry = {"veg": 0, "fish": 0}
+		for hid in ["garden", "garden", "garden", "fish", "fish", "fish", "fish", "paint", "piano", "cook_recipe"]:
+			game._hobby_done(hs, hid)
+		hs.skill_lvl["cooking"] = 3
+		game.pantry = {"veg": 3, "fish": 2}
+		var rcp: Dictionary = game.best_recipe(hs)
+		var hob_ids := 0
+		for hid2 in ["pond", "garden_bed", "easel", "piano"]:
+			if Catalog.build(hid2, Color.WHITE).find_children("*", "MeshInstance3D", true, false).size() > 0 and not Data.furn_actions(hid2).is_empty():
+				hob_ids += 1
+		print("SMOKE hobby recipe=%s items=%d/4 skills=%d" % [str(rcp.get("id", "")), hob_ids, Data.SKILLS.size()])
+		hs.skill_lvl["cooking"] = 0
 		print("SMOKE lanterns ok=%d/9" % lan_ok)
 		print("SMOKE roofs before=%d after_add=%d removed=%d" % [rn0, rn1, rm])
 		var an_sim = game.sims[0]
