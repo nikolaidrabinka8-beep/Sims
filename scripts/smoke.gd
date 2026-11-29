@@ -157,6 +157,9 @@ func _process(dt: float) -> void:
 		var ch: bool = wp.change_plat(pt, 1)
 		print("SMOKE plat lv=%d fl=%s ch=%s h=%.2f bench=%s pool=%s" % [wp.cur_lv, wp.floors.has(pt), ch, wp.base_h(pt), Data.furn_actions("bench"), Data.furn_actions("pool")])
 		wp.change_plat(pt, -1)
+		var wh_n: int = wp.set_wall_h(0, 0, wp.GW, wp.GH, 2.4)
+		var wh_n2: int = wp.set_wall_h(0, 0, wp.GW, wp.GH, 2.6)
+		print("SMOKE wallh %d %d" % [wh_n, wh_n2])
 		wp.set_floor(pt, had)
 		var hs = game.sims[0]
 		game.pantry = {"veg": 0, "fish": 0}

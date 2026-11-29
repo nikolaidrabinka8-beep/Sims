@@ -85,6 +85,13 @@ func _draw() -> void:
 				_line(c + Vector2(-3.4, -2.4 + 2.4 * float(k)) * u, c + Vector2(3.4, -2.4 + 2.4 * float(k)) * u, w * 0.6)
 			for k in 3:
 				_line(c + Vector2(-2.4 + 2.4 * float(k), -3.4) * u, c + Vector2(-2.4 + 2.4 * float(k), 3.4) * u, w * 0.6)
+		"wallh":
+			draw_rect(Rect2(c + Vector2(-3.4, -3.4) * u, Vector2(1.6, 6.8) * u), fg)
+			_line(c + Vector2(0.4, -3.0) * u, c + Vector2(0.4, 3.0) * u, w * 0.7)
+			_line(c + Vector2(0.4, -3.0) * u, c + Vector2(-0.6, -2.0) * u, w * 0.7)
+			_line(c + Vector2(0.4, -3.0) * u, c + Vector2(1.4, -2.0) * u, w * 0.7)
+			_line(c + Vector2(0.4, 3.0) * u, c + Vector2(-0.6, 2.0) * u, w * 0.7)
+			_line(c + Vector2(0.4, 3.0) * u, c + Vector2(1.4, 2.0) * u, w * 0.7)
 		"plat":
 			draw_rect(Rect2(c + Vector2(-3.6, 0.4) * u, Vector2(7.2, 2.6) * u), fg)
 			draw_rect(Rect2(c + Vector2(-1.8, -1.8) * u, Vector2(5.4, 2.2) * u), fg)

@@ -219,6 +219,39 @@ func remove_roofs_in(x0: int, z0: int, x1: int, z1: int, lv: int) -> int:
 	return n
 
 
+func _roof_wall_h(r: Dictionary) -> float:
+	var best := 0.0
+	var ed: Dictionary = lvls[int(r["lv"])]["edges"]
+	for k in ed:
+		var kk: Vector3i = k
+		var inside := false
+		if kk.y == 0:
+			inside = kk.x >= int(r["x0"]) and kk.x <= int(r["x1"]) and kk.z >= int(r["z0"]) and kk.z <= int(r["z1"]) + 1
+		else:
+			inside = kk.x >= int(r["x0"]) and kk.x <= int(r["x1"]) + 1 and kk.z >= int(r["z0"]) and kk.z <= int(r["z1"])
+		if inside:
+			best = maxf(best, float((ed[k] as Dictionary).get("h", WALL_H)))
+	return best if best > 0.0 else WALL_H
+
+
+func set_wall_h(x0: int, z0: int, x1: int, z1: int, h: float) -> int:
+	var n := 0
+	for k in edges.keys():
+		var kk: Vector3i = k
+		var inside := false
+		if kk.y == 0:
+			inside = kk.x >= x0 and kk.x <= x1 and kk.z >= z0 and kk.z <= z1 + 1
+		else:
+			inside = kk.x >= x0 and kk.x <= x1 + 1 and kk.z >= z0 and kk.z <= z1
+		if inside and absf(float(edges[kk].get("h", WALL_H)) - h) > 0.01:
+			edges[kk]["h"] = h
+			_make_edge(kk)
+			n += 1
+	if n > 0:
+		_update_roof()
+	return n
+
+
 func _update_roof() -> void:
 	if roof_mi != null:
 		roof_mi.queue_free()
@@ -232,7 +265,7 @@ func _update_roof() -> void:
 	for r in roofs:
 		if int(r["lv"]) != cur_lv:
 			continue
-		var y0 := float(int(r["lv"])) * LEVEL_H + WALL_H
+		var y0 := float(int(r["lv"])) * LEVEL_H + _roof_wall_h(r)
 		roof_style = int(r["st"])
 		if roof_style >= 4:
 			continue
@@ -540,7 +573,7 @@ func set_edge(key: Vector3i, type: String, col := 0) -> void:
 		edges.erase(key)
 	else:
 		var old: Dictionary = edges.get(key, {})
-		edges[key] = {"type": type, "col": int(old.get("col", col)) if col < 0 else col}
+		edges[key] = {"type": type, "col": int(old.get("col", col)) if col < 0 else col, "h": float(old.get("h", WALL_H))}
 	_make_edge(key)
 	nav_dirty = true
 
@@ -565,12 +598,13 @@ func _make_edge(key: Vector3i) -> void:
 	var col: Color = WALL_COLORS[int(d["col"]) % WALL_COLORS.size()]
 	var dark := col.darkened(0.25)
 	var L := 1.0 + WALL_T
+	var WH: float = float(d.get("h", WALL_H))
 	var t: String = d["type"]
 	if t == "wall":
-		_box(n, Vector3(L, WALL_H, WALL_T), Vector3(0, WALL_H / 2.0, 0), col)
+		_box(n, Vector3(L, WH, WALL_T), Vector3(0, WH / 2.0, 0), col)
 	elif t == "window":
 		_box(n, Vector3(L, 0.9, WALL_T), Vector3(0, 0.45, 0), col)
-		_box(n, Vector3(L, WALL_H - 2.1, WALL_T), Vector3(0, 2.1 + (WALL_H - 2.1) / 2.0, 0), col)
+		_box(n, Vector3(L, WH - 2.1, WALL_T), Vector3(0, 2.1 + (WH - 2.1) / 2.0, 0), col)
 		_box(n, Vector3(0.08, 1.2, WALL_T + 0.02), Vector3(-0.46, 1.5, 0), dark)
 		_box(n, Vector3(0.08, 1.2, WALL_T + 0.02), Vector3(0.46, 1.5, 0), dark)
 		_box(n, Vector3(L, 0.06, WALL_T + 0.02), Vector3(0, 0.93, 0), dark)
@@ -584,7 +618,7 @@ func _make_edge(key: Vector3i) -> void:
 	elif t == "door":
 		_box(n, Vector3(0.12, 2.1, WALL_T), Vector3(-0.5, 1.05, 0), col)
 		_box(n, Vector3(0.12, 2.1, WALL_T), Vector3(0.5, 1.05, 0), col)
-		_box(n, Vector3(L, WALL_H - 2.1, WALL_T), Vector3(0, 2.1 + (WALL_H - 2.1) / 2.0, 0), col)
+		_box(n, Vector3(L, WH - 2.1, WALL_T), Vector3(0, 2.1 + (WH - 2.1) / 2.0, 0), col)
 		var pv := Node3D.new()
 		pv.position = Vector3(-0.44, 0, 0)
 		pv.rotation.y = -1.25
@@ -594,7 +628,7 @@ func _make_edge(key: Vector3i) -> void:
 	else:
 		_box(n, Vector3(0.12, 2.1, WALL_T), Vector3(-0.5, 1.05, 0), col)
 		_box(n, Vector3(0.12, 2.1, WALL_T), Vector3(0.5, 1.05, 0), col)
-		_box(n, Vector3(L, WALL_H - 2.1, WALL_T), Vector3(0, 2.1 + (WALL_H - 2.1) / 2.0, 0), col)
+		_box(n, Vector3(L, WH - 2.1, WALL_T), Vector3(0, 2.1 + (WH - 2.1) / 2.0, 0), col)
 	n.scale.y = wall_scale()
 	wall_root.add_child(n)
 	wall_nodes[key] = n
@@ -1200,7 +1234,7 @@ func _level_dict() -> Dictionary:
 		fl.append([(t as Vector2i).x, (t as Vector2i).y, floors[t]])
 	var ed: Array = []
 	for k in edges:
-		ed.append([(k as Vector3i).x, (k as Vector3i).y, (k as Vector3i).z, edges[k]["type"], edges[k]["col"]])
+		ed.append([(k as Vector3i).x, (k as Vector3i).y, (k as Vector3i).z, edges[k]["type"], edges[k]["col"], float((edges[k] as Dictionary).get("h", WALL_H))])
 	var fu: Array = []
 	for f: Furn in furn:
 		fu.append([f.id, f.x0, f.z0, f.rot, f.tint.to_html(), f.slot])
@@ -1253,7 +1287,7 @@ func _level_load(d: Dictionary) -> void:
 		floors[Vector2i(int(a[0]), int(a[1]))] = str(a[2])
 	for a in d.get("edges", []):
 		var key := Vector3i(int(a[0]), int(a[1]), int(a[2]))
-		edges[key] = {"type": str(a[3]), "col": int(a[4])}
+		edges[key] = {"type": str(a[3]), "col": int(a[4]), "h": float(a[5]) if a.size() > 5 else WALL_H}
 		_make_edge(key)
 	var items: Array = d.get("furn", [])
 	for pass_i in 2:

@@ -1309,7 +1309,7 @@ func _build_press(p: Vector2) -> void:
 		return
 	if tool == "erase":
 		edge_hover = _pick_edge(p)
-	if tool in ["room", "floor", "erase", "roof", "plat"]:
+	if tool in ["room", "floor", "erase", "roof", "plat", "wallh"]:
 		drag_a = tile_at(p)
 		drag_b = drag_a
 		drag_active = drag_a.x >= 0
@@ -1397,6 +1397,8 @@ func _build_release(p: Vector2, is_tap: bool) -> void:
 		_commit_roof()
 	elif tool == "plat":
 		_commit_plat()
+	elif tool == "wallh":
+		_commit_wallh()
 	elif tool == "erase":
 		_commit_erase()
 	_record_undo(b1)
@@ -1525,6 +1527,23 @@ func _commit_floor() -> void:
 
 
 var plat_dir := 1
+var wallh_sel := 1
+const WALL_HEIGHTS := [2.4, 2.6, 3.2]
+
+
+func _commit_wallh() -> void:
+	var h: float = WALL_HEIGHTS[wallh_sel]
+	if h > 2.7 and world.cur_lv != world.top_level():
+		toast("Високі стіни — лише на верхньому поверсі")
+		return
+	var x0 := clampi(mini(drag_a.x, drag_b.x), 0, world.GW - 1)
+	var x1 := clampi(maxi(drag_a.x, drag_b.x), 0, world.GW - 1)
+	var z0 := clampi(mini(drag_a.y, drag_b.y), 0, world.GH - 1)
+	var z1 := clampi(maxi(drag_a.y, drag_b.y), 0, world.GH - 1)
+	if world.set_wall_h(x0, z0, x1, z1, h) == 0:
+		toast("Тут немає стін, які можна змінити")
+	elif sfx != null:
+		sfx.play("place")
 
 
 func _commit_plat() -> void:

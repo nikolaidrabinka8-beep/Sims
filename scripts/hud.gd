@@ -23,7 +23,7 @@ var build_panel: Control
 var btn_cols: Dictionary = {}
 const MODE_COL := {"live": "35c759", "build": "ff9f43", "buy": "ff5fa2"}
 const MODE_ICON := {"live": "house", "build": "hammer", "buy": "bag"}
-const TOOL_COL := {"hand": "5a8cff", "room": "ff7a3d", "wall": "c9824a", "floor": "2fbf71", "roof": "d9573a", "plat": "8a6fd0", "door": "a0623a", "window": "3fb8ff", "arch": "9b6bff", "paint": "ff5fa2", "erase": "ff4d4d", "undo": "6b7280"}
+const TOOL_COL := {"hand": "5a8cff", "room": "ff7a3d", "wall": "c9824a", "floor": "2fbf71", "roof": "d9573a", "plat": "8a6fd0", "wallh": "4f9ac9", "door": "a0623a", "window": "3fb8ff", "arch": "9b6bff", "paint": "ff5fa2", "erase": "ff4d4d", "undo": "6b7280"}
 var bubble_layer: Control
 var bubbles: Array = []
 var bubble_sig := ""
@@ -59,7 +59,7 @@ var cost_label: Label
 var cancel_btn: Button
 
 const UI := 0.8
-const TOOLS := [["hand", "Камера"], ["room", "Кімната"], ["wall", "Стіна"], ["floor", "Підлога"], ["roof", "Дах"], ["plat", "Підвищення"], ["door", "Двері"], ["window", "Вікно"], ["arch", "Арка"], ["paint", "Фарба"], ["erase", "Стерти"]]
+const TOOLS := [["hand", "Камера"], ["room", "Кімната"], ["wall", "Стіна"], ["floor", "Підлога"], ["roof", "Дах"], ["plat", "Підвищення"], ["wallh", "Висота стін"], ["door", "Двері"], ["window", "Вікно"], ["arch", "Арка"], ["paint", "Фарба"], ["erase", "Стерти"]]
 
 
 # ============================================================ ХЕЛПЕРИ
@@ -743,6 +743,10 @@ func on_tool() -> void:
 		_card(opts_row, "Висота +", "×%.1f" % game.world.roof_hm, Color("c9824a"), _roof_adj.bind("hm", 0.2), false)
 		_card(opts_row, "Звис −", "%.2f м" % game.world.roof_ov, Color("c9824a"), _roof_adj.bind("ov", -0.2), false)
 		_card(opts_row, "Звис +", "%.2f м" % game.world.roof_ov, Color("c9824a"), _roof_adj.bind("ov", 0.2), false)
+	if tool == "wallh":
+		var wn := ["Низькі", "Середні", "Високі"]
+		for i in 3:
+			_card(opts_row, str(wn[i]), "%.1f м" % float(game.WALL_HEIGHTS[i]), Color("4f9ac9"), _wallh_sel.bind(i), game.wallh_sel == i)
 	if tool == "plat":
 		_card(opts_row, "Підняти", "§10/м²", Color("8a6fd0"), _plat_dir.bind(1), game.plat_dir > 0)
 		_card(opts_row, "Опустити", "§10/м²", Color("8a6fd0"), _plat_dir.bind(-1), game.plat_dir < 0)
@@ -756,6 +760,7 @@ func on_tool() -> void:
 		"floor": "Проведіть, щоб покрити підлогу",
 		"roof": "Оберіть стиль, висоту й звис і проведіть по будинку: дах §15/м². Дах видно в режимі «Стіни: повні»",
 		"plat": "Проведіть по підлозі: піднімає (до 3 сходинок по 0,2 м) або опускає. Для подіумів і фундаменту",
+		"wallh": "Оберіть висоту й проведіть по кімнаті: стіни навколо змінюють висоту. Високі — лише на верхньому поверсі",
 		"door": "Торкніться стіни: двері §60",
 		"window": "Торкніться стіни: вікно §80",
 		"arch": "Торкніться стіни: арка §40",
@@ -822,6 +827,11 @@ func _on_undo() -> void:
 
 func _pick_tool(t: String) -> void:
 	game.set_tool(t)
+
+
+func _wallh_sel(i: int) -> void:
+	game.wallh_sel = i
+	on_tool()
 
 
 func _plat_dir(d: int) -> void:

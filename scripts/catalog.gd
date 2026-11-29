@@ -473,8 +473,24 @@ static func build(id: String, tint: Color) -> Node3D:
 			var pw := Node3D.new()
 			var pm := (pres as PackedScene).instantiate() as Node3D
 			pm.scale = Vector3.ONE * 1.4
-			pm.position = Vector3(-0.08, 0.5, -0.01)
+			pm.position = Vector3(-0.08, 0.3, -0.01)
 			pw.add_child(pm)
+			var wt := MeshInstance3D.new()
+			var wc := CylinderMesh.new()
+			wc.top_radius = 1.0
+			wc.bottom_radius = 1.0
+			wc.height = 0.04
+			wc.radial_segments = 24
+			wt.mesh = wc
+			wt.scale = Vector3(1.0, 1.0, 0.85)
+			wt.position = Vector3(0.0, 0.42, 0.0)
+			var wm2 := StandardMaterial3D.new()
+			wm2.albedo_color = Color(0.25, 0.62, 0.88, 0.85)
+			wm2.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			wm2.roughness = 0.15
+			wt.material_override = wm2
+			wt.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			pw.add_child(wt)
 			return pw
 	if id == "easel" and ResourceLoader.exists("res://assets/models/easel.glb"):
 		var eres: Resource = load("res://assets/models/easel.glb")
