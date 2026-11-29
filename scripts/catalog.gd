@@ -459,6 +459,15 @@ static func build(id: String, tint: Color) -> Node3D:
 	if id == "stairs":
 		return _stairs_node()
 	# Моделі з assets/models/furniture.glb (вузол = id предмета, у файлі передом -Z, тут розвертаються на 180°; початок на підлозі).
+	if id == "pond" and ResourceLoader.exists("res://assets/models/pond.glb"):
+		var pres: Resource = load("res://assets/models/pond.glb")
+		if pres is PackedScene:
+			var pw := Node3D.new()
+			var pm := (pres as PackedScene).instantiate() as Node3D
+			pm.scale = Vector3.ONE * 1.05
+			pm.position = Vector3(-0.06, 0.11, -0.01)
+			pw.add_child(pm)
+			return pw
 	if LANTERN_NODES.has(id):
 		var ln := _lantern_node(id)
 		if ln != null:

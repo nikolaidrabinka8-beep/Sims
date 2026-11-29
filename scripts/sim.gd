@@ -1294,7 +1294,7 @@ func _animate(sdt: float) -> void:
 
 # ============================================================ ПРЕДМЕТИ В РУКАХ І ЕФЕКТИ
 
-const PROP_OF := {"guitar": "guitar", "read": "book", "research": "book", "write": "notebook", "cook": "pan", "cook_recipe": "pan", "homework": "notebook",
+const PROP_OF := {"guitar": "guitar", "read": "book", "research": "book", "write": "notebook", "cook": "pan", "cook_recipe": "pan", "homework": "notebook", "fish": "rod",
 	"snack": "plate", "dine": "plate", "lift": "barbell", "ball": "ball", "water": "can", "drums": "sticks", "train": "gloves",
 	"work": "laptop", "game": "laptop", "coffee": "cup", "drink": "cup", "photo": "camera", "curl": "dumbbell", "plunge": "plunger", "dry": "towel", "fruit": "apple"}
 const FX_OF := {"cook_recipe": "steam", "shower": "shower", "wash": "tap", "bath": "bath", "cook": "steam", "sleep": "zzz", "nap": "zzz",
@@ -1349,6 +1349,16 @@ func _make_prop(id: String) -> Node3D:
 			n.add_child(_pr_m(_pr_cyl(0.07, 0.02), Vector3(-0.06, 0, 0.05), Color("2a1a10"), Vector3(PI / 2.0, 0, 0)))
 			n.add_child(_pr_m(_pr_box(Vector3(0.62, 0.05, 0.04)), Vector3(0.4, 0.0, 0.0), Color("4a3020")))
 			n.add_child(_pr_m(_pr_box(Vector3(0.12, 0.08, 0.04)), Vector3(0.76, 0.0, 0.0), Color("2a1a10")))
+		"rod":
+			if ResourceLoader.exists("res://assets/models/fishing_rod.glb"):
+				var rres: Resource = load("res://assets/models/fishing_rod.glb")
+				if rres is PackedScene:
+					var rm := (rres as PackedScene).instantiate() as Node3D
+					rm.scale = Vector3.ONE * 0.8
+					rm.position = Vector3(0, 0.62, 0)
+					n.add_child(rm)
+			if n.get_child_count() == 0:
+				n.add_child(_pr_m(_pr_cyl(0.015, 1.4), Vector3(0, 0.7, 0), Color("6a4a2a")))
 		"book":
 			n.add_child(_pr_m(_pr_box(Vector3(0.14, 0.02, 0.2)), Vector3(-0.07, 0, 0), Color("e9e2cf"), Vector3(0, 0, 0.12)))
 			n.add_child(_pr_m(_pr_box(Vector3(0.14, 0.02, 0.2)), Vector3(0.07, 0, 0), Color("e9e2cf"), Vector3(0, 0, -0.12)))
@@ -1553,6 +1563,11 @@ func _sync_props(akey: String, sdt: float) -> void:
 			"guitar":
 				prop.position = Vector3(0.0, 1.0, 0.4)
 				prop.rotation.z = 0.5 + sin(phase * 2.0) * 0.04
+			"rod":
+				var fcast := pow(maxf(0.0, sin(phase * 0.5)), 6.0)
+				prop.position = Vector3(0.12, 0.95, 0.35)
+				prop.rotation.x = 0.9 - 0.6 * fcast
+				prop.rotation.z = -0.15 + sin(phase * 1.3) * 0.02
 			"book":
 				prop.position = Vector3(0, 1.2, 0.36)
 				prop.rotation.x = -1.05
