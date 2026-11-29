@@ -1354,9 +1354,26 @@ func _make_prop(id: String) -> Node3D:
 				var rres: Resource = load("res://assets/models/fishing_rod.glb")
 				if rres is PackedScene:
 					var rm := (rres as PackedScene).instantiate() as Node3D
-					rm.scale = Vector3.ONE * 0.8
-					rm.position = Vector3(0, 0.62, 0)
 					n.add_child(rm)
+					var bb := AABB()
+					var first := true
+					for mn in rm.find_children("*", "MeshInstance3D", true, false):
+						var mi := mn as MeshInstance3D
+						if mi.mesh == null:
+							continue
+						var xf := Transform3D.IDENTITY
+						var cn: Node = mi
+						while cn != null and cn != n:
+							if cn is Node3D:
+								xf = (cn as Node3D).transform * xf
+							cn = cn.get_parent()
+						var ab: AABB = xf * mi.mesh.get_aabb()
+						bb = ab if first else bb.merge(ab)
+						first = false
+					if not first and bb.size.y > 0.0001:
+						var rk: float = 1.3 / bb.size.y
+						rm.scale = Vector3.ONE * rk
+						rm.position = Vector3(-(bb.position.x + bb.size.x * 0.5) * rk, -bb.position.y * rk, -(bb.position.z + bb.size.z * 0.5) * rk)
 			if n.get_child_count() == 0:
 				n.add_child(_pr_m(_pr_cyl(0.015, 1.4), Vector3(0, 0.7, 0), Color("6a4a2a")))
 		"book":

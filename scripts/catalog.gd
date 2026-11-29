@@ -82,7 +82,7 @@ const ITEMS := {
 	"teddy": {"name": "Плюшевий ведмедик", "price": 20, "w": 0.4, "d": 0.4, "h": 0.5},
 	"kid_desk": {"name": "Дитячий стіл", "price": 60, "w": 1.0, "d": 0.6, "h": 0.55},
 	"rocking_horse": {"name": "Конячка-гойдалка", "price": 70, "w": 0.5, "d": 1.0, "h": 0.8},
-	"pond": {"name": "Ставок", "price": 200, "w": 2.4, "d": 2.4, "h": 0.12},
+	"pond": {"name": "Ставок", "price": 200, "w": 3.0, "d": 3.0, "h": 0.12},
 	"garden_bed": {"name": "Грядка", "price": 60, "w": 1.6, "d": 0.9, "h": 0.4},
 	"easel": {"name": "Мольберт", "price": 70, "w": 0.7, "d": 0.7, "h": 1.6},
 	"piano": {"name": "Піаніно", "price": 260, "w": 1.5, "d": 0.65, "h": 1.2},
@@ -464,8 +464,8 @@ static func build(id: String, tint: Color) -> Node3D:
 		if pres is PackedScene:
 			var pw := Node3D.new()
 			var pm := (pres as PackedScene).instantiate() as Node3D
-			pm.scale = Vector3.ONE * 1.05
-			pm.position = Vector3(-0.06, 0.11, -0.01)
+			pm.scale = Vector3.ONE * 1.4
+			pm.position = Vector3(-0.08, 0.3, -0.01)
 			pw.add_child(pm)
 			return pw
 	if id == "easel" and ResourceLoader.exists("res://assets/models/easel.glb"):
