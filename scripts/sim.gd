@@ -1078,6 +1078,14 @@ func _animate(sdt: float) -> void:
 			ra = -1.7
 			hx = 0.05
 			hy = sin(phase * 0.4) * 0.3
+		"swim":
+			la = -2.0 + sin(phase * 4.0) * 1.2
+			ra = -2.0 - sin(phase * 4.0) * 1.2
+			lean = 0.7
+			hx = -0.3
+			lla = sin(phase * 8.0) * 0.4
+			lra = -sin(phase * 8.0) * 0.4
+			lift = -0.05
 		"homework":
 			la = -0.8
 			ra = -0.9 + sin(phase * 7.0) * 0.08

@@ -48,6 +48,8 @@ const MAX_LEVELS := 2
 var lvls: Array = []
 var cur_lv := 0
 var roof_style := 0
+var roof_hm := 1.0
+var roof_ov := 0.45
 const ROOF_NAMES := ["двосхилий", "вальмовий", "плоский", "односхилий", "без даху"]
 var roof_mi: MeshInstance3D
 var roofs: Array = []
@@ -186,7 +188,7 @@ func auto_roofs() -> void:
 
 
 func add_roof(x0: int, z0: int, x1: int, z1: int, lv: int, st: int) -> void:
-	roofs.append({"x0": x0, "z0": z0, "x1": x1, "z1": z1, "lv": lv, "st": st})
+	roofs.append({"x0": x0, "z0": z0, "x1": x1, "z1": z1, "lv": lv, "st": st, "hm": roof_hm, "ov": roof_ov})
 	_update_roof()
 
 
@@ -220,7 +222,7 @@ func _update_roof() -> void:
 		roof_style = int(r["st"])
 		if roof_style >= 4:
 			continue
-		_roof_gable(st, float(r["x0"]), float(int(r["x1"]) + 1), float(r["z0"]), float(int(r["z1"]) + 1), y0)
+		_roof_gable(st, float(r["x0"]), float(int(r["x1"]) + 1), float(r["z0"]), float(int(r["z1"]) + 1), y0, float(r.get("hm", 1.0)), float(r.get("ov", 0.45)))
 		any = true
 	roof_style = saved
 	if not any:
@@ -239,8 +241,7 @@ func _pn(ax: bool, nu: float, ny: float, nv: float) -> Vector3:
 	return (Vector3(nu, ny, nv) if ax else Vector3(nv, ny, nu)).normalized()
 
 
-func _roof_gable(st: SurfaceTool, bx0: float, bx1: float, bz0: float, bz1: float, y0: float) -> void:
-	var ov := 0.45
+func _roof_gable(st: SurfaceTool, bx0: float, bx1: float, bz0: float, bz1: float, y0: float, hm := 1.0, ov := 0.45) -> void:
 	var ax := (bx1 - bx0) >= (bz1 - bz0)
 	var a0 := (bx0 - ov) if ax else (bz0 - ov)
 	var a1 := (bx1 + ov) if ax else (bz1 + ov)
@@ -248,7 +249,7 @@ func _roof_gable(st: SurfaceTool, bx0: float, bx1: float, bz0: float, bz1: float
 	var b1 := (bz1 + ov) if ax else (bx1 + ov)
 	var half := (b1 - b0) / 2.0
 	var mv := (b0 + b1) / 2.0
-	var rh := minf(maxf(a1 - a0, b1 - b0) * 0.32, 2.2)
+	var rh := minf(maxf(a1 - a0, b1 - b0) * 0.32, 2.2) * hm
 	var yr := y0 + rh
 	match roof_style:
 		0:
@@ -257,7 +258,7 @@ func _roof_gable(st: SurfaceTool, bx0: float, bx1: float, bz0: float, bz1: float
 			_tri(st, _pt(ax, a0, y0, b0), _pt(ax, a0, y0, b1), _pt(ax, a0, yr, mv), _pn(ax, -1, 0, 0))
 			_tri(st, _pt(ax, a1, y0, b0), _pt(ax, a1, y0, b1), _pt(ax, a1, yr, mv), _pn(ax, 1, 0, 0))
 		1:
-			var hh := minf(half * 0.9, 2.2)
+			var hh := minf(half * 0.9, 2.2) * hm
 			yr = y0 + hh
 			var r0 := a0 + half
 			var r1 := a1 - half
@@ -271,7 +272,7 @@ func _roof_gable(st: SurfaceTool, bx0: float, bx1: float, bz0: float, bz1: float
 		2:
 			_sbox(st, _pt(ax, a0 + 0.2, y0, b0 + 0.2), _pt(ax, a1 - 0.2, y0 + 0.22, b1 - 0.2))
 		3:
-			var yh := y0 + minf((b1 - b0) * 0.35, 1.6)
+			var yh := y0 + minf((b1 - b0) * 0.35, 1.6) * hm
 			_quad(st, _pt(ax, a0, y0, b0), _pt(ax, a1, y0, b0), _pt(ax, a1, yh, b1), _pt(ax, a0, yh, b1), _pn(ax, 0, b1 - b0, -(yh - y0)))
 			_quad(st, _pt(ax, a0, y0, b1), _pt(ax, a1, y0, b1), _pt(ax, a1, yh, b1), _pt(ax, a0, yh, b1), _pn(ax, 0, 0, 1))
 			_tri(st, _pt(ax, a0, y0, b0), _pt(ax, a0, y0, b1), _pt(ax, a0, yh, b1), _pn(ax, -1, 0, 0))

@@ -82,6 +82,12 @@ const ITEMS := {
 	"teddy": {"name": "Плюшевий ведмедик", "price": 20, "w": 0.4, "d": 0.4, "h": 0.5},
 	"kid_desk": {"name": "Дитячий стіл", "price": 60, "w": 1.0, "d": 0.6, "h": 0.55},
 	"rocking_horse": {"name": "Конячка-гойдалка", "price": 70, "w": 0.5, "d": 1.0, "h": 0.8},
+	"tree_s": {"name": "Дерево", "price": 40, "w": 1.0, "d": 1.0, "h": 3.2},
+	"bush": {"name": "Кущ", "price": 15, "w": 0.9, "d": 0.9, "h": 0.8},
+	"rock_s": {"name": "Камінь", "price": 10, "w": 0.9, "d": 0.8, "h": 0.6},
+	"flowerbed": {"name": "Клумба", "price": 25, "w": 1.4, "d": 0.8, "h": 0.4},
+	"bench": {"name": "Лавка", "price": 45, "w": 1.5, "d": 0.5, "h": 0.8},
+	"pool": {"name": "Басейн", "price": 500, "w": 4.0, "d": 3.0, "h": 0.3},
 	"pond": {"name": "Ставок", "price": 200, "w": 3.0, "d": 3.0, "h": 0.12},
 	"garden_bed": {"name": "Грядка", "price": 60, "w": 1.6, "d": 0.9, "h": 0.4},
 	"easel": {"name": "Мольберт", "price": 70, "w": 0.7, "d": 0.7, "h": 1.6},
@@ -182,10 +188,10 @@ const ITEMS := {
 	"pillow_4": {"name": "Подушка 4", "price": 15, "w": 0.468, "d": 0.221, "h": 0.244},
 }
 
-const SHOP_ORDER := ["stairs", "bed", "sofa", "table", "chair", "wardrobe", "counter", "toilet", "bathtub", "tv", "plant", "fridge", "stove", "sink", "bookshelf", "desk", "armchair", "rug", "lamp", "nightstand", "office_chair", "dresser", "table_lamp", "crib", "plant2", "vitrine", "guitar", "armchair_1", "armchair_2", "armchair_3", "armchair_4", "bath_1", "bath_2", "bath_3", "bath_4", "bath_5", "bath_6", "bath_7", "bed_1", "bed_2", "bed_3", "books_1", "books_2", "books_3", "books_4", "books_5", "cabinet_1", "cabinet_2", "cabinet_3", "cabinet_4", "chair_1", "chair_2", "chair_3", "chair_4", "curtain_1", "curtain_2", "curtain_3", "curtain_4", "door_1", "door_2", "door_3", "door_4", "gym_1", "gym_2", "gym_3", "gym_4", "gym_5", "med_1", "med_2", "med_3", "med_4", "med_5", "med_6", "lamp_1", "lamp_2", "lamp_3", "lamp_4", "music_1", "music_2", "music_3", "music_4", "ochair_1", "planter_1", "planter_2", "planter_3", "prop_1", "prop_2", "prop_3", "prop_4", "prop_5", "prop_6", "prop_7", "prop_8", "prop_9", "prop_10", "prop_11", "prop_12", "prop_13", "shelf_1", "shelf_2", "shelf_3", "shelf_4", "sofa_1", "sofa_2", "ktable_1", "kitem_1", "kitem_2", "kitem_3", "kitem_4", "kitem_5", "kitem_6", "kitem_7", "kitem_8", "kitem_9", "kitem_10", "kitem_11", "pillow_1", "pillow_2", "pillow_3", "pillow_4", "bed_4", "chair_5", "armchair_5", "sofa_3", "desk_2", "ctable_1", "dresser_2", "wardrobe_2", "cabinet_5", "kcab_1", "fridge_2", "micro_1", "washer_1", "hamper_1", "towel_1", "jacket_1", "glass_1", "bottle_1", "ketchup_1", "fruit_1", "plunger_1", "plant3", "planter_4", "camera_1", "tv_2", "music_5", "music_6", "gym_6", "gym_7", "gym_8", "floorlamp_1", "lamp_5", "picture_1", "lantern_1", "lantern_2", "lantern_3", "lantern_4", "lantern_5", "lantern_6", "lantern_7", "lantern_8", "lantern_9", "pond", "garden_bed", "easel", "piano", "kid_bed", "toybox", "blocks", "teddy", "kid_desk", "rocking_horse"]
+const SHOP_ORDER := ["stairs", "bed", "sofa", "table", "chair", "wardrobe", "counter", "toilet", "bathtub", "tv", "plant", "fridge", "stove", "sink", "bookshelf", "desk", "armchair", "rug", "lamp", "nightstand", "office_chair", "dresser", "table_lamp", "crib", "plant2", "vitrine", "guitar", "armchair_1", "armchair_2", "armchair_3", "armchair_4", "bath_1", "bath_2", "bath_3", "bath_4", "bath_5", "bath_6", "bath_7", "bed_1", "bed_2", "bed_3", "books_1", "books_2", "books_3", "books_4", "books_5", "cabinet_1", "cabinet_2", "cabinet_3", "cabinet_4", "chair_1", "chair_2", "chair_3", "chair_4", "curtain_1", "curtain_2", "curtain_3", "curtain_4", "door_1", "door_2", "door_3", "door_4", "gym_1", "gym_2", "gym_3", "gym_4", "gym_5", "med_1", "med_2", "med_3", "med_4", "med_5", "med_6", "lamp_1", "lamp_2", "lamp_3", "lamp_4", "music_1", "music_2", "music_3", "music_4", "ochair_1", "planter_1", "planter_2", "planter_3", "prop_1", "prop_2", "prop_3", "prop_4", "prop_5", "prop_6", "prop_7", "prop_8", "prop_9", "prop_10", "prop_11", "prop_12", "prop_13", "shelf_1", "shelf_2", "shelf_3", "shelf_4", "sofa_1", "sofa_2", "ktable_1", "kitem_1", "kitem_2", "kitem_3", "kitem_4", "kitem_5", "kitem_6", "kitem_7", "kitem_8", "kitem_9", "kitem_10", "kitem_11", "pillow_1", "pillow_2", "pillow_3", "pillow_4", "bed_4", "chair_5", "armchair_5", "sofa_3", "desk_2", "ctable_1", "dresser_2", "wardrobe_2", "cabinet_5", "kcab_1", "fridge_2", "micro_1", "washer_1", "hamper_1", "towel_1", "jacket_1", "glass_1", "bottle_1", "ketchup_1", "fruit_1", "plunger_1", "plant3", "planter_4", "camera_1", "tv_2", "music_5", "music_6", "gym_6", "gym_7", "gym_8", "floorlamp_1", "lamp_5", "picture_1", "lantern_1", "lantern_2", "lantern_3", "lantern_4", "lantern_5", "lantern_6", "lantern_7", "lantern_8", "lantern_9", "tree_s", "bush", "rock_s", "flowerbed", "bench", "pool", "pond", "garden_bed", "easel", "piano", "kid_bed", "toybox", "blocks", "teddy", "kid_desk", "rocking_horse"]
 
 
-const CATEGORIES := ["Усі", "Дивани й крісла", "Ліжка", "Столи", "Кухня", "Ванна", "Шафи й полиці", "Освітлення", "Рослини", "Хобі", "Дитяча", "Декор", "Будинок", "Двері й штори"]
+const CATEGORIES := ["Усі", "Дивани й крісла", "Ліжка", "Столи", "Кухня", "Ванна", "Шафи й полиці", "Освітлення", "Рослини", "Хобі", "Двір", "Дитяча", "Декор", "Будинок", "Двері й штори"]
 
 
 static func category(id: String) -> String:
@@ -199,6 +205,8 @@ static func category(id: String) -> String:
 		return "Освітлення"
 	if id in ["kid_bed", "toybox", "blocks", "teddy", "kid_desk", "rocking_horse", "crib"]:
 		return "Дитяча"
+	if id in ["tree_s", "bush", "rock_s", "flowerbed", "bench", "pool"]:
+		return "Двір"
 	if id in ["pond", "garden_bed", "easel", "piano", "guitar"]:
 		return "Хобі"
 	if id.begins_with("plant"):
@@ -634,6 +642,66 @@ static func build(id: String, tint: Color) -> Node3D:
 				_box(n, Vector3(0.05, 0.06, 0.95), Vector3(sx, 0.08, 0), Color("8a5a36"))
 				_box(n, Vector3(0.04, 0.3, 0.04), Vector3(sx, 0.25, 0.25), Color("8a5a36"))
 				_box(n, Vector3(0.04, 0.3, 0.04), Vector3(sx, 0.25, -0.25), Color("8a5a36"))
+		"tree_s":
+			_cyl(n, 0.12, 0.2, 1.4, Vector3(0, 0.7, 0), Color("6a4a2a"))
+			for k in 3:
+				var cr := MeshInstance3D.new()
+				var sp3 := SphereMesh.new()
+				sp3.radius = 1.1 - 0.22 * float(k)
+				sp3.height = sp3.radius * 2.0
+				sp3.radial_segments = 10
+				sp3.rings = 5
+				cr.mesh = sp3
+				cr.position = Vector3(0.12 * float(k % 2), 1.9 + 0.75 * float(k), 0)
+				cr.material_override = _mat(Color("4f8a45") if k != 1 else Color("5fa152"))
+				n.add_child(cr)
+		"bush":
+			for k in 3:
+				var bs := MeshInstance3D.new()
+				var sp4 := SphereMesh.new()
+				sp4.radius = 0.36 - 0.04 * float(k)
+				sp4.height = sp4.radius * 1.7
+				sp4.radial_segments = 8
+				sp4.rings = 4
+				bs.mesh = sp4
+				bs.position = Vector3(-0.25 + 0.25 * float(k), 0.28, 0.05 * float(k % 2))
+				bs.material_override = _mat(Color("3f8a3d") if k % 2 == 0 else Color("52a04a"))
+				n.add_child(bs)
+		"rock_s":
+			for k in 3:
+				var rk := MeshInstance3D.new()
+				var sp5 := SphereMesh.new()
+				sp5.radius = 0.34 - 0.07 * float(k)
+				sp5.height = sp5.radius * 1.4
+				sp5.radial_segments = 6
+				sp5.rings = 3
+				rk.mesh = sp5
+				rk.position = Vector3(-0.2 + 0.3 * float(k), 0.12, 0.1 * float(k))
+				rk.material_override = _mat(Color("8d9096"))
+				n.add_child(rk)
+		"flowerbed":
+			_box(n, Vector3(1.4, 0.2, 0.8), Vector3(0, 0.1, 0), Color("8a6a4a"))
+			_box(n, Vector3(1.3, 0.06, 0.7), Vector3(0, 0.21, 0), Color("4a3220"))
+			var fcols := [Color("e0584a"), Color("f2c94c"), Color("e07fb0"), Color("a66ee0")]
+			for k in 8:
+				var fl := MeshInstance3D.new()
+				var sp6 := SphereMesh.new()
+				sp6.radius = 0.09
+				sp6.height = 0.18
+				fl.mesh = sp6
+				fl.position = Vector3(-0.55 + 0.157 * float(k), 0.36 + 0.04 * float(k % 3), -0.15 + 0.3 * float(k % 2))
+				fl.material_override = _mat(fcols[k % 4])
+				n.add_child(fl)
+		"bench":
+			_box(n, Vector3(1.5, 0.06, 0.45), Vector3(0, 0.45, 0), Color("a0703c"))
+			_box(n, Vector3(1.5, 0.4, 0.05), Vector3(0, 0.75, -0.22), Color("a0703c"))
+			for sx in [-0.65, 0.65]:
+				_box(n, Vector3(0.06, 0.45, 0.4), Vector3(sx, 0.22, 0), Color("4a4a4f"))
+		"pool":
+			_box(n, Vector3(4.0, 0.3, 3.0), Vector3(0, 0.15, 0), Color("e8e4d8"))
+			_box(n, Vector3(3.5, 0.06, 2.5), Vector3(0, 0.31, 0), Color("39b0e0"), 0.2)
+			for k in 2:
+				_cyl(n, 0.03, 0.03, 0.5, Vector3(-1.9, 0.55, -0.5 + 1.0 * float(k)), Color("c0c4c8"))
 		"pond":
 			_cyl(n, 1.25, 1.25, 0.1, Vector3(0, 0.05, 0), Color("9a9a92"))
 			_cyl(n, 1.1, 1.1, 0.12, Vector3(0, 0.06, 0), Color("4a9fd8"), 0.1)

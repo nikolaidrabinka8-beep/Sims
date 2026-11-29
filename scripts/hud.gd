@@ -739,6 +739,10 @@ func on_tool() -> void:
 	if tool == "roof":
 		for i in 4:
 			_card(opts_row, str(World.ROOF_NAMES[i]), "§%d/м²" % game.COST_ROOF, Color("d9573a"), _pick_roof.bind(i), i == game.world.roof_style)
+		_card(opts_row, "Висота −", "×%.1f" % game.world.roof_hm, Color("c9824a"), _roof_adj.bind("hm", -0.2), false)
+		_card(opts_row, "Висота +", "×%.1f" % game.world.roof_hm, Color("c9824a"), _roof_adj.bind("hm", 0.2), false)
+		_card(opts_row, "Звис −", "%.2f м" % game.world.roof_ov, Color("c9824a"), _roof_adj.bind("ov", -0.2), false)
+		_card(opts_row, "Звис +", "%.2f м" % game.world.roof_ov, Color("c9824a"), _roof_adj.bind("ov", 0.2), false)
 	if tool == "room" or tool == "wall" or tool == "paint":
 		for i in World.WALL_COLORS.size():
 			_card(opts_row, "", "", World.WALL_COLORS[i], _pick_wall_col.bind(i), i == game.wall_col_sel)
@@ -747,7 +751,7 @@ func on_tool() -> void:
 		"room": "Проведіть пальцем по землі: кімната зі стінами й підлогою. Стіна §20/м",
 		"wall": "Проведіть вздовж лінії сітки. §20 за метр",
 		"floor": "Проведіть, щоб покрити підлогу",
-		"roof": "Оберіть стиль і проведіть по будинку: дах §15/м². Дах видно в режимі «Стіни: повні»",
+		"roof": "Оберіть стиль, висоту й звис і проведіть по будинку: дах §15/м². Дах видно в режимі «Стіни: повні»",
 		"door": "Торкніться стіни: двері §60",
 		"window": "Торкніться стіни: вікно §80",
 		"arch": "Торкніться стіни: арка §40",
@@ -814,6 +818,14 @@ func _on_undo() -> void:
 
 func _pick_tool(t: String) -> void:
 	game.set_tool(t)
+
+
+func _roof_adj(what: String, d: float) -> void:
+	if what == "hm":
+		game.world.roof_hm = clampf(game.world.roof_hm + d, 0.4, 2.0)
+	else:
+		game.world.roof_ov = clampf(game.world.roof_ov + d, 0.05, 1.45)
+	on_tool()
 
 
 func _pick_roof(i: int) -> void:
