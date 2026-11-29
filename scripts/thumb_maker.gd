@@ -36,10 +36,13 @@ func _process(_dt: float) -> void:
 		return
 	busy = true
 	var job: Array = queue.pop_front()
+	if not is_instance_valid(job[1]):
+		busy = false
+		return
 	_render(str(job[0]), job[1])
 
 
-func _render(id: String, tr: TextureRect) -> void:
+func _render(id: String, tr) -> void:
 	if cache.has(id):
 		if is_instance_valid(tr):
 			tr.texture = cache[id]
