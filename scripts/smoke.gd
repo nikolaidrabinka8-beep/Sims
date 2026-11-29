@@ -111,6 +111,8 @@ func _process(dt: float) -> void:
 		game._check_growth(kid)
 		game.go_school(kid)
 		game._finish_school(kid)
+		kid.cancel_all()
+		kid.away_kind = ""
 		var care_ok: bool = game.social_available(mom, kid, "baby_feed")
 		print("SMOKE life %s>%s>%s grade=%d care_for_nonbaby=%s" % [st0, st1, kid.stage(), int(kid.info.get("grade", 0)), str(care_ok)])
 		print("SMOKE lanterns ok=%d/9" % lan_ok)
