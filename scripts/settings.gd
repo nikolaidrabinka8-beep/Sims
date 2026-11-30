@@ -12,9 +12,13 @@ var fps_limit := 60
 var show_fps := false
 var autonomy := true
 var rot_speed := 1.0
+var time_speed := 1.0
+var need_rate := 1.0
+var rain_on := true
+var show_bubbles := true
 
 const PATH := "user://settings.cfg"
-const KEYS := ["quality", "volume", "render_scale", "shadows", "msaa", "fxaa", "draw_dist", "fps_limit", "show_fps", "autonomy", "rot_speed"]
+const KEYS := ["quality", "volume", "render_scale", "shadows", "msaa", "fxaa", "draw_dist", "fps_limit", "show_fps", "autonomy", "rot_speed", "time_speed", "need_rate", "rain_on", "show_bubbles"]
 
 
 func load_settings() -> void:

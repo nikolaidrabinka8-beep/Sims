@@ -91,7 +91,7 @@ const ITEMS := {
 	"pond": {"name": "Ставок", "price": 200, "w": 3.0, "d": 3.0, "h": 0.12},
 	"garden_bed": {"name": "Грядка", "price": 60, "w": 1.6, "d": 0.9, "h": 0.4},
 	"easel": {"name": "Мольберт", "price": 70, "w": 0.7, "d": 0.7, "h": 1.6},
-	"piano": {"name": "Піаніно", "price": 260, "w": 1.5, "d": 1.2, "h": 1.2},
+	"piano": {"name": "Піаніно", "price": 260, "w": 1.3, "d": 1.0, "h": 1.2},
 	"guitar": {"name": "Гітара", "price": 80, "w": 0.373, "d": 0.118, "h": 0.979},
 	"armchair_1": {"name": "Крісло 1", "price": 25, "w": 0.911, "d": 0.701, "h": 0.755},
 	"armchair_2": {"name": "Крісло 2", "price": 20, "w": 0.819, "d": 0.647, "h": 0.441},
@@ -506,7 +506,7 @@ static func build(id: String, tint: Color) -> Node3D:
 			var pab: AABB = (pmesh as Mesh).get_aabb()
 			pmi.position = Vector3(-(pab.position.x + pab.size.x * 0.5), -pab.position.y, -(pab.position.z + pab.size.z * 0.5))
 			inner.add_child(pmi)
-			var pk: float = 1.5 / maxf(pab.size.x, 0.0001)
+			var pk: float = 1.3 / maxf(pab.size.x, 0.0001)
 			inner.scale = Vector3.ONE * pk
 			inner.rotation.y = PI
 			pn.add_child(inner)
@@ -521,13 +521,13 @@ static func build(id: String, tint: Color) -> Node3D:
 			pw.add_child(pm)
 			var wt := MeshInstance3D.new()
 			var wc := CylinderMesh.new()
-			wc.top_radius = 0.84
-			wc.bottom_radius = 0.84
-			wc.height = 0.22
+			wc.top_radius = 1.1
+			wc.bottom_radius = 1.1
+			wc.height = 0.18
 			wc.radial_segments = 24
 			wt.mesh = wc
-			wt.scale = Vector3(1.0, 1.0, 0.82)
-			wt.position = Vector3(0.0, 0.11, -0.03)
+			wt.scale = Vector3(1.0, 1.0, 0.85)
+			wt.position = Vector3(0.0, 0.09, -0.03)
 			var wm2 := StandardMaterial3D.new()
 			wm2.albedo_color = Color(0.3, 0.7, 0.95)
 			wm2.roughness = 0.15

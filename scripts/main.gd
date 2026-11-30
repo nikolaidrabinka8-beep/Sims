@@ -265,36 +265,90 @@ func _menu_settings() -> void:
 	l.add_theme_color_override("font_color", Color("ee6c12"))
 	l.add_theme_font_size_override("font_size", 30)
 	v.add_child(l)
-	_slider(v, "Гучність", 0.0, 1.0, settings.volume, "volume")
-	_slider(v, "Масштаб 3D", 0.5, 1.0, settings.render_scale, "render_scale")
-	var cb := CheckButton.new()
-	cb.text = "Автономія персонажів"
-	cb.button_pressed = settings.autonomy
-	cb.toggled.connect(_set_auto)
-	v.add_child(cb)
+	var sc := ScrollContainer.new()
+	sc.custom_minimum_size = Vector2(760, 400)
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	v.add_child(sc)
+	var vv := VBoxContainer.new()
+	vv.add_theme_constant_override("separation", 10)
+	vv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sc.add_child(vv)
+	_cycle(vv, "Пресет графіки", ["Низьке", "Середнє", "Високе"], "quality")
+	_slider(vv, "Гучність", 0.0, 1.0, settings.volume, "volume")
+	_slider(vv, "Масштаб 3D", 0.5, 1.0, settings.render_scale, "render_scale")
+	_slider(vv, "Дальність огляду", 40.0, 200.0, settings.draw_dist, "draw_dist", 10.0)
+	_cycle(vv, "Тіні", ["Вимк", "Низькі", "Високі"], "shadows")
+	_cycle(vv, "MSAA", ["Вимк", "2x", "4x"], "msaa")
+	_slider(vv, "Швидкість повороту камери", 0.5, 2.0, settings.rot_speed, "rot_speed")
+	_slider(vv, "Швидкість часу", 0.5, 3.0, settings.time_speed, "time_speed", 0.25)
+	_slider(vv, "Швидкість потреб", 0.25, 2.0, settings.need_rate, "need_rate", 0.25)
+	_check(vv, "Автономія персонажів", settings.autonomy, "autonomy")
+	_check(vv, "Бульбашки бажань", settings.show_bubbles, "show_bubbles")
+	_check(vv, "Дощ у погоді", settings.rain_on, "rain_on")
+	_check(vv, "Показувати FPS", settings.show_fps, "show_fps")
+	_check(vv, "Згладжування FXAA", settings.fxaa, "fxaa")
 	_mbtn(v, "Закрити", _close_settings.bind(pc))
 
 
-func _slider(parent: Node, text: String, mn: float, mx: float, cur_v: float, key: String) -> void:
+func _slider(parent: Node, text: String, mn: float, mx: float, cur_v: float, key: String, step := 0.05) -> void:
 	var r := HBoxContainer.new()
 	r.add_theme_constant_override("separation", 12)
 	parent.add_child(r)
 	var l := Label.new()
 	l.text = text
-	l.custom_minimum_size = Vector2(240, 0)
+	l.custom_minimum_size = Vector2(300, 0)
 	r.add_child(l)
 	var s := HSlider.new()
 	s.min_value = mn
 	s.max_value = mx
-	s.step = 0.05
+	s.step = step
 	s.value = cur_v
 	s.custom_minimum_size = Vector2(320, 40)
-	s.value_changed.connect(_set_val.bind(key))
 	r.add_child(s)
+	var vl := Label.new()
+	vl.text = ("%d" % int(cur_v)) if mx >= 20.0 else ("%.2f" % cur_v)
+	r.add_child(vl)
+	s.value_changed.connect(_set_val.bind(key, vl))
 
 
-func _set_val(v: float, key: String) -> void:
+func _set_val(v: float, key: String, vl: Label = null) -> void:
 	settings.set(key, v)
+	if vl != null:
+		vl.text = ("%d" % int(v)) if v >= 20.0 else ("%.2f" % v)
+	settings.save_settings()
+	settings.apply(get_viewport())
+
+
+func _check(parent: Node, text: String, cur_v: bool, key: String) -> void:
+	var cb := CheckButton.new()
+	cb.text = text
+	cb.button_pressed = cur_v
+	cb.toggled.connect(_set_flag.bind(key))
+	parent.add_child(cb)
+
+
+func _set_flag(v: bool, key: String) -> void:
+	settings.set(key, v)
+	settings.save_settings()
+	settings.apply(get_viewport())
+
+
+func _cycle(parent: Node, text: String, names: Array, key: String) -> void:
+	var b := _mbtn(parent, "%s: %s" % [text, str(names[int(settings.get(key)) % names.size()])], _noop)
+	b.pressed.connect(_do_cycle.bind(b, text, names, key))
+
+
+func _noop() -> void:
+	pass
+
+
+func _do_cycle(b: Button, text: String, names: Array, key: String) -> void:
+	var nv := (int(settings.get(key)) + 1) % names.size()
+	if key == "quality":
+		settings.apply_preset(nv)
+	else:
+		settings.set(key, nv)
+	b.text = "%s: %s" % [text, str(names[nv])]
 	settings.save_settings()
 	settings.apply(get_viewport())
 

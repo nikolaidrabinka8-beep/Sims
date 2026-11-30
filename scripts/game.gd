@@ -480,7 +480,7 @@ func speed_factor() -> float:
 
 
 func dm_of(dt: float) -> float:
-	return dt * speed_factor()
+	return dt * speed_factor() * (settings.time_speed if settings != null else 1.0)
 
 
 func autonomy_on() -> bool:
@@ -677,7 +677,7 @@ func weather() -> int:
 
 func is_raining() -> bool:
 	var cm := clock_min()
-	return weather() == 2 and cm >= 600.0 and cm <= 1200.0
+	return weather() == 2 and cm >= 600.0 and cm <= 1200.0 and (settings == null or settings.rain_on)
 
 
 func weather_name() -> String:

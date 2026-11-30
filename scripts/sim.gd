@@ -308,6 +308,8 @@ func decay(dm: float) -> void:
 		k = 0.4
 	if away:
 		k = 0.6
+	if ctx != null and ctx.settings != null:
+		k *= float(ctx.settings.need_rate)
 	for n in Data.DECAY:
 		var f := 1.0
 		if n == "energy" and has_trait("active"):

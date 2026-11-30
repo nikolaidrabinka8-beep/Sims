@@ -224,7 +224,7 @@ func _process(_dt: float) -> void:
 	if bubbles.is_empty() or game == null or game.cam == null:
 		return
 	var s: Node = _s()
-	var show: bool = s != null and not s.away and game.mode == "live" and not game.map_mode and visible
+	var show: bool = s != null and not s.away and game.mode == "live" and not game.map_mode and visible and game.settings.show_bubbles
 	for i in bubbles.size():
 		var b: Control = bubbles[i]
 		b.visible = show
@@ -1422,7 +1422,12 @@ func show_settings(back: Callable = Callable()) -> void:
 	_slider(body, "Гучність", 0.0, 1.0, 0.05, st.volume, "volume")
 	_slider(body, "Швидкість повороту камери", 0.5, 2.0, 0.1, st.rot_speed, "rot_speed")
 	_check(body, "Згладжування FXAA (дешеве)", st.fxaa, "fxaa")
+	_label(body, "Гра", 26)
+	_slider(body, "Швидкість часу", 0.5, 3.0, 0.25, st.time_speed, "time_speed")
+	_slider(body, "Швидкість потреб (голод, сон…)", 0.25, 2.0, 0.25, st.need_rate, "need_rate")
 	_check(body, "Автономія персонажів", st.autonomy, "autonomy")
+	_check(body, "Бульбашки бажань над персонажем", st.show_bubbles, "show_bubbles")
+	_check(body, "Дощ у погоді", st.rain_on, "rain_on")
 	_check(body, "Показувати FPS", st.show_fps, "show_fps")
 
 
