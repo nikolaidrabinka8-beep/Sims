@@ -91,7 +91,7 @@ const ITEMS := {
 	"pond": {"name": "Ставок", "price": 200, "w": 3.0, "d": 3.0, "h": 0.12},
 	"garden_bed": {"name": "Грядка", "price": 60, "w": 1.6, "d": 0.9, "h": 0.4},
 	"easel": {"name": "Мольберт", "price": 70, "w": 0.7, "d": 0.7, "h": 1.6},
-	"piano": {"name": "Піаніно", "price": 260, "w": 1.5, "d": 0.65, "h": 1.2},
+	"piano": {"name": "Піаніно", "price": 260, "w": 1.5, "d": 1.2, "h": 1.2},
 	"guitar": {"name": "Гітара", "price": 80, "w": 0.373, "d": 0.118, "h": 0.979},
 	"armchair_1": {"name": "Крісло 1", "price": 25, "w": 0.911, "d": 0.701, "h": 0.755},
 	"armchair_2": {"name": "Крісло 2", "price": 20, "w": 0.819, "d": 0.647, "h": 0.441},
@@ -496,6 +496,21 @@ static func build(id: String, tint: Color) -> Node3D:
 	if id == "stairs":
 		return _stairs_node()
 	# Моделі з assets/models/furniture.glb (вузол = id предмета, у файлі передом -Z, тут розвертаються на 180°; початок на підлозі).
+	if id == "piano" and ResourceLoader.exists("res://assets/models/piano/Piano.obj"):
+		var pmesh: Resource = load("res://assets/models/piano/Piano.obj")
+		if pmesh is Mesh:
+			var pn := Node3D.new()
+			var inner := Node3D.new()
+			var pmi := MeshInstance3D.new()
+			pmi.mesh = pmesh as Mesh
+			var pab: AABB = (pmesh as Mesh).get_aabb()
+			pmi.position = Vector3(-(pab.position.x + pab.size.x * 0.5), -pab.position.y, -(pab.position.z + pab.size.z * 0.5))
+			inner.add_child(pmi)
+			var pk: float = 1.5 / maxf(pab.size.x, 0.0001)
+			inner.scale = Vector3.ONE * pk
+			inner.rotation.y = PI
+			pn.add_child(inner)
+			return pn
 	if id == "pond" and ResourceLoader.exists("res://assets/models/pond.glb"):
 		var pres: Resource = load("res://assets/models/pond.glb")
 		if pres is PackedScene:

@@ -1,6 +1,7 @@
 extends Node3D
 ## Персонаж: зовнішність, потреби, навички, дії та рух.
 
+const Food = preload("res://scripts/food.gd")
 const Data = preload("res://scripts/data.gd")
 const Furn = preload("res://scripts/furn.gd")
 
@@ -23,6 +24,7 @@ var model_root: Node3D
 var sm := {}
 var path: Array = []
 var queue: Array = []
+var carry := ""
 var cur: Dictionary = {}
 var away := false
 var away_left := 0.0
@@ -372,6 +374,7 @@ func enqueue(act: Dictionary) -> void:
 
 func cancel_all() -> void:
 	queue.clear()
+	carry = ""
 	_finish_cur(false)
 	path.clear()
 
@@ -417,6 +420,9 @@ func _finish_cur(done: bool) -> void:
 	var a := cur
 	cur = {}
 	visible = true
+	var dn: Variant = a.get("dish_node")
+	if dn != null and is_instance_valid(dn):
+		(dn as Node).queue_free()
 	if a.get("other") != null and is_instance_valid(a["other"]):
 		(a["other"] as Node3D).visible = true
 	if a.get("kind", "") == "act" and a.get("f") != null:
@@ -510,6 +516,7 @@ func _finish_climb() -> void:
 func _run_inner(sdt: float, dm: float) -> void:
 	# автономія
 	if cur.is_empty() and queue.is_empty() and path.is_empty():
+		carry = ""
 		idle_t += sdt
 		if not is_npc and idle_t > 6.0 and ctx.autonomy_on():
 			idle_t = 0.0
@@ -549,6 +556,7 @@ func _run_inner(sdt: float, dm: float) -> void:
 			position = enter_from.lerp(enter_to, k)
 			if k >= 1.0:
 				cur["state"] = "do"
+				_on_seated()
 		"climb":
 			enter_t += sdt * 0.4
 			var kc := clampf(enter_t, 0.0, 1.0)
@@ -712,6 +720,38 @@ func _arrive(kind: String) -> void:
 				enter_to = position
 			_face_point(fc)
 		cur["state"] = "enter"
+
+
+## Сів їсти: страва ставиться на стіл перед ним.
+func _on_seated() -> void:
+	if str(cur.get("id", "")) != "eat_meal":
+		return
+	var dish := str(cur.get("dish", carry))
+	carry = ""
+	var tb: Variant = cur.get("table")
+	var f: Furn = cur.get("f")
+	if tb == null or f == null or get_parent() == null:
+		return
+	var fd: Vector2i = ctx.world.front_dir(f.rot)
+	var th: float = float(ctx.world_item_h(str((tb as Furn).id)))
+	var dn := Node3D.new()
+	var pl := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 0.17
+	cm.bottom_radius = 0.14
+	cm.height = 0.02
+	pl.mesh = cm
+	var pm := StandardMaterial3D.new()
+	pm.albedo_color = Color("f4f4f0")
+	pl.material_override = pm
+	pl.position.y = 0.01
+	dn.add_child(pl)
+	var fm := Food.model(dish, 0.24)
+	fm.position.y = 0.02
+	dn.add_child(fm)
+	dn.position = Vector3(float(f.x0) + float(f.nx) / 2.0 + float(fd.x) * 0.62, th, float(f.z0) + float(f.nz) / 2.0 + float(fd.y) * 0.62)
+	get_parent().add_child(dn)
+	cur["dish_node"] = dn
 
 
 func _do(dm: float) -> void:
@@ -1091,6 +1131,13 @@ func _animate(sdt: float) -> void:
 			hx = -0.3
 			lla = sin(phase * 8.0) * 0.4
 			lra = -sin(phase * 8.0) * 0.4
+		"eat_meal":
+			var bite := maxf(0.0, sin(phase * 2.2))
+			ra = -1.1 - 0.9 * bite
+			la = -0.9
+			hx = 0.2 - 0.12 * bite
+			lean = 0.08 + 0.1 * (1.0 - bite)
+			hy = sin(phase * 0.9) * 0.08
 		"homework":
 			la = -0.8
 			ra = -0.9 + sin(phase * 7.0) * 0.08
@@ -1271,6 +1318,10 @@ func _animate(sdt: float) -> void:
 	if p != "sit" and p != "sleep" and p != "bathe" and p != "swim":
 		if not (cur.get("state", "") == "enter" or cur.get("state", "") == "exit" or cur.get("state", "") == "climb"):
 			position.y = lift + (0.25 + sin(phase * 1.7) * 0.1 if is_ghost() else 0.0)
+	if carry != "":
+		la = -1.25
+		ra = -1.25
+		hx = 0.2
 	_sync_props(akey, sdt)
 	if model_root != null and ctx != null:
 		ctx.world.push_level(lv)
@@ -1307,7 +1358,7 @@ func _animate(sdt: float) -> void:
 
 # ============================================================ ПРЕДМЕТИ В РУКАХ І ЕФЕКТИ
 
-const PROP_OF := {"guitar": "guitar", "read": "book", "research": "book", "write": "notebook", "cook": "pan", "cook_recipe": "pan", "homework": "notebook", "fish": "rod",
+const PROP_OF := {"guitar": "guitar", "read": "book", "research": "book", "write": "notebook", "cook": "pan", "cook_recipe": "pan", "eat_meal": "fork", "homework": "notebook", "fish": "rod",
 	"snack": "plate", "dine": "plate", "lift": "barbell", "ball": "ball", "water": "can", "drums": "sticks", "train": "gloves",
 	"work": "laptop", "game": "laptop", "coffee": "cup", "drink": "cup", "photo": "camera", "curl": "dumbbell", "plunge": "plunger", "dry": "towel", "fruit": "apple"}
 const FX_OF := {"cook_recipe": "steam", "shower": "shower", "wash": "tap", "bath": "bath", "cook": "steam", "sleep": "zzz", "nap": "zzz",
@@ -1357,6 +1408,26 @@ func _pr_sph(r: float) -> SphereMesh:
 func _make_prop(id: String) -> Node3D:
 	var n := Node3D.new()
 	match id:
+		"dish":
+			var dp := MeshInstance3D.new()
+			var dcm := CylinderMesh.new()
+			dcm.top_radius = 0.17
+			dcm.bottom_radius = 0.14
+			dcm.height = 0.02
+			dp.mesh = dcm
+			var dpm := StandardMaterial3D.new()
+			dpm.albedo_color = Color("f4f4f0")
+			dp.material_override = dpm
+			n.add_child(dp)
+			var dfm := Food.model(carry, 0.24)
+			dfm.position.y = 0.01
+			n.add_child(dfm)
+			return n
+		"fork":
+			var ff := Food.model("utensil_fork", 0.22)
+			ff.rotation.x = -0.9
+			n.add_child(ff)
+			return n
 		"guitar":
 			n.add_child(_pr_m(_pr_box(Vector3(0.4, 0.34, 0.09)), Vector3(-0.1, 0, 0), Color("b5683f")))
 			n.add_child(_pr_m(_pr_cyl(0.07, 0.02), Vector3(-0.06, 0, 0.05), Color("2a1a10"), Vector3(PI / 2.0, 0, 0)))
@@ -1397,11 +1468,18 @@ func _make_prop(id: String) -> Node3D:
 			n.add_child(_pr_m(_pr_box(Vector3(0.24, 0.02, 0.3)), Vector3.ZERO, Color("f2efe4")))
 			n.add_child(_pr_m(_pr_box(Vector3(0.015, 0.015, 0.16)), Vector3(0.1, 0.02, 0.05), Color("d6a84a"), Vector3(0, 0.3, 0)))
 		"pan":
+			if Food.has("frying_pan"):
+				var pnm := Food.model("frying_pan", 0.42)
+				pnm.rotation.y = PI / 2.0
+				n.add_child(pnm)
+				return n
 			n.add_child(_pr_m(_pr_cyl(0.13, 0.04), Vector3.ZERO, Color("2b2b2e")))
 			n.add_child(_pr_m(_pr_box(Vector3(0.28, 0.025, 0.04)), Vector3(0.0, 0.0, -0.2), Color("4a3020"), Vector3(0, PI / 2.0, 0)))
 		"plate":
 			n.add_child(_pr_m(_pr_cyl(0.12, 0.02), Vector3.ZERO, Color("f4f4f0")))
-			n.add_child(_pr_m(_pr_sph(0.05), Vector3(0, 0.04, 0), Color("d9a14a")))
+			var sn := Food.model(str(Data.SNACKS[randi() % Data.SNACKS.size()]), 0.2)
+			sn.position.y = 0.01
+			n.add_child(sn)
 		"barbell":
 			n.add_child(_pr_m(_pr_box(Vector3(1.3, 0.03, 0.03)), Vector3.ZERO, Color("a0a4a8")))
 			for sx in [-1.0, 1.0]:
@@ -1558,7 +1636,12 @@ func _sync_props(akey: String, sdt: float) -> void:
 	if akey != "":
 		af = cur.get("f")
 	var tk: Furn = af if (af != null and af.node != null and want_p != "" and _take_ok(af.id)) else null
+	if carry != "":
+		want_p = "dish"
+		tk = null
 	var want_id := want_p if tk == null else want_p + ":" + tk.id
+	if want_p == "dish":
+		want_id = "dish:" + carry
 	if want_id != prop_id:
 		if prop != null:
 			prop.queue_free()
@@ -1606,6 +1689,12 @@ func _sync_props(akey: String, sdt: float) -> void:
 				prop.rotation.x = -0.5
 			"pan":
 				prop.position = Vector3(0.12, 0.95 + sin(phase * 5.0) * 0.015, 0.45)
+			"dish":
+				prop.position = Vector3(0, 1.0, 0.42)
+				prop.rotation = Vector3.ZERO
+			"fork":
+				var fb := maxf(0.0, sin(phase * 2.2))
+				prop.position = Vector3(0.16, 0.9 + 0.35 * fb, 0.38)
 			"plate":
 				prop.position = Vector3(0, 1.0, 0.38)
 				prop.rotation.x = 0.0

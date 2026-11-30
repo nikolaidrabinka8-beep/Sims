@@ -158,6 +158,27 @@ func _process(dt: float) -> void:
 		print("SMOKE plat lv=%d fl=%s ch=%s h=%.2f bench=%s pool=%s" % [wp.cur_lv, wp.floors.has(pt), ch, wp.base_h(pt), Data.furn_actions("bench"), Data.furn_actions("pool")])
 		wp.change_plat(pt, -1)
 		print("SMOKE backz picture_1=%.3f curtain_1=%.3f off=%s" % [Catalog.back_z("picture_1"), Catalog.back_z("curtain_1"), wp.wall_offset("picture_1", 0)])
+		var FoodS = preload("res://scripts/food.gd")
+		print("SMOKE food pan=%s turkey=%s piano=%s" % [FoodS.has("frying_pan"), FoodS.has("turkey"), ResourceLoader.exists("res://assets/models/piano/Piano.obj")])
+		var pno: Node3D = Catalog.build("piano", Color.WHITE)
+		print("SMOKE piano children=%d" % pno.get_child_count())
+		var mt := Vector2i(-1, -1)
+		for ft in wp.floors.keys():
+			var a1: Vector2i = ft
+			if str(wp.floors[ft]) != "lawn" and not wp.occ.has(a1) and not wp.occ.has(a1 + Vector2i(0, 1)) and wp.floors.has(a1 + Vector2i(0, 1)):
+				mt = a1
+				break
+		if mt.x >= 0:
+			var ch1 = wp.place("chair", mt.x, mt.y, 0)
+			var tb1 = wp.place("table", mt.x, mt.y + 1, 0)
+			var ms = game.sims[0]
+			ms.cancel_all()
+			var q0: int = ms.queue.size()
+			game._start_meal(ms, "cook")
+			print("SMOKE meal queued=%d carry=%s" % [ms.queue.size() - q0, ms.carry])
+			ms.cancel_all()
+			wp.remove(ch1)
+			wp.remove(tb1)
 		var wh_n: int = wp.set_wall_h(0, 0, wp.GW, wp.GH, 2.4)
 		var wh_n2: int = wp.set_wall_h(0, 0, wp.GW, wp.GH, 2.6)
 		print("SMOKE wallh %d %d" % [wh_n, wh_n2])

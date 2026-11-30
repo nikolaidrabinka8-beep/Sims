@@ -271,6 +271,38 @@ func best_recipe(s: Sim) -> Dictionary:
 	return {}
 
 
+## Як у Sims: приготував — несе страву до столу й сидить їсть.
+func _start_meal(s: Sim, id: String) -> void:
+	var dish := str(s.info.get("dish", ""))
+	s.info.erase("dish")
+	if dish == "":
+		dish = "egg_cooked" if id == "cook" else str(Data.SNACKS[randi() % Data.SNACKS.size()])
+	if s.stage() == "baby" or s.is_ghost():
+		return
+	var best: Furn = null
+	var best_t: Furn = null
+	var bd := 1e9
+	for f: Furn in (world.lvls[s.lv]["furn"] as Array):
+		if f.user != null or not (str(f.id) == "chair" or str(f.id).begins_with("chair_")):
+			continue
+		var fd: Vector2i = world.front_dir(f.rot)
+		var tf: Variant = (world.lvls[s.lv]["occ"] as Dictionary).get(Vector2i(f.x0, f.z0) + fd)
+		if tf == null:
+			continue
+		var tid := str((tf as Furn).id)
+		if not (tid == "table" or tid.begins_with("ktable")):
+			continue
+		var d := Vector2(float(f.x0) - float(s.tile.x), float(f.z0) - float(s.tile.y)).length()
+		if d < bd:
+			bd = d
+			best = f
+			best_t = tf as Furn
+	if best == null:
+		return
+	s.carry = dish
+	s.enqueue({"kind": "act", "id": "eat_meal", "f": best, "left": float(Data.ACTIONS["eat_meal"]["min"]), "dish": dish, "table": best_t})
+
+
 func _hobby_done(s: Sim, id: String) -> void:
 	var nm := str(s.info["name"])
 	if id == "fish":
@@ -305,6 +337,7 @@ func _hobby_done(s: Sim, id: String) -> void:
 		else:
 			pantry["veg"] = int(pantry.get("veg", 0)) - int(r["veg"])
 			pantry["fish"] = int(pantry.get("fish", 0)) - int(r["fish"])
+			s.info["dish"] = str(Data.DISH_OF_RECIPE.get(str(r["id"]), "salad"))
 			s.add_need("hunger", float(r["hunger"]))
 			s.add_need("fun", float(r["fun"]))
 			if str(r["buff"]) != "":
@@ -1956,6 +1989,8 @@ func on_action_done(s: Sim, a: Dictionary) -> void:
 		var id: String = a["id"]
 		var ad: Dictionary = Data.ACTIONS[id]
 		_hobby_done(s, id)
+		if id in ["cook", "cook_recipe", "snack"]:
+			_start_meal(s, id)
 		if id == "homework":
 			s.info["hw_day"] = day()
 			if s.stage() != "adult":

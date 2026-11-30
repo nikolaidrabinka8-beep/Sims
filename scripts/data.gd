@@ -81,7 +81,8 @@ const ACTIONS := {
 	"nap": {"name": "Подрімати", "min": 90, "pose": "sit", "eff": {"energy": 9.0, "comfort": 5.0}},
 	"sit": {"name": "Відпочити", "min": 60, "pose": "sit", "eff": {"comfort": 10.0, "energy": 3.0, "fun": 2.0}},
 	"tv": {"name": "Дивитися ТБ", "min": 90, "pose": "stand_watch", "eff": {"fun": 16.0, "comfort": 2.0}},
-	"cook": {"name": "Готувати й їсти", "min": 45, "pose": "cook", "eff": {"hunger": 72.0, "fun": 2.0}, "sk": {"cooking": 40.0}},
+	"eat_meal": {"name": "Їсти за столом", "min": 22, "pose": "sit", "eff": {"hunger": 34.0, "comfort": 4.0, "fun": 3.0}},
+	"cook": {"name": "Готувати й їсти", "min": 45, "pose": "cook", "eff": {"hunger": 56.0, "fun": 2.0}, "sk": {"cooking": 40.0}},
 	"snack": {"name": "Перекусити", "min": 15, "pose": "eat", "eff": {"hunger": 70.0}},
 	"dine": {"name": "Пообідати", "min": 30, "pose": "eat", "eff": {"hunger": 80.0, "comfort": 6.0}},
 	"toilet": {"name": "Туалет", "min": 8, "pose": "sit", "eff": {"hygiene": 15.0, "comfort": 6.0}},
@@ -160,6 +161,9 @@ const RECIPES := [
 	{"id": "pie", "name": "Овочевий пиріг", "veg": 3, "fish": 0, "lvl": 3, "hunger": 30.0, "fun": 10.0, "buff": "Смачний пиріг", "bv": 8.0},
 	{"id": "salad", "name": "Салат", "veg": 2, "fish": 0, "lvl": 0, "hunger": 15.0, "fun": 6.0, "buff": "", "bv": 0.0},
 ]
+# Страви: модель з Food Kit і розмір у руках/на столі
+const DISH_OF_RECIPE := {"gourmet": "turkey", "fishsoup": "bowl_soup", "grillfish": "fish", "pie": "pie", "salad": "salad"}
+const SNACKS := ["apple", "sandwich", "cookie", "donut_sprinkles", "croissant", "banana"]
 const FISH := ["Карась", "Окунь", "Короп", "Щука", "Сом"]
 
 const STAGE_NAMES := {"baby": "Немовля", "child": "Дитина", "teen": "Підліток", "adult": "Дорослий"}
