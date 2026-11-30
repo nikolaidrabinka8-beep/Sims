@@ -705,8 +705,16 @@ func _arrive(kind: String) -> void:
 				yaw = atan2(fv.x, fv.z)
 			elif ps == "bathe":
 				var lax := Vector3(1, 0, 0) if f.nx >= f.nz else Vector3(0, 0, 1)
+				var tc := fc
+				if f.node != null:
+					var tacc: Array = [AABB(), 0]
+					Food._aabb(f.node, Transform3D.IDENTITY, tacc)
+					if int(tacc[1]) == 1:
+						var tb: AABB = tacc[0]
+						lax = Vector3(1, 0, 0) if tb.size.x >= tb.size.z else Vector3(0, 0, 1)
+						tc = Vector3(tb.position.x + tb.size.x * 0.5, f.y, tb.position.z + tb.size.z * 0.5)
 				seat_y = -0.62
-				enter_to = fc - lax * 0.4 + Vector3(0, seat_y, 0)
+				enter_to = tc - lax * 0.4 + Vector3(0, seat_y, 0)
 				yaw = atan2(lax.x, lax.z)
 			else:
 				enter_to = fc + fv * 0.85 + Vector3(0, 0.62, 0)
@@ -973,9 +981,9 @@ func _animate(sdt: float) -> void:
 			hy = sin(phase * 1.1) * 0.25
 			hx = sin(phase * 2.2) * 0.1
 		"read":
-			la = -1.0
-			ra = -1.0 + maxf(0.0, sin(phase * 0.8)) * 0.4
-			hx = 0.35
+			la = -1.15
+			ra = -1.15 + maxf(0.0, sin(phase * 0.8)) * 0.25
+			hx = 0.3
 			hy = sin(phase * 0.6) * 0.1
 		"write":
 			la = -0.8
@@ -1682,7 +1690,7 @@ func _sync_props(akey: String, sdt: float) -> void:
 				prop.rotation.x = 0.9 - 0.6 * fcast
 				prop.rotation.z = -0.15 + sin(phase * 1.3) * 0.02
 			"book":
-				prop.position = Vector3(0, 1.2, 0.36)
+				prop.position = Vector3(0, 1.12, 0.46)
 				prop.rotation.x = -1.05
 			"notebook":
 				prop.position = Vector3(0, 0.98, 0.36)
