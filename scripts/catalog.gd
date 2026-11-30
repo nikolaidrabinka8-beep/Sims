@@ -521,13 +521,13 @@ static func build(id: String, tint: Color) -> Node3D:
 			pw.add_child(pm)
 			var wt := MeshInstance3D.new()
 			var wc := CylinderMesh.new()
-			wc.top_radius = 0.62
-			wc.bottom_radius = 0.62
+			wc.top_radius = 0.84
+			wc.bottom_radius = 0.84
 			wc.height = 0.22
 			wc.radial_segments = 24
 			wt.mesh = wc
-			wt.scale = Vector3(1.0, 1.0, 0.78)
-			wt.position = Vector3(0.0, 0.11, -0.06)
+			wt.scale = Vector3(1.0, 1.0, 0.82)
+			wt.position = Vector3(0.0, 0.11, -0.03)
 			var wm2 := StandardMaterial3D.new()
 			wm2.albedo_color = Color(0.3, 0.7, 0.95)
 			wm2.roughness = 0.15
