@@ -9,7 +9,9 @@ static func has(id: String) -> bool:
 
 
 ## Модель їжі висотою/довжиною ~size метрів, низом на y=0, по центру.
-static func model(id: String, size: float) -> Node3D:
+static func model(id0: String, size: float) -> Node3D:
+	var burnt := id0.begins_with("burnt_")
+	var id := id0.trim_prefix("burnt_")
 	var root := Node3D.new()
 	var res: Resource = null
 	if has(id):
@@ -30,6 +32,11 @@ static func model(id: String, size: float) -> Node3D:
 				var k := size / big
 				m.scale = Vector3.ONE * k
 				m.position = Vector3(-(bb.position.x + bb.size.x * 0.5) * k, -bb.position.y * k, -(bb.position.z + bb.size.z * 0.5) * k)
+		if burnt:
+			var dm := StandardMaterial3D.new()
+			dm.albedo_color = Color(0.1, 0.08, 0.07)
+			for mn in m.find_children("*", "MeshInstance3D", true, false):
+				(mn as MeshInstance3D).material_override = dm
 		return root
 	var mi := MeshInstance3D.new()
 	var sp := SphereMesh.new()

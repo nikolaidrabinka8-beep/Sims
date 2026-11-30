@@ -155,11 +155,19 @@ const SOCIAL := {
 }
 # Рецепти: від найкращого. Потрібні продукти з комори (veg — овочі, fish — риба) і рівень готування.
 const RECIPES := [
-	{"id": "gourmet", "name": "Вишукана вечеря", "veg": 2, "fish": 2, "lvl": 5, "hunger": 45.0, "fun": 14.0, "buff": "Гурман", "bv": 12.0},
-	{"id": "fishsoup", "name": "Юшка", "veg": 1, "fish": 1, "lvl": 2, "hunger": 35.0, "fun": 8.0, "buff": "Смачна юшка", "bv": 8.0},
-	{"id": "grillfish", "name": "Риба на грилі", "veg": 0, "fish": 1, "lvl": 1, "hunger": 28.0, "fun": 8.0, "buff": "Смачна риба", "bv": 6.0},
-	{"id": "pie", "name": "Овочевий пиріг", "veg": 3, "fish": 0, "lvl": 3, "hunger": 30.0, "fun": 10.0, "buff": "Смачний пиріг", "bv": 8.0},
-	{"id": "salad", "name": "Салат", "veg": 2, "fish": 0, "lvl": 0, "hunger": 15.0, "fun": 6.0, "buff": "", "bv": 0.0},
+	{"id": "gourmet", "name": "Вишукана вечеря", "veg": 2, "fish": 2, "lvl": 5, "hunger": 45.0, "fun": 14.0, "buff": "Гурман", "bv": 12.0, "model": "turkey"},
+	{"id": "sushi", "name": "Суші", "veg": 0, "fish": 1, "lvl": 4, "hunger": 30.0, "fun": 14.0, "buff": "Смачні суші", "bv": 8.0, "model": "sushi_salmon"},
+	{"id": "cake", "name": "Торт", "veg": 0, "fish": 0, "lvl": 4, "hunger": 22.0, "fun": 20.0, "buff": "Солодке щастя", "bv": 8.0, "model": "cake"},
+	{"id": "pie", "name": "Овочевий пиріг", "veg": 3, "fish": 0, "lvl": 3, "hunger": 30.0, "fun": 10.0, "buff": "Смачний пиріг", "bv": 8.0, "model": "pie"},
+	{"id": "taco", "name": "Тако", "veg": 1, "fish": 0, "lvl": 3, "hunger": 30.0, "fun": 10.0, "buff": "", "bv": 0.0, "model": "taco"},
+	{"id": "burger", "name": "Бургер", "veg": 1, "fish": 0, "lvl": 2, "hunger": 30.0, "fun": 10.0, "buff": "", "bv": 0.0, "model": "burger"},
+	{"id": "pizza", "name": "Піца", "veg": 1, "fish": 0, "lvl": 2, "hunger": 32.0, "fun": 12.0, "buff": "", "bv": 0.0, "model": "pizza"},
+	{"id": "fishsoup", "name": "Юшка", "veg": 1, "fish": 1, "lvl": 2, "hunger": 35.0, "fun": 8.0, "buff": "Смачна юшка", "bv": 8.0, "model": "bowl_soup"},
+	{"id": "grillfish", "name": "Риба на грилі", "veg": 0, "fish": 1, "lvl": 1, "hunger": 28.0, "fun": 8.0, "buff": "Смачна риба", "bv": 6.0, "model": "fish"},
+	{"id": "pancakes", "name": "Млинці", "veg": 0, "fish": 0, "lvl": 1, "hunger": 24.0, "fun": 8.0, "buff": "", "bv": 0.0, "model": "pancakes"},
+	{"id": "salad", "name": "Салат", "veg": 2, "fish": 0, "lvl": 0, "hunger": 15.0, "fun": 6.0, "buff": "", "bv": 0.0, "model": "salad"},
+	{"id": "sandwich", "name": "Бутерброд", "veg": 0, "fish": 0, "lvl": 0, "hunger": 16.0, "fun": 3.0, "buff": "", "bv": 0.0, "model": "sandwich"},
+	{"id": "omelet", "name": "Омлет", "veg": 0, "fish": 0, "lvl": 0, "hunger": 18.0, "fun": 2.0, "buff": "", "bv": 0.0, "model": "egg_cooked"},
 ]
 # Страви: модель з Food Kit і розмір у руках/на столі
 const DISH_OF_RECIPE := {"gourmet": "turkey", "fishsoup": "bowl_soup", "grillfish": "fish", "pie": "pie", "salad": "salad"}

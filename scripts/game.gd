@@ -266,9 +266,39 @@ func pantry_text() -> String:
 
 func best_recipe(s: Sim) -> Dictionary:
 	for r in Data.RECIPES:
-		if s.level("cooking") >= int(r["lvl"]) and int(pantry.get("veg", 0)) >= int(r["veg"]) and int(pantry.get("fish", 0)) >= int(r["fish"]):
+		if s.level("cooking") >= int(r["lvl"]) and recipe_has(r):
 			return r
 	return {}
+
+
+func recipe_has(r: Dictionary) -> bool:
+	return int(pantry.get("veg", 0)) >= int(r["veg"]) and int(pantry.get("fish", 0)) >= int(r["fish"])
+
+
+## Шанс, що страва вдасться: залежить від різниці між навичкою й рівнем рецепта.
+func recipe_chance(s: Sim, r: Dictionary) -> float:
+	var diff: int = s.level("cooking") - int(r["lvl"])
+	if diff >= 0:
+		return clampf(0.88 + 0.04 * float(diff), 0.1, 0.97)
+	return clampf(0.5 + 0.2 * float(diff), 0.08, 0.5)
+
+
+func recipe_by_id(id: String) -> Dictionary:
+	for r in Data.RECIPES:
+		if str(r["id"]) == id:
+			return r
+	return {}
+
+
+func cook_order(s: Sim, f: Furn, rid: String) -> void:
+	s.info["order"] = rid
+	hud.close_menus()
+	if s.queue.size() >= 5:
+		toast("Черга заповнена")
+		return
+	if not _route(s, f.level):
+		return
+	s.enqueue({"kind": "act", "id": "cook_recipe", "f": f, "left": float(Data.ACTIONS["cook_recipe"]["min"])})
 
 
 ## Як у Sims: приготував — несе страву до столу й сидить їсть.
@@ -331,18 +361,27 @@ func _hobby_done(s: Sim, id: String) -> void:
 		if s.level("music") >= 3:
 			s.add_buff("Натхненний музикою", 4.0, 240.0)
 	elif id == "cook_recipe":
-		var r := best_recipe(s)
+		var r: Dictionary = recipe_by_id(str(s.info.get("order", "")))
+		s.info.erase("order")
+		if r.is_empty() or not recipe_has(r):
+			r = best_recipe(s)
 		if r.is_empty():
-			toast("🍳 %s приготував(ла) омлет (немає продуктів для рецептів — ловіть рибу й ростіть овочі)" % nm)
-		else:
-			pantry["veg"] = int(pantry.get("veg", 0)) - int(r["veg"])
-			pantry["fish"] = int(pantry.get("fish", 0)) - int(r["fish"])
-			s.info["dish"] = str(Data.DISH_OF_RECIPE.get(str(r["id"]), "salad"))
+			return
+		pantry["veg"] = int(pantry.get("veg", 0)) - int(r["veg"])
+		pantry["fish"] = int(pantry.get("fish", 0)) - int(r["fish"])
+		if randf() <= recipe_chance(s, r):
+			s.info["dish"] = str(r["model"])
 			s.add_need("hunger", float(r["hunger"]))
 			s.add_need("fun", float(r["fun"]))
 			if str(r["buff"]) != "":
 				s.add_buff(str(r["buff"]), float(r["bv"]), 360.0)
 			toast("🍽️ %s приготував(ла): %s. %s" % [nm, str(r["name"]), pantry_text()])
+		else:
+			s.info["dish"] = "burnt_" + str(r["model"])
+			s.add_need("hunger", float(r["hunger"]) * 0.3)
+			s.add_need("fun", -4.0)
+			s.add_buff("Підгорів обід", -6.0, 180.0)
+			toast("🔥 %s не впорався(лась): %s підгоріло! Потрібен вищий рівень готування" % [nm, str(r["name"])])
 
 
 func greet_neighbor(nm: String) -> void:
@@ -1867,6 +1906,9 @@ func command_action(s: Sim, aid: String, f: Furn) -> void:
 	var a: Dictionary = Data.ACTIONS[aid]
 	if aid == "outfit":
 		hud.show_outfit(s)
+		return
+	if aid == "cook_recipe":
+		hud.show_recipes(s, f)
 		return
 	if s.queue.size() >= 5:
 		toast("Черга заповнена")

@@ -1236,6 +1236,25 @@ func show_outfit(s: Node) -> void:
 		_swatch(r3, Data.HAIR_COLORS[i], _set_look.bind(s, "hair", i), int(s.info["hair"]) == i, 52.0)
 
 
+func show_recipes(s: Node, f: Furn) -> void:
+	var body := _open_modal("Що готувати? — %s" % str(s.info["name"]))
+	_label(body, "%s · навичка готування: %d" % [game.pantry_text(), s.level("cooking")], 20)
+	_label(body, "Якщо навичка нижча за рівень страви, вона може підгоріти.", 18)
+	for r in Data.RECIPES:
+		var need: Array = []
+		if int(r["veg"]) > 0:
+			need.append("овочі ×%d" % int(r["veg"]))
+		if int(r["fish"]) > 0:
+			need.append("риба ×%d" % int(r["fish"]))
+		var chance := int(round(game.recipe_chance(s, r) * 100.0))
+		var has: bool = game.recipe_has(r)
+		var txt := "%s  (рівень %d, %s, успіх %d%%)" % [str(r["name"]), int(r["lvl"]), ", ".join(need) if not need.is_empty() else "без продуктів", chance]
+		var b := _btn(body, txt, game.cook_order.bind(s, f, str(r["id"])), 0.0, 56.0, 20)
+		b.disabled = not has
+		if has and chance < 50:
+			_style_btn(b, Color("c9824a"), Color(1, 1, 1, 0.3), 2, 12)
+
+
 func _set_look(s: Node, key: String, i: int) -> void:
 	s.info[key] = i
 	s.apply_look()

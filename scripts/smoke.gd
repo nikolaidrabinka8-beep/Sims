@@ -179,6 +179,12 @@ func _process(dt: float) -> void:
 			ms.cancel_all()
 			wp.remove(ch1)
 			wp.remove(tb1)
+		var rc: Dictionary = game.recipe_by_id("gourmet")
+		var okm := true
+		for rr in Data.RECIPES:
+			if not FoodS.has(str(rr["model"])):
+				okm = false
+		print("SMOKE recipes n=%d models=%s chance_gourmet=%.2f best=%s" % [Data.RECIPES.size(), okm, game.recipe_chance(game.sims[0], rc), game.best_recipe(game.sims[0]).get("id", "-")])
 		var wh_n: int = wp.set_wall_h(0, 0, wp.GW, wp.GH, 2.4)
 		var wh_n2: int = wp.set_wall_h(0, 0, wp.GW, wp.GH, 2.6)
 		print("SMOKE wallh %d %d" % [wh_n, wh_n2])
