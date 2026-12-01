@@ -40,6 +40,7 @@ var money: int = 5000
 var minutes: float = 480.0
 var speed_idx: int = 1
 var world_t := 0.0
+var sky_key := -1
 var hud_t := 0.0
 var save_t := 0.0
 var visit_t := 0.0
@@ -185,7 +186,8 @@ func _setup_env() -> void:
 	var sky := Sky.new()
 	sky_mat = ProceduralSkyMaterial.new()
 	sky.sky_material = sky_mat
-	sky.radiance_size = Sky.RADIANCE_SIZE_64
+	sky.radiance_size = Sky.RADIANCE_SIZE_32
+	sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("e8eef8")
@@ -688,7 +690,7 @@ func weather_name() -> String:
 
 func _setup_rain() -> void:
 	rain = CPUParticles3D.new()
-	rain.amount = 350
+	rain.amount = 220
 	rain.lifetime = 0.9
 	rain.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
 	rain.emission_box_extents = Vector3(16, 0.5, 16)
@@ -721,6 +723,10 @@ func _update_sky() -> void:
 	rain_k = lerpf(rain_k, wk, 0.2)
 	rain.emitting = is_raining() and (settings == null or settings.quality > 0)
 	rain.position = focus + Vector3(0, 11, 0)
+	var skey := int(clock_min() / 12.0) * 100 + int(rain_k * 20.0)
+	if skey == sky_key:
+		return
+	sky_key = skey
 	var t := clock_min() / 1440.0
 	var ang := t * TAU - PI / 2.0
 	var h := sin(ang)

@@ -35,11 +35,54 @@ func _mat(c: Color, unshaded := false) -> StandardMaterial3D:
 	return m
 
 
+var _bt: Node3D = null
+var _bs: Dictionary = {}
+
+
+## Збирає статичні примітиви в один меш на матеріал (менше draw call на телефоні).
+func _bq(parent: Node3D, mesh: Mesh, xf: Transform3D, col: Color) -> bool:
+	if parent != _bt or _bt == null:
+		return false
+	var key := col.to_html()
+	if not _bs.has(key):
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		_bs[key] = {"st": st, "col": col}
+	((_bs[key] as Dictionary)["st"] as SurfaceTool).append_from(mesh, 0, xf)
+	return true
+
+
+func _batch_begin(n: Node3D) -> void:
+	_bt = n
+	_bs = {}
+
+
+func _batch_end() -> void:
+	if _bt == null:
+		return
+	var am := ArrayMesh.new()
+	var idx := 0
+	for key in _bs:
+		var e: Dictionary = _bs[key]
+		(e["st"] as SurfaceTool).commit(am)
+		am.surface_set_material(idx, _mat(e["col"]))
+		idx += 1
+	if idx > 0:
+		var mi := MeshInstance3D.new()
+		mi.mesh = am
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_bt.add_child(mi)
+	_bt = null
+	_bs = {}
+
+
 ## pos — центр основи, size — розміри
 func _box(parent: Node3D, pos: Vector3, size: Vector3, col: Color) -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
 	var bm := BoxMesh.new()
 	bm.size = size
+	if _bq(parent, bm, Transform3D(Basis(), pos + Vector3(0, size.y * 0.5, 0)), col):
+		return null
+	var mi := MeshInstance3D.new()
 	mi.mesh = bm
 	mi.material_override = _mat(col)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -49,13 +92,15 @@ func _box(parent: Node3D, pos: Vector3, size: Vector3, col: Color) -> MeshInstan
 
 
 func _cyl(parent: Node3D, pos: Vector3, r_top: float, r_bot: float, h: float, col: Color) -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
 	var cm := CylinderMesh.new()
 	cm.top_radius = r_top
 	cm.bottom_radius = r_bot
 	cm.height = h
-	cm.radial_segments = 12
+	cm.radial_segments = 8
 	cm.rings = 1
+	if _bq(parent, cm, Transform3D(Basis(), pos + Vector3(0, h * 0.5, 0)), col):
+		return null
+	var mi := MeshInstance3D.new()
 	mi.mesh = cm
 	mi.material_override = _mat(col)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -65,12 +110,14 @@ func _cyl(parent: Node3D, pos: Vector3, r_top: float, r_bot: float, h: float, co
 
 
 func _ball(parent: Node3D, pos: Vector3, r: float, col: Color) -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
 	var sm := SphereMesh.new()
 	sm.radius = r
 	sm.height = r * 2.0
-	sm.radial_segments = 12
-	sm.rings = 6
+	sm.radial_segments = 8
+	sm.rings = 4
+	if _bq(parent, sm, Transform3D(Basis(), pos), col):
+		return null
+	var mi := MeshInstance3D.new()
 	mi.mesh = sm
 	mi.material_override = _mat(col)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -80,9 +127,11 @@ func _ball(parent: Node3D, pos: Vector3, r: float, col: Color) -> MeshInstance3D
 
 
 func _roof(parent: Node3D, pos: Vector3, size: Vector3, col: Color) -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
 	var pm := PrismMesh.new()
 	pm.size = size
+	if _bq(parent, pm, Transform3D(Basis(), pos + Vector3(0, size.y * 0.5, 0)), col):
+		return null
+	var mi := MeshInstance3D.new()
 	mi.mesh = pm
 	mi.material_override = _mat(col)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -117,6 +166,7 @@ func build() -> void:
 	if built:
 		return
 	built = true
+	_batch_begin(self)
 	# земля
 	_box(self, Vector3(103.0, -0.12, 0.0), Vector3(330.0, 0.12, 230.0), Color("6fae58"))
 	# головна вулиця
@@ -149,6 +199,7 @@ func build() -> void:
 			_tree(self, Vector3(lx + 8.0, 0.0, -6.0), 0.8)
 		lx += 16.0
 		i += 1
+	_batch_end()
 	# ділянки
 	var lay := Town.layout()
 	for id in lay:
@@ -328,6 +379,7 @@ func _build_lot(id: String, ent: Dictionary) -> void:
 	var h := r.size.y
 	var kind := str(l["kind"])
 	var ground := Color("7dbb62")
+	_batch_begin(root)
 	match kind:
 		"empty":
 			ground = Color("c9b98a")
@@ -360,6 +412,7 @@ func _build_lot(id: String, ent: Dictionary) -> void:
 			_decor_gym(root, w, h)
 		"cafe":
 			_decor_cafe(root, w, h)
+	_batch_end()
 	var lab := _label(root, str(l["name"]), Vector3(0, 11.0, 0), 0.05, Color.WHITE)
 	var sub := _label(root, "", Vector3(0, 7.6, 0), 0.04, Color("bfe7ff"))
 	ent["label"] = lab
