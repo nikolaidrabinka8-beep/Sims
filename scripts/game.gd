@@ -4,6 +4,7 @@ extends Node3D
 const Catalog = preload("res://scripts/catalog.gd")
 const Data = preload("res://scripts/data.gd")
 const World = preload("res://scripts/world.gd")
+const Loading = preload("res://scripts/loading.gd")
 const Town = preload("res://scripts/town.gd")
 const Lots = preload("res://scripts/lots.gd")
 const Sim = preload("res://scripts/sim.gd")
@@ -990,10 +991,18 @@ func _map_arrived(id: String) -> void:
 	if id == cur_lot:
 		close_map()
 		return
-	if go_to_lot(id):
-		close_map()
-	elif town_ui != null:
-		town_ui.select(id)
+	var l := Town.lot(id)
+	await Loading.run(self, "Завантаження: %s" % str(l["name"]), func() -> void:
+		if go_to_lot(id):
+			close_map()
+		elif town_ui != null:
+			town_ui.select(id))
+
+
+func open_map_loading() -> void:
+	if map_mode:
+		return
+	await Loading.run(self, "Завантаження міста…", open_map)
 
 
 func charge_act(_s: Node3D, id: String) -> bool:

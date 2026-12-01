@@ -1,4 +1,6 @@
 extends Node
+
+const Loading = preload("res://scripts/loading.gd")
 ## Головне меню та перемикання між меню, створенням персонажа й грою.
 
 const Data = preload("res://scripts/data.gd")
@@ -406,6 +408,14 @@ func _continue() -> void:
 
 
 func _start_game(new_game: bool, info: Dictionary) -> void:
+	if OS.get_cmdline_user_args().has("--smoke"):
+		_start_game_now(new_game, info)
+		return
+	_clear()
+	await Loading.run(self, "Завантаження гри…", func() -> void: _start_game_now(new_game, info))
+
+
+func _start_game_now(new_game: bool, info: Dictionary) -> void:
 	_clear()
 	game = Game.new()
 	add_child(game)

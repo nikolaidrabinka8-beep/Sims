@@ -1377,7 +1377,7 @@ func _invite(name: String) -> void:
 func _open_town() -> void:
 	_close_modal()
 	close_menus()
-	game.open_map()
+	game.open_map_loading()
 
 
 func on_lot_changed() -> void:
