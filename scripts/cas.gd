@@ -59,32 +59,79 @@ func _style(b: Button, on: bool) -> void:
 	b.add_theme_color_override("font_pressed_color", fc)
 
 
+const TABS := [
+	{"id": "look", "name": "Вигляд", "ab": "В", "cats": [["gender", "Стать"], ["skin", "Шкіра"], ["hair", "Волосся"], ["beard", "Борода"], ["eyes", "Очі"]]},
+	{"id": "cloth", "name": "Одяг", "ab": "О", "cats": [["shirt", "Сорочка"], ["pants", "Штани"], ["shoes", "Взуття"], ["head", "Убір"], ["acc", "Додатки"]]},
+	{"id": "pers", "name": "Особистість", "ab": "Л", "cats": [["traits", "Риси"], ["asp", "Мрія"]]},
+]
+var tab_i := 0
+var root: Control
+var cat := "gender"
+var wheel: Control
+var tab_box: Control
+var panel_title: Label
+var drag_dir := 0.0
+var svc_ref: SubViewportContainer
+
+
+func _round(text: String, d: float, fill: Color, border: Color, fs := 16) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.custom_minimum_size = Vector2(d, d)
+	b.size = Vector2(d, d)
+	b.focus_mode = Control.FOCUS_NONE
+	b.add_theme_font_size_override("font_size", fs)
+	for st in ["normal", "hover", "pressed"]:
+		b.add_theme_stylebox_override(st, _sb(fill if st != "pressed" else fill.lightened(0.2), border, 4, int(d / 2.0)))
+	var fc := Color("27415f") if fill.v > 0.7 else Color.WHITE
+	b.add_theme_color_override("font_color", fc)
+	b.add_theme_color_override("font_hover_color", fc)
+	b.add_theme_color_override("font_pressed_color", fc)
+	return b
+
+
 func _build() -> void:
-	var bg := ColorRect.new()
-	bg.color = Color("9fd6ff")
+	var bg := TextureRect.new()
+	var gr := Gradient.new()
+	gr.colors = PackedColorArray([Color("bfe6ff"), Color("5fb7e8"), Color("2f86c4")])
+	gr.offsets = PackedFloat32Array([0.0, 0.55, 1.0])
+	var gt := GradientTexture2D.new()
+	gt.gradient = gr
+	gt.fill_from = Vector2(0.5, 0.0)
+	gt.fill_to = Vector2(0.5, 1.0)
+	gt.width = 8
+	gt.height = 256
+	bg.texture = gt
+	bg.stretch_mode = TextureRect.STRETCH_SCALE
+	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(bg)
+	root = Control.new()
+	root.position.x = maxf(size.x - 1280.0, 0.0) * 0.5
+	add_child(root)
 	var th := Theme.new()
 	th.default_font_size = 22
-	th.set_color("font_color", "Label", Color("27415f"))
+	th.set_color("font_color", "Label", Color("1d3555"))
 	theme = th
-	# 3D-перегляд ліворуч
+	# 3D-перегляд по центру на круглій платформі
 	var svc := SubViewportContainer.new()
 	svc.stretch = true
-	svc.position = Vector2(20, 20)
-	svc.size = Vector2(420, 680)
-	svc.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(svc)
+	svc.position = Vector2(330, 30)
+	svc.size = Vector2(460, 600)
+	svc.mouse_filter = Control.MOUSE_FILTER_STOP
+	svc.gui_input.connect(_on_view_input)
+	root.add_child(svc)
+	svc_ref = svc
 	vp = SubViewport.new()
-	vp.size = Vector2i(420, 680)
+	vp.size = Vector2i(460, 600)
 	vp.own_world_3d = true
 	vp.transparent_bg = true
 	svc.add_child(vp)
 	var cam := Camera3D.new()
-	cam.position = Vector3(0, 1.0, 3.6)
 	cam.fov = 38
 	vp.add_child(cam)
-	cam.look_at_from_position(Vector3(0, 1.0, 3.6), Vector3(0, 0.88, 0))
+	cam.look_at_from_position(Vector3(0, 1.05, 3.7), Vector3(0, 0.9, 0))
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-35, 30, 0)
 	vp.add_child(sun)
@@ -92,51 +139,177 @@ func _build() -> void:
 	var e := Environment.new()
 	e.background_mode = Environment.BG_CLEAR_COLOR
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	e.ambient_light_color = Color(0.7, 0.7, 0.8)
+	e.ambient_light_color = Color(0.75, 0.78, 0.85)
 	e.ambient_light_energy = 0.9
 	env.environment = e
 	vp.add_child(env)
 	pivot = Node3D.new()
 	vp.add_child(pivot)
-	var floor_mi := MeshInstance3D.new()
-	var cm := CylinderMesh.new()
-	cm.top_radius = 0.9
-	cm.bottom_radius = 0.9
-	cm.height = 0.05
-	floor_mi.mesh = cm
-	floor_mi.position.y = -0.03
-	var fm := StandardMaterial3D.new()
-	fm.albedo_color = Color("2f3a58")
-	floor_mi.material_override = fm
-	pivot.add_child(floor_mi)
+	pivot.rotation.y = 0.25
+	for pd in [[1.05, 0.04, Color("5fb0ff"), -0.045], [0.9, 0.05, Color("eaf3ff"), -0.03]]:
+		var floor_mi := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = float(pd[0])
+		cm.bottom_radius = float(pd[0])
+		cm.height = float(pd[1])
+		cm.radial_segments = 40
+		floor_mi.mesh = cm
+		floor_mi.position.y = float(pd[3])
+		var fm := StandardMaterial3D.new()
+		fm.albedo_color = pd[2]
+		floor_mi.material_override = fm
+		vp.add_child(floor_mi)
+	# стрілки обертання
+	var la := _round("<", 56, Color("f4f9ff"), Color("ffffff"), 26)
+	la.position = Vector2(400, 610)
+	la.button_down.connect(func() -> void: drag_dir = -1.0)
+	la.button_up.connect(func() -> void: drag_dir = 0.0)
+	root.add_child(la)
+	var ra := _round(">", 56, Color("f4f9ff"), Color("ffffff"), 26)
+	ra.position = Vector2(724, 610)
+	ra.button_down.connect(func() -> void: drag_dir = 1.0)
+	ra.button_up.connect(func() -> void: drag_dir = 0.0)
+	root.add_child(ra)
+	# вкладки зверху ліворуч
+	tab_box = Control.new()
+	root.add_child(tab_box)
+	panel_title = Label.new()
+	panel_title.position = Vector2(20, 90)
+	panel_title.add_theme_font_size_override("font_size", 26)
+	panel_title.add_theme_color_override("font_color", Color.WHITE)
+	panel_title.add_theme_color_override("font_outline_color", Color("1d5f94"))
+	panel_title.add_theme_constant_override("outline_size", 8)
+	root.add_child(panel_title)
+	# вертикальні повзунки фігури зліва
+	var bc := Control.new()
+	bc.position = Vector2(16, 150)
+	root.add_child(bc)
+	var bt := Label.new()
+	bt.text = "Фігура"
+	bt.position = Vector2(0, -6)
+	bt.add_theme_font_size_override("font_size", 20)
+	bt.add_theme_color_override("font_color", Color.WHITE)
+	bc.add_child(bt)
+	var bi := 0
+	for bd in Data.BODY_SLIDERS:
+		_body_vslider(bc, str(bd[0]), str(bd[1]), Vector2(float(bi % 4) * 76.0, 30.0 + float(bi / 4) * 230.0))
+		bi += 1
+	var rbb := _round("Скинути", 64, Color("f4f9ff"), Color("ffffff"), 13)
+	rbb.position = Vector2(16 + 4.0 * 76.0 - 68.0, 150 + 30.0 + 230.0 + 190.0)
+	rbb.pressed.connect(_reset_body)
+	root.add_child(rbb)
+	# колесо категорій
+	wheel = Control.new()
+	root.add_child(wheel)
 	# права панель
+	var pnl := PanelContainer.new()
+	pnl.position = Vector2(900, 30)
+	pnl.size = Vector2(364, 600)
+	pnl.add_theme_stylebox_override("panel", _sb(Color(1, 1, 1, 0.88), Color("ffffff"), 3, 22))
+	root.add_child(pnl)
 	var sc := ScrollContainer.new()
-	sc.position = Vector2(460, 16)
-	sc.size = Vector2(800, 600)
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	add_child(sc)
+	pnl.add_child(sc)
 	panel_body = VBoxContainer.new()
-	panel_body.custom_minimum_size = Vector2(780, 0)
+	panel_body.custom_minimum_size = Vector2(330, 0)
 	panel_body.add_theme_constant_override("separation", 8)
 	sc.add_child(panel_body)
-	var bot := HBoxContainer.new()
-	bot.position = Vector2(460, 630)
-	bot.add_theme_constant_override("separation", 14)
-	add_child(bot)
-	var bb := Button.new()
-	bb.text = "Назад"
-	bb.custom_minimum_size = Vector2(200, 64)
-	bb.focus_mode = Control.FOCUS_NONE
-	bb.pressed.connect(_on_back)
-	_style(bb, false)
-	bot.add_child(bb)
-	var ok := Button.new()
-	ok.text = "Створити"
-	ok.custom_minimum_size = Vector2(300, 64)
-	ok.focus_mode = Control.FOCUS_NONE
-	ok.pressed.connect(_on_ok)
-	_style(ok, true)
-	bot.add_child(ok)
+	# нижня панель: ім'я і підтвердження
+	var nb := HBoxContainer.new()
+	nb.position = Vector2(20, 650)
+	nb.add_theme_constant_override("separation", 8)
+	root.add_child(nb)
+	name_edit = LineEdit.new()
+	name_edit.custom_minimum_size = Vector2(300, 52)
+	name_edit.max_length = 14
+	name_edit.text_changed.connect(_on_name)
+	nb.add_child(name_edit)
+	_chip(nb, "Випадкове", _random_name, false)
+	var okb := _round("OK", 66, Color("4cc46a"), Color("ffffff"), 22)
+	okb.position = Vector2(1130, 636)
+	okb.pressed.connect(_on_ok)
+	root.add_child(okb)
+	var xb := _round("X", 66, Color("e86a5a"), Color("ffffff"), 22)
+	xb.position = Vector2(1204, 636)
+	xb.pressed.connect(_on_back)
+	root.add_child(xb)
+
+
+func _body_vslider(par: Control, key: String, title: String, pos: Vector2) -> void:
+	var sl := VSlider.new()
+	sl.min_value = -1.0
+	sl.max_value = 1.0
+	sl.step = 0.05
+	sl.value = float(info.get(key, 0.0))
+	sl.custom_minimum_size = Vector2(44, 160)
+	sl.size = Vector2(44, 160)
+	sl.position = pos + Vector2(12, 0)
+	sl.focus_mode = Control.FOCUS_NONE
+	sl.set_meta("key", key)
+	sl.value_changed.connect(func(v: float) -> void:
+		info[key] = v
+		if sim != null and is_instance_valid(sim):
+			sim.apply_look())
+	par.add_child(sl)
+	var l := Label.new()
+	l.text = title
+	l.position = pos + Vector2(0, 164)
+	l.custom_minimum_size = Vector2(68, 0)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.add_theme_font_size_override("font_size", 15)
+	l.add_theme_color_override("font_color", Color.WHITE)
+	par.add_child(l)
+
+
+func _on_view_input(ev: InputEvent) -> void:
+	if ev is InputEventMouseMotion and (ev.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0:
+		pivot.rotation.y += (ev as InputEventMouseMotion).relative.x * 0.012
+	elif ev is InputEventScreenDrag:
+		pivot.rotation.y += (ev as InputEventScreenDrag).relative.x * 0.012
+
+
+func _cats() -> Array:
+	var out: Array = []
+	for ct in TABS[tab_i]["cats"]:
+		if str(ct[0]) == "beard" and str(info["gender"]) != "m":
+			continue
+		out.append(ct)
+	return out
+
+
+func _build_wheel() -> void:
+	for ch in tab_box.get_children():
+		ch.queue_free()
+	for ch in wheel.get_children():
+		ch.queue_free()
+	for i in TABS.size():
+		var tb := _round(str(TABS[i]["ab"]), 58, Color("ff9f43") if i == tab_i else Color("f4f9ff"), Color.WHITE, 24)
+		tb.position = Vector2(20.0 + float(i) * 70.0, 20)
+		tb.pressed.connect(_set_tab.bind(i))
+		tab_box.add_child(tb)
+	panel_title.text = str(TABS[tab_i]["name"])
+	var cs := _cats()
+	var n := cs.size()
+	var ctr := Vector2(560.0, 330.0)
+	for i in n:
+		var a := deg_to_rad(lerpf(-46.0, 46.0, float(i) / float(maxi(n - 1, 1))) if n > 1 else 0.0)
+		var p := ctr + Vector2(cos(a), sin(a)) * 290.0
+		var on: bool = str(cs[i][0]) == cat
+		var b := _round(str(cs[i][1]), 80, Color("ff9f43") if on else Color("f4f9ff"), Color.WHITE, 15)
+		b.position = p - Vector2(40, 40)
+		b.pressed.connect(_set_cat.bind(str(cs[i][0])))
+		wheel.add_child(b)
+
+
+func _set_tab(i: int) -> void:
+	tab_i = i
+	cat = str((TABS[i]["cats"] as Array)[0][0])
+	_fill()
+
+
+func _set_cat(c: String) -> void:
+	cat = c
+	_fill()
 
 
 func _rebuild_sim() -> void:
@@ -152,8 +325,8 @@ func _rebuild_sim() -> void:
 func _process(dt: float) -> void:
 	if sim != null and is_instance_valid(sim):
 		sim._animate(dt)
-	if pivot != null:
-		pivot.rotation.y += dt * 0.5 * (1.0 if spin == 0.0 else 0.0)
+	if pivot != null and drag_dir != 0.0:
+		pivot.rotation.y += dt * 2.2 * drag_dir
 
 
 func _lbl(text: String, color := Color("ee6c12"), fs := 24) -> Label:
@@ -196,129 +369,114 @@ func _swatch(parent: Node, c: Color, cb: Callable, on: bool) -> void:
 
 
 func _fill() -> void:
-	for c in panel_body.get_children():
-		c.queue_free()
-		panel_body.remove_child(c)
-	_lbl("Ім'я")
-	var nr := HBoxContainer.new()
-	nr.add_theme_constant_override("separation", 8)
-	panel_body.add_child(nr)
-	name_edit = LineEdit.new()
+	for ch in panel_body.get_children():
+		ch.queue_free()
+		panel_body.remove_child(ch)
+	var ok := false
+	for ct in _cats():
+		if str(ct[0]) == cat:
+			ok = true
+	if not ok:
+		cat = str(_cats()[0][0])
+	_build_wheel()
 	name_edit.text = str(info["name"])
-	name_edit.max_length = 14
-	name_edit.custom_minimum_size = Vector2(320, 52)
-	name_edit.text_changed.connect(_on_name)
-	nr.add_child(name_edit)
-	_chip(nr, "Випадкове", _random_name, false)
 	var g := str(info["gender"])
-	_lbl("Стать")
-	var r0 := _row()
-	_chip(r0, "Чоловік", _set_gender.bind("m"), g == "m")
-	_chip(r0, "Жінка", _set_gender.bind("f"), g == "f")
-	_lbl("Тон шкіри")
-	var r1 := _row()
-	for i in Data.SKIN_TONES.size():
-		_swatch(r1, Data.SKIN_TONES[i], _setv.bind("skin", i), int(info["skin"]) == i)
-	_lbl("Тіло")
-	for bd in Data.BODY_SLIDERS:
-		_body_slider(str(bd[0]), str(bd[1]))
-	var rb := _row()
-	_chip(rb, "Скинути тіло", _reset_body, false)
-	_lbl("Зачіска")
-	var r2 := _row()
-	if g == "m":
-		_chip(r2, "Лисий", _setv.bind("style", 0), int(info["style"]) == 0)
-		_chip(r2, "Волосся", _setv.bind("style", 1), int(info["style"]) == 1)
-	else:
-		_chip(r2, "Без", _setv.bind("style", 0), int(info["style"]) == 0)
-		_chip(r2, "Каре", _setv.bind("style", 1), int(info["style"]) == 1)
-		_chip(r2, "Коротка", _setv.bind("style", 2), int(info["style"]) == 2)
-		_chip(r2, "Хвіст", _setv.bind("style", 3), int(info["style"]) == 3)
-	_lbl("Колір волосся")
-	var r3 := _row()
-	for i in Data.HAIR_COLORS.size():
-		_swatch(r3, Data.HAIR_COLORS[i], _setv.bind("hair", i), int(info["hair"]) == i)
-	if g == "m":
-		_lbl("Борода")
-		var r4 := _row()
-		var bn := ["Немає", "Борідка", "Повна", "Вуса"]
-		for i in 4:
-			_chip(r4, bn[i], _setv.bind("beard", i), int(info["beard"]) == i)
-	_lbl("Головний убір")
-	var r5 := _row()
-	_chip(r5, "Немає", _setv.bind("head", 0), int(info["head"]) == 0)
-	_chip(r5, "Кепка" if g == "m" else "Капелюх", _setv.bind("head", 1), int(info["head"]) == 1)
-	_lbl("Аксесуар на голову")
-	var rh := _row()
-	for i in Data.HEAD_ACCS.size():
-		_chip(rh, str(Data.HEAD_ACCS[i]), _setv.bind("acc_h", i), int(info.get("acc_h", 0)) == i)
-	_lbl("Аксесуар на тіло")
-	var rbd := _row()
-	for i in Data.BODY_ACCS.size():
-		_chip(rbd, str(Data.BODY_ACCS[i]), _setv.bind("acc_b", i), int(info.get("acc_b", 0)) == i)
-	_lbl("Колір очей")
-	var rey := _row()
-	for i in Data.EYE_COLORS.size():
-		_swatch(rey, Data.EYE_COLORS[i], _setv.bind("eyes", i), int(info.get("eyes", 0)) == i)
-	_lbl("Взуття")
-	var rsh := _row()
-	for i in Data.SHOE_COLORS.size():
-		_swatch(rsh, Data.SHOE_COLORS[i], _setv.bind("shoes", i), int(info.get("shoes", 0)) == i)
-	_lbl("Сорочка")
-	var r6 := _row()
-	for i in Data.SHIRT_COLORS.size():
-		_swatch(r6, Data.SHIRT_COLORS[i], _setv.bind("shirt", i), int(info["shirt"]) == i)
-	_lbl("Штани")
-	var r7 := _row()
-	for i in Data.PANTS_COLORS.size():
-		_swatch(r7, Data.PANTS_COLORS[i], _setv.bind("pants", i), int(info["pants"]) == i)
-	_lbl("Риси характеру (оберіть 2)")
-	var r8 := _row()
-	var tr: Array = info["traits"]
-	for k in Data.TRAITS:
-		_chip(r8, str(Data.TRAITS[k]["name"]), _toggle_trait.bind(str(k)), tr.has(str(k)))
-	var dl := _lbl("", Color("4a6a94"), 18)
-	if not tr.is_empty():
-		var parts: Array = []
-		for k in tr:
-			parts.append("%s: %s" % [str(Data.TRAITS[str(k)]["name"]), str(Data.TRAITS[str(k)]["desc"])])
-		dl.text = "\n".join(PackedStringArray(parts))
-	_lbl("Життєва мрія")
-	var r9 := _row()
-	for k in Data.ASPIRATIONS:
-		_chip(r9, str(Data.ASPIRATIONS[k]["name"]), _setv.bind("asp", str(k)), str(info["asp"]) == str(k))
-	var ad := _lbl("Мета: " + str(Data.ASPIRATIONS[str(info["asp"])]["desc"]), Color("4a6a94"), 19)
-	ad.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	ad.custom_minimum_size = Vector2(760, 0)
-
-
-func _body_slider(key: String, title: String) -> void:
-	var hb := HBoxContainer.new()
-	hb.add_theme_constant_override("separation", 10)
-	panel_body.add_child(hb)
-	var l := Label.new()
-	l.text = title
-	l.custom_minimum_size = Vector2(130, 0)
-	l.add_theme_font_size_override("font_size", 22)
-	hb.add_child(l)
-	var sl := HSlider.new()
-	sl.min_value = -1.0
-	sl.max_value = 1.0
-	sl.step = 0.05
-	sl.value = float(info.get(key, 0.0))
-	sl.custom_minimum_size = Vector2(380, 44)
-	sl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	sl.focus_mode = Control.FOCUS_NONE
-	sl.value_changed.connect(func(v: float) -> void:
-		info[key] = v
-		if sim != null and is_instance_valid(sim):
-			sim.apply_look())
-	hb.add_child(sl)
+	match cat:
+		"gender":
+			_lbl("Стать")
+			var r0 := _row()
+			_chip(r0, "Чоловік", _set_gender.bind("m"), g == "m")
+			_chip(r0, "Жінка", _set_gender.bind("f"), g == "f")
+			var nl := _lbl("Ім'я вводиться внизу екрана.", Color("4a6a94"), 18)
+			nl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		"skin":
+			_lbl("Тон шкіри")
+			var r1 := _row()
+			for i in Data.SKIN_TONES.size():
+				_swatch(r1, Data.SKIN_TONES[i], _setv.bind("skin", i), int(info["skin"]) == i)
+		"hair":
+			_lbl("Зачіска")
+			var r2 := _row()
+			if g == "m":
+				_chip(r2, "Лисий", _setv.bind("style", 0), int(info["style"]) == 0)
+				_chip(r2, "Волосся", _setv.bind("style", 1), int(info["style"]) == 1)
+			else:
+				_chip(r2, "Без", _setv.bind("style", 0), int(info["style"]) == 0)
+				_chip(r2, "Каре", _setv.bind("style", 1), int(info["style"]) == 1)
+				_chip(r2, "Коротка", _setv.bind("style", 2), int(info["style"]) == 2)
+				_chip(r2, "Хвіст", _setv.bind("style", 3), int(info["style"]) == 3)
+			_lbl("Колір волосся")
+			var r3 := _row()
+			for i in Data.HAIR_COLORS.size():
+				_swatch(r3, Data.HAIR_COLORS[i], _setv.bind("hair", i), int(info["hair"]) == i)
+		"beard":
+			_lbl("Борода")
+			var r4 := _row()
+			var bn := ["Немає", "Борідка", "Повна", "Вуса"]
+			for i in 4:
+				_chip(r4, bn[i], _setv.bind("beard", i), int(info["beard"]) == i)
+		"eyes":
+			_lbl("Колір очей")
+			var rey := _row()
+			for i in Data.EYE_COLORS.size():
+				_swatch(rey, Data.EYE_COLORS[i], _setv.bind("eyes", i), int(info.get("eyes", 0)) == i)
+		"shirt":
+			_lbl("Сорочка")
+			var r6 := _row()
+			for i in Data.SHIRT_COLORS.size():
+				_swatch(r6, Data.SHIRT_COLORS[i], _setv.bind("shirt", i), int(info["shirt"]) == i)
+		"pants":
+			_lbl("Штани")
+			var r7 := _row()
+			for i in Data.PANTS_COLORS.size():
+				_swatch(r7, Data.PANTS_COLORS[i], _setv.bind("pants", i), int(info["pants"]) == i)
+		"shoes":
+			_lbl("Взуття")
+			var rsh := _row()
+			for i in Data.SHOE_COLORS.size():
+				_swatch(rsh, Data.SHOE_COLORS[i], _setv.bind("shoes", i), int(info.get("shoes", 0)) == i)
+		"head":
+			_lbl("Головний убір")
+			var r5 := _row()
+			_chip(r5, "Немає", _setv.bind("head", 0), int(info["head"]) == 0)
+			_chip(r5, "Кепка" if g == "m" else "Капелюх", _setv.bind("head", 1), int(info["head"]) == 1)
+		"acc":
+			_lbl("На голову")
+			var rh := _row()
+			for i in Data.HEAD_ACCS.size():
+				_chip(rh, str(Data.HEAD_ACCS[i]), _setv.bind("acc_h", i), int(info.get("acc_h", 0)) == i)
+			_lbl("На тіло")
+			var rbd := _row()
+			for i in Data.BODY_ACCS.size():
+				_chip(rbd, str(Data.BODY_ACCS[i]), _setv.bind("acc_b", i), int(info.get("acc_b", 0)) == i)
+		"traits":
+			_lbl("Риси (оберіть 2)")
+			var r8 := _row()
+			var tr: Array = info["traits"]
+			for k in Data.TRAITS:
+				_chip(r8, str(Data.TRAITS[k]["name"]), _toggle_trait.bind(str(k)), tr.has(str(k)))
+			var dl := _lbl("", Color("4a6a94"), 18)
+			dl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			dl.custom_minimum_size = Vector2(320, 0)
+			var parts: Array = []
+			for k in tr:
+				parts.append("%s: %s" % [str(Data.TRAITS[str(k)]["name"]), str(Data.TRAITS[str(k)]["desc"])])
+			dl.text = "\n".join(PackedStringArray(parts))
+		"asp":
+			_lbl("Життєва мрія")
+			var r9 := _row()
+			for k in Data.ASPIRATIONS:
+				_chip(r9, str(Data.ASPIRATIONS[k]["name"]), _setv.bind("asp", str(k)), str(info["asp"]) == str(k))
+			var ad := _lbl("Мета: " + str(Data.ASPIRATIONS[str(info["asp"])]["desc"]), Color("4a6a94"), 19)
+			ad.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			ad.custom_minimum_size = Vector2(320, 0)
 
 
 func _reset_body() -> void:
 	for bd in Data.BODY_SLIDERS:
 		info[str(bd[0])] = 0.0
+	for sl in find_children("*", "VSlider", true, false):
+		(sl as VSlider).set_value_no_signal(0.0)
 	_rebuild_sim()
 	_fill()
 
