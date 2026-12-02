@@ -57,10 +57,16 @@ const CAREERS := {
 		{"t": "Режисер", "pay": 330, "req": 6}, {"t": "Зірка", "pay": 500, "req": 8}]},
 }
 
-const SKIN_TONES := [Color("f3d2b5"), Color("e8b88f"), Color("d29a6a"), Color("b97a4e"), Color("8a5a3a"), Color("5c3a26")]
-const HAIR_COLORS := [Color("1c1410"), Color("4a2c1a"), Color("7a4a26"), Color("c99a4a"), Color("e6d08a"), Color("a8341c"), Color("8a8a92"), Color("3a5fbf")]
-const SHIRT_COLORS := [Color("c8362f"), Color("2f6fc8"), Color("3aa05a"), Color("e0b030"), Color("8a4ac8"), Color("e8e8e8"), Color("2a2a30"), Color("e87a9a"), Color("30b8c0"), Color("e87a30")]
-const PANTS_COLORS := [Color("1f2a6a"), Color("2a2a30"), Color("5a4a3a"), Color("6a7a8a"), Color("2f5a3a"), Color("8a3a3a"), Color("d8d0c0"), Color("3a3a8a")]
+const SKIN_TONES := [Color("f3d2b5"), Color("e8b88f"), Color("d29a6a"), Color("b97a4e"), Color("8a5a3a"), Color("5c3a26"), Color("fbe3d0"), Color("c68a5a")]
+const HAIR_COLORS := [Color("1c1410"), Color("4a2c1a"), Color("7a4a26"), Color("c99a4a"), Color("e6d08a"), Color("a8341c"), Color("8a8a92"), Color("3a5fbf"), Color("e87aa8"), Color("8a4ac8"), Color("3aa05a"), Color("f2f2f2"), Color("d9631f")]
+const SHIRT_COLORS := [Color("c8362f"), Color("2f6fc8"), Color("3aa05a"), Color("e0b030"), Color("8a4ac8"), Color("e8e8e8"), Color("2a2a30"), Color("e87a9a"), Color("30b8c0"), Color("e87a30"), Color("7a1f2f"), Color("1f5a4a"), Color("f2e6a0"), Color("6a6a74"), Color("ff5a9a")]
+const SHOE_COLORS := [Color("26211f"), Color("f0f0f0"), Color("8a3a2a"), Color("2f5fc8"), Color("c8362f"), Color("e0b030"), Color("5a4a3a"), Color("e87a9a")]
+const EYE_COLORS := [Color("15110f"), Color("4a2c1a"), Color("2f6fc8"), Color("3aa05a"), Color("6a7a8a"), Color("8a4ac8")]
+const HEAD_ACCS := ["Немає", "Окуляри", "Сонцезахисні", "Шапка", "Циліндр", "Корона", "Навушники", "Святковий ковпак"]
+const BODY_ACCS := ["Немає", "Шарф", "Рюкзак", "Краватка-метелик"]
+## ключ, назва, діапазон -1..1
+const BODY_SLIDERS := [["b_h", "Зріст"], ["b_w", "Вага"], ["b_bust", "Груди"], ["b_butt", "Сідниці"], ["b_sh", "Плечі"], ["b_head", "Голова"], ["b_leg", "Ноги"]]
+const PANTS_COLORS := [Color("1f2a6a"), Color("2a2a30"), Color("5a4a3a"), Color("6a7a8a"), Color("2f5a3a"), Color("8a3a3a"), Color("d8d0c0"), Color("3a3a8a"), Color("a88a5a"), Color("7a9ac8"), Color("c8c8c8"), Color("7a2f6a")]
 
 const NAMES_M := ["Олег", "Андрій", "Максим", "Тарас", "Дмитро", "Іван", "Назар", "Богдан", "Артем", "Влад"]
 const NAMES_F := ["Олена", "Марія", "Софія", "Ірина", "Катерина", "Дарина", "Оксана", "Анна", "Вікторія", "Соломія"]

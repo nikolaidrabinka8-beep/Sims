@@ -1234,6 +1234,46 @@ func show_outfit(s: Node) -> void:
 	body.add_child(r3)
 	for i in Data.HAIR_COLORS.size():
 		_swatch(r3, Data.HAIR_COLORS[i], _set_look.bind(s, "hair", i), int(s.info["hair"]) == i, 52.0)
+	_label(body, "Взуття", 22)
+	var r4 := HFlowContainer.new()
+	r4.add_theme_constant_override("h_separation", 8)
+	body.add_child(r4)
+	for i in Data.SHOE_COLORS.size():
+		_swatch(r4, Data.SHOE_COLORS[i], _set_look.bind(s, "shoes", i), int(s.info.get("shoes", 0)) == i, 52.0)
+	_label(body, "Аксесуар на голову", 22)
+	var r5 := HFlowContainer.new()
+	r5.add_theme_constant_override("h_separation", 8)
+	body.add_child(r5)
+	for i in Data.HEAD_ACCS.size():
+		_btn(r5, str(Data.HEAD_ACCS[i]), _set_look.bind(s, "acc_h", i), 0.0, 48.0, 18)
+	_label(body, "Аксесуар на тіло", 22)
+	var r6 := HFlowContainer.new()
+	r6.add_theme_constant_override("h_separation", 8)
+	body.add_child(r6)
+	for i in Data.BODY_ACCS.size():
+		_btn(r6, str(Data.BODY_ACCS[i]), _set_look.bind(s, "acc_b", i), 0.0, 48.0, 18)
+	_label(body, "Фігура", 22)
+	for bd in Data.BODY_SLIDERS:
+		var key := str(bd[0])
+		var hb := HBoxContainer.new()
+		body.add_child(hb)
+		var l := Label.new()
+		l.text = str(bd[1])
+		l.custom_minimum_size = Vector2(120, 0)
+		l.add_theme_font_size_override("font_size", 20)
+		hb.add_child(l)
+		var sl := HSlider.new()
+		sl.min_value = -1.0
+		sl.max_value = 1.0
+		sl.step = 0.05
+		sl.value = float(s.info.get(key, 0.0))
+		sl.custom_minimum_size = Vector2(300, 44)
+		sl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		sl.focus_mode = Control.FOCUS_NONE
+		sl.value_changed.connect(func(v: float) -> void:
+			s.info[key] = v
+			s.apply_look())
+		hb.add_child(sl)
 
 
 func show_recipes(s: Node, f: Furn) -> void:

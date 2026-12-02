@@ -219,6 +219,11 @@ func _fill() -> void:
 	var r1 := _row()
 	for i in Data.SKIN_TONES.size():
 		_swatch(r1, Data.SKIN_TONES[i], _setv.bind("skin", i), int(info["skin"]) == i)
+	_lbl("Тіло")
+	for bd in Data.BODY_SLIDERS:
+		_body_slider(str(bd[0]), str(bd[1]))
+	var rb := _row()
+	_chip(rb, "Скинути тіло", _reset_body, false)
 	_lbl("Зачіска")
 	var r2 := _row()
 	if g == "m":
@@ -243,6 +248,22 @@ func _fill() -> void:
 	var r5 := _row()
 	_chip(r5, "Немає", _setv.bind("head", 0), int(info["head"]) == 0)
 	_chip(r5, "Кепка" if g == "m" else "Капелюх", _setv.bind("head", 1), int(info["head"]) == 1)
+	_lbl("Аксесуар на голову")
+	var rh := _row()
+	for i in Data.HEAD_ACCS.size():
+		_chip(rh, str(Data.HEAD_ACCS[i]), _setv.bind("acc_h", i), int(info.get("acc_h", 0)) == i)
+	_lbl("Аксесуар на тіло")
+	var rbd := _row()
+	for i in Data.BODY_ACCS.size():
+		_chip(rbd, str(Data.BODY_ACCS[i]), _setv.bind("acc_b", i), int(info.get("acc_b", 0)) == i)
+	_lbl("Колір очей")
+	var rey := _row()
+	for i in Data.EYE_COLORS.size():
+		_swatch(rey, Data.EYE_COLORS[i], _setv.bind("eyes", i), int(info.get("eyes", 0)) == i)
+	_lbl("Взуття")
+	var rsh := _row()
+	for i in Data.SHOE_COLORS.size():
+		_swatch(rsh, Data.SHOE_COLORS[i], _setv.bind("shoes", i), int(info.get("shoes", 0)) == i)
 	_lbl("Сорочка")
 	var r6 := _row()
 	for i in Data.SHIRT_COLORS.size():
@@ -271,6 +292,37 @@ func _fill() -> void:
 	ad.custom_minimum_size = Vector2(760, 0)
 
 
+func _body_slider(key: String, title: String) -> void:
+	var hb := HBoxContainer.new()
+	hb.add_theme_constant_override("separation", 10)
+	panel_body.add_child(hb)
+	var l := Label.new()
+	l.text = title
+	l.custom_minimum_size = Vector2(130, 0)
+	l.add_theme_font_size_override("font_size", 22)
+	hb.add_child(l)
+	var sl := HSlider.new()
+	sl.min_value = -1.0
+	sl.max_value = 1.0
+	sl.step = 0.05
+	sl.value = float(info.get(key, 0.0))
+	sl.custom_minimum_size = Vector2(380, 44)
+	sl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sl.focus_mode = Control.FOCUS_NONE
+	sl.value_changed.connect(func(v: float) -> void:
+		info[key] = v
+		if sim != null and is_instance_valid(sim):
+			sim.apply_look())
+	hb.add_child(sl)
+
+
+func _reset_body() -> void:
+	for bd in Data.BODY_SLIDERS:
+		info[str(bd[0])] = 0.0
+	_rebuild_sim()
+	_fill()
+
+
 func _setv(key: String, v: Variant) -> void:
 	info[key] = v
 	_rebuild_sim()
@@ -284,6 +336,9 @@ func _set_gender(g: String) -> void:
 	_randomize_info(g)
 	for k in ["skin", "hair", "shirt", "pants", "traits", "asp"]:
 		info[k] = keep[k]
+	for k in ["eyes", "shoes", "b_h", "b_w", "b_bust", "b_butt", "b_sh", "b_head", "b_leg"]:
+		if keep.has(k):
+			info[k] = keep[k]
 	_rebuild_sim()
 	_fill()
 

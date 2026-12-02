@@ -54,7 +54,8 @@ func stage() -> String:
 
 func apply_stage() -> void:
 	var k: float = {"baby": 0.42, "child": 0.62, "teen": 0.86}.get(stage(), 1.0)
-	scale = Vector3(k, k, k)
+	var hk: float = 1.0 + 0.1 * clampf(float(info.get("b_h", 0.0)), -1.0, 1.0)
+	scale = Vector3(k * hk, k * hk, k * hk)
 var wishes: Array = []
 var enter_t := 1.0
 var enter_from := Vector3.ZERO
@@ -155,7 +156,9 @@ func apply_look() -> void:
 	var hair: Color = Data.HAIR_COLORS[int(info["hair"]) % Data.HAIR_COLORS.size()]
 	var shirt: Color = Data.SHIRT_COLORS[int(info["shirt"]) % Data.SHIRT_COLORS.size()]
 	var pants: Color = Data.PANTS_COLORS[int(info["pants"]) % Data.PANTS_COLORS.size()]
-	var cols := {"skin": skin, "hair": hair, "shirt": shirt, "pants": pants, "shoes": Color("26211f"), "eyes": Color("15110f"), "white": Color("f0f0f0")}
+	var shoes: Color = Data.SHOE_COLORS[int(info.get("shoes", 0)) % Data.SHOE_COLORS.size()]
+	var eyes: Color = Data.EYE_COLORS[int(info.get("eyes", 0)) % Data.EYE_COLORS.size()]
+	var cols := {"skin": skin, "hair": hair, "shirt": shirt, "pants": pants, "shoes": shoes, "eyes": eyes, "white": Color("f0f0f0")}
 	var cache: Dictionary = {}
 	for mi in _meshes(self):
 		for s in mi.mesh.get_surface_count():
@@ -189,6 +192,135 @@ func apply_look() -> void:
 		var n := find_child(k, true, false) as Node3D
 		if n != null:
 			n.visible = bool(vis[k])
+	apply_body()
+	_apply_accs()
+	apply_stage()
+
+
+## Повзунки фігури: масштаб кісток (-1..1)
+func apply_body() -> void:
+	if skel == null or model_root == null:
+		return
+	var w: float = clampf(float(info.get("b_w", 0.0)), -1.0, 1.0)
+	var bust: float = clampf(float(info.get("b_bust", 0.0)), -1.0, 1.0)
+	var butt: float = clampf(float(info.get("b_butt", 0.0)), -1.0, 1.0)
+	var sh: float = clampf(float(info.get("b_sh", 0.0)), -1.0, 1.0)
+	var hd: float = clampf(float(info.get("b_head", 0.0)), -1.0, 1.0)
+	var lg: float = clampf(float(info.get("b_leg", 0.0)), -1.0, 1.0)
+	model_root.scale = Vector3(1.0 + 0.14 * w, 1.0, 1.0 + 0.14 * w)
+	var hips := Vector3(1.0 + 0.18 * butt, 1.0, 1.0 + 0.3 * butt)
+	var spine := Vector3(1.0 + 0.16 * sh, 1.0, 1.0 + 0.3 * bust + 0.1 * w)
+	var rel := Vector3(spine.x / hips.x, 1.0, spine.z / hips.z)
+	_bs("Hips", hips)
+	_bs("Spine", rel)
+	var tot := Vector3(spine.x, 1.0, spine.z)
+	_bs("Neck", Vector3(1.0 / tot.x, 1.0, 1.0 / tot.z))
+	_bs("Head", Vector3.ONE * (1.0 + 0.2 * hd))
+	var lk := 1.0 + 0.12 * lg
+	for sd in ["Left", "Right"]:
+		_bs(sd + "UpLeg", Vector3(lk / hips.x, 1.0 + 0.1 * lg, lk / hips.z))
+
+
+func _bs(bn: String, v: Vector3) -> void:
+	var i: int = int(bone.get(bn, -1))
+	if i >= 0:
+		skel.set_bone_pose_scale(i, v)
+
+
+func _acc_mesh(par: Node3D, m: Mesh, pos: Vector3, col: Color, rot := Vector3.ZERO) -> void:
+	var mi := MeshInstance3D.new()
+	mi.mesh = m
+	var mt := StandardMaterial3D.new()
+	mt.albedo_color = col
+	mt.roughness = 0.7
+	mi.material_override = mt
+	mi.position = pos
+	mi.rotation = rot
+	par.add_child(mi)
+
+
+func _bx(x: float, y: float, z: float) -> BoxMesh:
+	var b := BoxMesh.new()
+	b.size = Vector3(x, y, z)
+	return b
+
+
+func _cy(rt: float, rb: float, h: float) -> CylinderMesh:
+	var c := CylinderMesh.new()
+	c.top_radius = rt
+	c.bottom_radius = rb
+	c.height = h
+	c.radial_segments = 14
+	c.rings = 1
+	return c
+
+
+func _sp(r: float, sy := 1.0) -> SphereMesh:
+	var m := SphereMesh.new()
+	m.radius = r
+	m.height = r * 2.0 * sy
+	m.radial_segments = 14
+	m.rings = 8
+	return m
+
+
+func _apply_accs() -> void:
+	if skel == null:
+		return
+	for c in skel.get_children():
+		if c.has_meta("acc"):
+			c.queue_free()
+	var ha: int = int(info.get("acc_h", 0))
+	var ba: int = int(info.get("acc_b", 0))
+	if ha > 0:
+		var at := BoneAttachment3D.new()
+		at.set_meta("acc", true)
+		at.bone_name = "Head"
+		skel.add_child(at)
+		var dark := Color("23252b")
+		match ha:
+			1, 2:
+				var lc := Color(0.1, 0.1, 0.12) if ha == 2 else Color(0.75, 0.88, 0.95, 0.6)
+				for sx in [-0.036, 0.036]:
+					_acc_mesh(at, _bx(0.05, 0.036, 0.008), Vector3(sx, 0.17, 0.095), lc)
+				_acc_mesh(at, _bx(0.02, 0.01, 0.008), Vector3(0, 0.178, 0.095), dark)
+				_acc_mesh(at, _bx(0.17, 0.008, 0.008), Vector3(0, 0.186, 0.092), dark)
+			3:
+				_acc_mesh(at, _sp(0.105, 0.8), Vector3(0, 0.2, -0.01), Color("c8362f"))
+				_acc_mesh(at, _sp(0.03), Vector3(0, 0.3, -0.01), Color("f0f0f0"))
+			4:
+				_acc_mesh(at, _cy(0.07, 0.07, 0.14), Vector3(0, 0.29, -0.01), dark)
+				_acc_mesh(at, _cy(0.14, 0.14, 0.012), Vector3(0, 0.222, -0.01), dark)
+				_acc_mesh(at, _cy(0.072, 0.072, 0.025), Vector3(0, 0.245, -0.01), Color("a8341c"))
+			5:
+				_acc_mesh(at, _cy(0.1, 0.075, 0.07), Vector3(0, 0.262, -0.01), Color("e0b030"))
+				for k in 5:
+					var a := float(k) / 5.0 * TAU
+					_acc_mesh(at, _cy(0.0, 0.016, 0.04), Vector3(cos(a) * 0.088, 0.315, sin(a) * 0.088 - 0.01), Color("e0b030"))
+			6:
+				_acc_mesh(at, _bx(0.21, 0.014, 0.014), Vector3(0, 0.285, -0.01), dark)
+				for sx in [-0.105, 0.105]:
+					_acc_mesh(at, _bx(0.014, 0.14, 0.014), Vector3(sx, 0.215, -0.01), dark)
+					_acc_mesh(at, _cy(0.035, 0.035, 0.03), Vector3(sx + signf(sx) * 0.012, 0.15, -0.01), Color("c8362f"), Vector3(0, 0, PI * 0.5))
+			7:
+				_acc_mesh(at, _cy(0.0, 0.07, 0.17), Vector3(0, 0.31, -0.01), Color("e87aa8"))
+				_acc_mesh(at, _sp(0.02), Vector3(0, 0.4, -0.01), Color("ffe066"))
+	if ba > 0:
+		var sa := BoneAttachment3D.new()
+		sa.set_meta("acc", true)
+		sa.bone_name = "Spine"
+		skel.add_child(sa)
+		match ba:
+			1:
+				_acc_mesh(sa, _cy(0.085, 0.1, 0.07), Vector3(0, 0.3, 0.025), Color("c8362f"))
+				_acc_mesh(sa, _bx(0.05, 0.16, 0.025), Vector3(0.03, 0.2, 0.09), Color("c8362f"))
+			2:
+				_acc_mesh(sa, _bx(0.26, 0.34, 0.12), Vector3(0, 0.15, -0.14), Color("3a5fbf"))
+				_acc_mesh(sa, _bx(0.2, 0.12, 0.04), Vector3(0, 0.08, -0.22), Color("2f4a96"))
+			3:
+				_acc_mesh(sa, _bx(0.05, 0.03, 0.02), Vector3(-0.03, 0.31, 0.09), Color("a8341c"))
+				_acc_mesh(sa, _bx(0.05, 0.03, 0.02), Vector3(0.03, 0.31, 0.09), Color("a8341c"))
+				_acc_mesh(sa, _sp(0.015), Vector3(0, 0.31, 0.1), Color("7a1f10"))
 
 
 func _meshes(n: Node) -> Array:

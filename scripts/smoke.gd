@@ -30,6 +30,17 @@ func _process(dt: float) -> void:
 					game.command_action(s, str(a), f)
 					n += 1
 		print("SMOKE skeleton=%s bones=%d" % [str(s.skel != null), s.skel.get_bone_count() if s.skel != null else 0])
+		s.info["b_bust"] = 1.0
+		s.info["b_butt"] = 1.0
+		s.info["b_h"] = 1.0
+		s.info["acc_h"] = 4
+		s.info["acc_b"] = 2
+		s.apply_look()
+		var accn := 0
+		for ch in s.skel.get_children():
+			if ch.has_meta("acc"):
+				accn += 1
+		print("SMOKE body hips=%s spine=%s scale=%s acc=%d" % [str(s.skel.get_bone_pose_scale(s.bone["Hips"])), str(s.skel.get_bone_pose_scale(s.bone["Spine"])), str(s.scale), accn])
 		print("SMOKE queued %d actions, furniture %d" % [n, game.world.furn.size()])
 		game.hud.show_sim_info()
 		game.hud.show_career()
