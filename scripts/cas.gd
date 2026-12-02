@@ -74,6 +74,34 @@ var drag_dir := 0.0
 var svc_ref: SubViewportContainer
 
 
+const CAT_ICON := {"gender": "stat", "skin": "shkira", "hair": "volossya", "eyes": "ochi", "shirt": "shirt", "pants": "shtany", "shoes": "vzuttya", "head": "ubir", "acc": "dodatky", "traits": "holova", "asp": "mriya"}
+const TAB_ICON := {"look": "stat", "cloth": "shirt", "pers": "mriya"}
+const BODY_ICON := {"b_h": "zrist", "b_w": "vaha", "b_bust": "hrudy", "b_butt": "sidnyci", "b_belly": "zhyvit", "b_sh": "plechi", "b_head": "holova", "b_leg": "nohy"}
+
+
+func _icon(nm: String) -> Texture2D:
+	var p := "res://assets/icons/cas/%s.png" % nm
+	if ResourceLoader.exists(p):
+		return load(p) as Texture2D
+	return null
+
+
+## кругла кнопка з іконкою (або текстом, якщо іконки немає)
+func _icon_btn(nm: String, text: String, d: float, on: bool) -> Button:
+	var tex := _icon(nm)
+	var b := _round("" if tex != null else text, d, Color("ff9f43") if on else Color("f4f9ff"), Color.WHITE, 15)
+	if tex != null:
+		var tr := TextureRect.new()
+		tr.texture = tex
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		tr.position = Vector2(d * 0.12, d * 0.12)
+		tr.size = Vector2(d * 0.76, d * 0.76)
+		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(tr)
+	return b
+
+
 func _round(text: String, d: float, fill: Color, border: Color, fs := 16) -> Button:
 	var b := Button.new()
 	b.text = text
@@ -198,6 +226,10 @@ func _build() -> void:
 	rbb.position = Vector2(16 + 4.0 * 76.0 - 68.0, 150 + 30.0 + 230.0 + 190.0)
 	rbb.pressed.connect(_reset_body)
 	root.add_child(rbb)
+	var rbd2 := _icon_btn("dice2", "Випадк.", 64, false)
+	rbd2.position = rbb.position - Vector2(76, 0)
+	rbd2.pressed.connect(_random_body)
+	root.add_child(rbd2)
 	# колесо категорій
 	wheel = Control.new()
 	root.add_child(wheel)
@@ -224,7 +256,9 @@ func _build() -> void:
 	name_edit.max_length = 14
 	name_edit.text_changed.connect(_on_name)
 	nb.add_child(name_edit)
-	_chip(nb, "Випадкове", _random_name, false)
+	var rn := _icon_btn("random", "Випадкове", 56, false)
+	rn.pressed.connect(_random_name)
+	nb.add_child(rn)
 	var okb := _round("OK", 66, Color("4cc46a"), Color("ffffff"), 22)
 	okb.position = Vector2(1130, 636)
 	okb.pressed.connect(_on_ok)
@@ -241,9 +275,9 @@ func _body_vslider(par: Control, key: String, title: String, pos: Vector2) -> vo
 	sl.max_value = 1.0
 	sl.step = 0.05
 	sl.value = float(info.get(key, 0.0))
-	sl.custom_minimum_size = Vector2(44, 160)
-	sl.size = Vector2(44, 160)
-	sl.position = pos + Vector2(12, 0)
+	sl.custom_minimum_size = Vector2(44, 124)
+	sl.size = Vector2(44, 124)
+	sl.position = pos + Vector2(12, 56)
 	sl.focus_mode = Control.FOCUS_NONE
 	sl.set_meta("key", key)
 	sl.value_changed.connect(func(v: float) -> void:
@@ -253,7 +287,17 @@ func _body_vslider(par: Control, key: String, title: String, pos: Vector2) -> vo
 	par.add_child(sl)
 	var l := Label.new()
 	l.text = title
-	l.position = pos + Vector2(0, 164)
+	var ico := _icon(str(BODY_ICON.get(key, "")))
+	if ico != null:
+		var tr := TextureRect.new()
+		tr.texture = ico
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		tr.position = pos + Vector2(10, 4)
+		tr.size = Vector2(48, 48)
+		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		par.add_child(tr)
+	l.position = pos + Vector2(0, 182)
 	l.custom_minimum_size = Vector2(68, 0)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.add_theme_font_size_override("font_size", 15)
@@ -283,7 +327,7 @@ func _build_wheel() -> void:
 	for ch in wheel.get_children():
 		ch.queue_free()
 	for i in TABS.size():
-		var tb := _round(str(TABS[i]["ab"]), 58, Color("ff9f43") if i == tab_i else Color("f4f9ff"), Color.WHITE, 24)
+		var tb := _icon_btn(str(TAB_ICON.get(str(TABS[i]["id"]), "")), str(TABS[i]["ab"]), 62, i == tab_i)
 		tb.position = Vector2(20.0 + float(i) * 70.0, 20)
 		tb.pressed.connect(_set_tab.bind(i))
 		tab_box.add_child(tb)
@@ -295,10 +339,20 @@ func _build_wheel() -> void:
 		var a := deg_to_rad(lerpf(-46.0, 46.0, float(i) / float(maxi(n - 1, 1))) if n > 1 else 0.0)
 		var p := ctr + Vector2(cos(a), sin(a)) * 290.0
 		var on: bool = str(cs[i][0]) == cat
-		var b := _round(str(cs[i][1]), 80, Color("ff9f43") if on else Color("f4f9ff"), Color.WHITE, 15)
-		b.position = p - Vector2(40, 40)
+		var b := _icon_btn(str(CAT_ICON.get(str(cs[i][0]), "")), str(cs[i][1]), 84, on)
+		b.position = p - Vector2(42, 48)
 		b.pressed.connect(_set_cat.bind(str(cs[i][0])))
 		wheel.add_child(b)
+		var cl := Label.new()
+		cl.text = str(cs[i][1])
+		cl.position = p + Vector2(-42, 38)
+		cl.custom_minimum_size = Vector2(84, 0)
+		cl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		cl.add_theme_font_size_override("font_size", 16)
+		cl.add_theme_color_override("font_color", Color.WHITE)
+		cl.add_theme_color_override("font_outline_color", Color("1d5f94"))
+		cl.add_theme_constant_override("outline_size", 6)
+		wheel.add_child(cl)
 
 
 func _set_tab(i: int) -> void:
@@ -470,6 +524,15 @@ func _fill() -> void:
 			var ad := _lbl("Мета: " + str(Data.ASPIRATIONS[str(info["asp"])]["desc"]), Color("4a6a94"), 19)
 			ad.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			ad.custom_minimum_size = Vector2(320, 0)
+
+
+func _random_body() -> void:
+	for bd in Data.BODY_SLIDERS:
+		info[str(bd[0])] = snappedf(rng.randf_range(-0.7, 0.7), 0.05)
+	for sl in find_children("*", "VSlider", true, false):
+		(sl as VSlider).set_value_no_signal(float(info.get(str((sl as VSlider).get_meta("key")), 0.0)))
+	if sim != null and is_instance_valid(sim):
+		sim.apply_look()
 
 
 func _reset_body() -> void:
