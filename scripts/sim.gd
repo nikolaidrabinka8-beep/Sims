@@ -226,7 +226,7 @@ func _extend_skeleton() -> void:
 		bone_rest[str(e[0])] = loc
 		idxs.append(i)
 	var bm := find_child("body", true, false) as MeshInstance3D
-	if bm == null or bm.mesh == null or bm.skin == null:
+	if bm == null or bm.mesh == null or bm.skin == null or DisplayServer.get_name() == "headless":
 		return
 	var g := str(info["gender"])
 	if not _body_mesh.has(g):
