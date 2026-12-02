@@ -336,7 +336,7 @@ func _set_gender(g: String) -> void:
 	_randomize_info(g)
 	for k in ["skin", "hair", "shirt", "pants", "traits", "asp"]:
 		info[k] = keep[k]
-	for k in ["eyes", "shoes", "b_h", "b_w", "b_bust", "b_butt", "b_sh", "b_head", "b_leg"]:
+	for k in ["eyes", "shoes", "b_h", "b_w", "b_bust", "b_butt", "b_belly", "b_sh", "b_head", "b_leg"]:
 		if keep.has(k):
 			info[k] = keep[k]
 	_rebuild_sim()

@@ -132,6 +132,7 @@ func _build_model() -> void:
 	if skel != null:
 		for bn in ["Hips", "Spine", "Neck", "Head", "LeftArm", "LeftForeArm", "RightArm", "RightForeArm", "LeftUpLeg", "LeftLeg", "RightUpLeg", "RightLeg", "LeftFoot", "RightFoot"]:
 			bone[bn] = skel.find_bone(bn)
+		_extend_skeleton()
 	apply_look()
 
 
@@ -197,6 +198,115 @@ func apply_look() -> void:
 	apply_stage()
 
 
+## Додаткові кістки: ім'я, батьківська кістка, центр (простір моделі), радіуси впливу, звідки забирати вагу
+const EXTRA := [
+	["ChestL", "Spine", Vector3(0.065, 1.24, 0.075), Vector3(0.09, 0.09, 0.12), [1]],
+	["ChestR", "Spine", Vector3(-0.065, 1.24, 0.075), Vector3(0.09, 0.09, 0.12), [1]],
+	["Belly", "Spine", Vector3(0.0, 1.07, 0.06), Vector3(0.14, 0.10, 0.12), [0, 1]],
+	["ButtL", "Hips", Vector3(0.065, 0.94, -0.075), Vector3(0.09, 0.11, 0.12), [0, 10, 13]],
+	["ButtR", "Hips", Vector3(-0.065, 0.94, -0.075), Vector3(0.09, 0.11, 0.12), [0, 10, 13]],
+]
+static var _body_mesh: Dictionary = {}
+var bone_rest: Dictionary = {}
+
+
+func _extend_skeleton() -> void:
+	var first := skel.get_bone_count()
+	var idxs: Array = []
+	for e in EXTRA:
+		var par: int = skel.find_bone(str(e[1]))
+		var gp: Vector3 = skel.get_bone_global_rest(par).origin
+		var loc: Vector3 = (e[2] as Vector3) - gp
+		var i := skel.get_bone_count()
+		skel.add_bone(str(e[0]))
+		skel.set_bone_parent(i, par)
+		skel.set_bone_rest(i, Transform3D(Basis(), loc))
+		skel.reset_bone_pose(i)
+		bone[str(e[0])] = i
+		bone_rest[str(e[0])] = loc
+		idxs.append(i)
+	var bm := find_child("body", true, false) as MeshInstance3D
+	if bm == null or bm.mesh == null or bm.skin == null:
+		return
+	var g := str(info["gender"])
+	if not _body_mesh.has(g):
+		_body_mesh[g] = _remap_mesh(bm.mesh as ArrayMesh, first)
+	if _body_mesh[g] == null:
+		return
+	var old: Skin = bm.skin
+	var ns := Skin.new()
+	for k in old.get_bind_count():
+		var nm := old.get_bind_name(k)
+		if nm == "":
+			nm = skel.get_bone_name(old.get_bind_bone(k))
+		ns.add_named_bind(nm, old.get_bind_pose(k))
+	for e in EXTRA:
+		ns.add_named_bind(str(e[0]), skel.get_bone_global_rest(int(bone[str(e[0])])).affine_inverse())
+	bm.mesh = _body_mesh[g]
+	bm.skin = ns
+
+
+## Перерозподіляє ваги вершин на нові кістки (один раз на стать)
+static func _remap_mesh(src: ArrayMesh, first: int) -> ArrayMesh:
+	var out := ArrayMesh.new()
+	for sidx in src.get_surface_count():
+		var arr: Array = src.surface_get_arrays(sidx)
+		var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var bi: PackedInt32Array = arr[Mesh.ARRAY_BONES] if arr[Mesh.ARRAY_BONES] != null else PackedInt32Array()
+		var bw: PackedFloat32Array = arr[Mesh.ARRAY_WEIGHTS] if arr[Mesh.ARRAY_WEIGHTS] != null else PackedFloat32Array()
+		var n := verts.size()
+		if n > 0 and bi.size() == n * 4 and bw.size() == n * 4 and n > 500:
+			for v in n:
+				var wd: Dictionary = {}
+				for k in 4:
+					if bw[v * 4 + k] > 0.0:
+						wd[bi[v * 4 + k]] = float(wd.get(bi[v * 4 + k], 0.0)) + bw[v * 4 + k]
+				var changed := false
+				for ei in EXTRA.size():
+					var e: Array = EXTRA[ei]
+					var c: Vector3 = e[2]
+					var r: Vector3 = e[3]
+					var d: Vector3 = verts[v] - c
+					var f: float = 1.0 - clampf(Vector3(d.x / r.x, d.y / r.y, d.z / r.z).length(), 0.0, 1.0)
+					if f <= 0.0:
+						continue
+					# груди й живіт — тільки спереду, сідниці — тільки ззаду
+					if (ei < 3 and d.z < -0.03) or (ei >= 3 and d.z > 0.03):
+						continue
+					f = f * f * (3.0 - 2.0 * f)
+					var pool := 0.0
+					for pj in (e[4] as Array):
+						pool += float(wd.get(pj, 0.0))
+					if pool <= 0.0:
+						continue
+					var mv := f * 0.95
+					for pj in (e[4] as Array):
+						if wd.has(pj):
+							wd[pj] = float(wd[pj]) * (1.0 - mv)
+					wd[first + ei] = float(wd.get(first + ei, 0.0)) + pool * mv
+					changed = true
+				if not changed:
+					continue
+				var keys: Array = wd.keys()
+				keys.sort_custom(func(x: int, y: int) -> bool: return float(wd[x]) > float(wd[y]))
+				var tot := 0.0
+				for k in mini(4, keys.size()):
+					tot += float(wd[keys[k]])
+				for k in 4:
+					if k < keys.size():
+						bi[v * 4 + k] = int(keys[k])
+						bw[v * 4 + k] = float(wd[keys[k]]) / tot
+					else:
+						bi[v * 4 + k] = 0
+						bw[v * 4 + k] = 0.0
+			arr[Mesh.ARRAY_BONES] = bi
+			arr[Mesh.ARRAY_WEIGHTS] = bw
+		out.add_surface_from_arrays(src.surface_get_primitive_type(sidx), arr)
+		out.surface_set_material(sidx, src.surface_get_material(sidx))
+		out.surface_set_name(sidx, src.surface_get_name(sidx))
+	return out
+
+
 ## Повзунки фігури: масштаб кісток (-1..1)
 func apply_body() -> void:
 	if skel == null or model_root == null:
@@ -207,18 +317,28 @@ func apply_body() -> void:
 	var sh: float = clampf(float(info.get("b_sh", 0.0)), -1.0, 1.0)
 	var hd: float = clampf(float(info.get("b_head", 0.0)), -1.0, 1.0)
 	var lg: float = clampf(float(info.get("b_leg", 0.0)), -1.0, 1.0)
-	model_root.scale = Vector3(1.0 + 0.14 * w, 1.0, 1.0 + 0.14 * w)
-	var hips := Vector3(1.0 + 0.18 * butt, 1.0, 1.0 + 0.3 * butt)
-	var spine := Vector3(1.0 + 0.16 * sh, 1.0, 1.0 + 0.3 * bust + 0.1 * w)
-	var rel := Vector3(spine.x / hips.x, 1.0, spine.z / hips.z)
-	_bs("Hips", hips)
-	_bs("Spine", rel)
-	var tot := Vector3(spine.x, 1.0, spine.z)
-	_bs("Neck", Vector3(1.0 / tot.x, 1.0, 1.0 / tot.z))
+	var bl: float = clampf(float(info.get("b_belly", 0.0)), -1.0, 1.0)
+	model_root.scale = Vector3(1.0 + 0.12 * w, 1.0, 1.0 + 0.12 * w)
+	var spine := Vector3(1.0 + 0.16 * sh, 1.0, 1.0)
+	_bs("Spine", spine)
+	_bs("Neck", Vector3(1.0 / spine.x, 1.0, 1.0))
 	_bs("Head", Vector3.ONE * (1.0 + 0.2 * hd))
 	var lk := 1.0 + 0.12 * lg
 	for sd in ["Left", "Right"]:
-		_bs(sd + "UpLeg", Vector3(lk / hips.x, 1.0 + 0.1 * lg, lk / hips.z))
+		_bs(sd + "UpLeg", Vector3(lk, 1.0 + 0.1 * lg, lk))
+	for sd in ["L", "R"]:
+		_bx_pose("Chest" + sd, Vector3.ONE * (1.0 + 0.6 * bust), Vector3(0, 0, 0.02 * bust))
+		_bx_pose("Butt" + sd, Vector3.ONE * (1.0 + 0.55 * butt), Vector3(0, 0, -0.02 * butt))
+	var bk: float = clampf(bl + 0.6 * w, -1.0, 1.6)
+	_bx_pose("Belly", Vector3(1.0 + 0.3 * bk, 1.0, 1.0 + 0.45 * bk), Vector3(0, 0, 0.015 * bk))
+
+
+func _bx_pose(bn: String, sc: Vector3, off: Vector3) -> void:
+	var i: int = int(bone.get(bn, -1))
+	if i < 0:
+		return
+	skel.set_bone_pose_position(i, (bone_rest[bn] as Vector3) + off)
+	skel.set_bone_pose_scale(i, sc)
 
 
 func _bs(bn: String, v: Vector3) -> void:

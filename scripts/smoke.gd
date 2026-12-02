@@ -40,7 +40,8 @@ func _process(dt: float) -> void:
 		for ch in s.skel.get_children():
 			if ch.has_meta("acc"):
 				accn += 1
-		print("SMOKE body hips=%s spine=%s scale=%s acc=%d" % [str(s.skel.get_bone_pose_scale(s.bone["Hips"])), str(s.skel.get_bone_pose_scale(s.bone["Spine"])), str(s.scale), accn])
+		var bmi := s.find_child("body", true, false) as MeshInstance3D
+		print("SMOKE body bones=%d chest=%s butt=%s scale=%s acc=%d skin_binds=%d surf=%d" % [s.skel.get_bone_count(), str(s.skel.get_bone_pose_scale(s.bone["ChestL"])), str(s.skel.get_bone_pose_scale(s.bone["ButtL"])), str(s.scale), accn, bmi.skin.get_bind_count(), bmi.mesh.get_surface_count()])
 		print("SMOKE queued %d actions, furniture %d" % [n, game.world.furn.size()])
 		game.hud.show_sim_info()
 		game.hud.show_career()

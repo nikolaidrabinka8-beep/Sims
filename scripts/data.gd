@@ -65,7 +65,7 @@ const EYE_COLORS := [Color("15110f"), Color("4a2c1a"), Color("2f6fc8"), Color("3
 const HEAD_ACCS := ["Немає", "Окуляри", "Сонцезахисні", "Шапка", "Циліндр", "Корона", "Навушники", "Святковий ковпак"]
 const BODY_ACCS := ["Немає", "Шарф", "Рюкзак", "Краватка-метелик"]
 ## ключ, назва, діапазон -1..1
-const BODY_SLIDERS := [["b_h", "Зріст"], ["b_w", "Вага"], ["b_bust", "Груди"], ["b_butt", "Сідниці"], ["b_sh", "Плечі"], ["b_head", "Голова"], ["b_leg", "Ноги"]]
+const BODY_SLIDERS := [["b_h", "Зріст"], ["b_w", "Вага"], ["b_bust", "Груди"], ["b_butt", "Сідниці"], ["b_belly", "Живіт"], ["b_sh", "Плечі"], ["b_head", "Голова"], ["b_leg", "Ноги"]]
 const PANTS_COLORS := [Color("1f2a6a"), Color("2a2a30"), Color("5a4a3a"), Color("6a7a8a"), Color("2f5a3a"), Color("8a3a3a"), Color("d8d0c0"), Color("3a3a8a"), Color("a88a5a"), Color("7a9ac8"), Color("c8c8c8"), Color("7a2f6a")]
 
 const NAMES_M := ["Олег", "Андрій", "Максим", "Тарас", "Дмитро", "Іван", "Назар", "Богдан", "Артем", "Влад"]
