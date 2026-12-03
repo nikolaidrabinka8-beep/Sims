@@ -79,6 +79,7 @@ var grid_snap := true
 var free_off := Vector2.ZERO
 var place_fo := Vector2.ZERO
 var edge_hover := Vector3i(-1, -1, -1)
+var edge_u := 0.0
 
 # введення
 var touches: Dictionary = {}
@@ -1369,11 +1370,53 @@ func _pick_edge(p: Vector2) -> Vector3i:
 	var d := cam.project_ray_normal(p)
 	var k := world.pick_edge(o, d)
 	if k.x >= 0:
+		edge_u = world.pick_u
 		return k
 	var k2 := _edge_at(p)
 	if k2.x >= 0 and world.edges.has(k2):
+		edge_u = float(k2.x if k2.y == 0 else k2.z) + 0.5
 		return k2
 	return Vector3i(-1, -1, -1)
+
+
+func _obj_kind_st() -> Array:
+	if tool == "door":
+		return ["door", door_style]
+	if tool == "window":
+		return ["window", window_style]
+	if tool == "arch":
+		return ["arch", 0]
+	return ["", 0]
+
+
+## Позиція об'єкта вздовж стіни: крок 0.25 м; для дверей шукаємо найближчу допустиму.
+func _obj_pos(k: Vector3i, kind: String, st: int) -> float:
+	var ln: int = k.z if k.y == 0 else k.x
+	var base := roundf(edge_u * 4.0) / 4.0
+	var best := base
+	var bd := 1e9
+	for i in range(-6, 7):
+		var p := base + float(i) * 0.25
+		if absf(p - edge_u) >= bd:
+			continue
+		if _obj_ok(k.y, ln, p, kind, st):
+			bd = absf(p - edge_u)
+			best = p
+	return best
+
+
+func _obj_ok(o: int, ln: int, p: float, kind: String, st: int) -> bool:
+	var W := world
+	if W.can_obj(o, ln, p, kind, st):
+		return true
+	var ov := W.obj_at(o, ln, p)
+	if ov.x < 0:
+		return false
+	var keep: Dictionary = W.wobj[ov]
+	W.wobj.erase(ov)
+	var ok := W.can_obj(o, ln, p, kind, st)
+	W.wobj[ov] = keep
+	return ok
 
 
 func _show_edge_hover() -> void:
@@ -1383,12 +1426,19 @@ func _show_edge_hover() -> void:
 		return
 	prev_mi.visible = true
 	var y0 := float(world.cur_lv) * World.LEVEL_H
+	var ks := _obj_kind_st()
+	var w := 1.04
+	var c := float(k.x if k.y == 0 else k.z) + 0.5
+	if ks[0] != "":
+		var dm := world.obj_dims(str(ks[0]), int(ks[1]))
+		w = float(dm["w"]) + 0.06
+		c = _obj_pos(k, str(ks[0]), int(ks[1]))
 	if k.y == 0:
-		prev_mi.scale = Vector3(1.04, 50.0, 0.3)
-		prev_mi.position = Vector3(float(k.x) + 0.5, y0 + 1.25, float(k.z))
+		prev_mi.scale = Vector3(w, 50.0, 0.3)
+		prev_mi.position = Vector3(c, y0 + 1.25, float(k.z))
 	else:
-		prev_mi.scale = Vector3(0.3, 50.0, 1.04)
-		prev_mi.position = Vector3(float(k.x), y0 + 1.25, float(k.z) + 0.5)
+		prev_mi.scale = Vector3(0.3, 50.0, w)
+		prev_mi.position = Vector3(float(k.x), y0 + 1.25, c)
 
 
 func _build_press(p: Vector2) -> void:
@@ -1470,11 +1520,12 @@ func _build_release(p: Vector2, is_tap: bool) -> void:
 		return
 	if tool == "erase" and is_tap and edge_hover.x >= 0 and world.edges.has(edge_hover):
 		var b4 := _snap()
-		var et: String = world.edges[edge_hover]["type"]
-		if et == "door" or et == "window" or et == "arch":
-			world.set_edge(edge_hover, "wall", -1)
+		var eln: int = edge_hover.z if edge_hover.y == 0 else edge_hover.x
+		var ov := world.obj_at(edge_hover.y, eln, edge_u)
+		if ov.x >= 0:
+			world.remove_obj(ov)
 			money += COST_DOOR / 2
-			toast("Двері/вікно прибрано, стіна залишилась")
+			toast("Об'єкт прибрано, стіна залишилась")
 		else:
 			world.set_edge(edge_hover, "")
 			money += COST_WALL / 2
@@ -1518,19 +1569,19 @@ func _edge_tool(k: Vector3i) -> void:
 		toast("Торкніться стіни, куди ставити")
 		return
 	var cost := {"door": COST_DOOR, "window": COST_WINDOW, "arch": COST_ARCH}[tool] as int
-	var cur_t: String = W.edges[k]["type"]
-	var want_st := 0
-	if tool == "door":
-		want_st = door_style
-	elif tool == "window":
-		want_st = window_style
-	if cur_t == tool:
-		if int(W.edges[k].get("st", 0)) == want_st:
-			return
+	var ks := _obj_kind_st()
+	var ln: int = k.z if k.y == 0 else k.x
+	var p := _obj_pos(k, str(ks[0]), int(ks[1]))
+	if not _obj_ok(k.y, ln, p, str(ks[0]), int(ks[1])):
+		toast("Тут не поміститься")
+		return
+	var ov := W.obj_at(k.y, ln, p)
+	if ov.x >= 0:
 		cost = cost / 2
-	# не ставити двері на стіну з меблями біля неї — перевіряємо лише межі
 	if spend(cost):
-		W.set_edge(k, tool, -1, want_st)
+		if ov.x >= 0:
+			W.remove_obj(ov)
+		W.add_obj(k.y, ln, p, str(ks[0]), int(ks[1]))
 		if sfx != null:
 			sfx.play("place")
 
@@ -1830,9 +1881,6 @@ func _wall_snap(v: Vector3) -> bool:
 	var best_k := Vector3i(-1, -1, -1)
 	for k in world.edges.keys():
 		var kk: Vector3i = k
-		var ty: String = world.edges[kk]["type"]
-		if ty != "wall" and ty != "window":
-			continue
 		var d: float
 		if kk.y == 0:
 			var cx := clampf(v.x, float(kk.x), float(kk.x + 1))

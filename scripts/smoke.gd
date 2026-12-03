@@ -231,21 +231,34 @@ func _process(dt: float) -> void:
 		var ek := Vector3i(3, 0, 2)
 		wpk.set_edge(ek, "wall", 0)
 		wpk.set_edge(ek, "door", -1, 2)
-		var nd_door: Node3D = wpk.wall_nodes.get(ek)
+		var nd_door: Node3D = wpk.obj_nodes.get(wpk.obj_key(0, 2, 3.5))
 		var ek2 := Vector3i(4, 0, 2)
 		wpk.set_edge(ek2, "wall", 0)
 		wpk.set_edge(ek2, "window", -1, 3)
-		var nd_win: Node3D = wpk.wall_nodes.get(ek2)
+		var nd_win: Node3D = wpk.obj_nodes.get(wpk.obj_key(0, 2, 4.5))
+		# вільні позиції, подвійні двері, перекриття, міграція
+		for wx in range(5, 10):
+			wpk.set_edge(Vector3i(wx, 0, 2), "wall", 0)
+		var fr1: bool = wpk.add_obj(0, 2, 5.75, "window", 1)
+		var fr2: bool = wpk.add_obj(0, 2, 6.0, "window", 1)
+		var fr3: bool = wpk.add_obj(0, 2, 8.0, "door", 9)
+		var blk_a: bool = wpk.edge_blocks(Vector2i(8, 1), Vector2i(8, 2))
+		var blk_b: bool = wpk.edge_blocks(Vector2i(5, 1), Vector2i(5, 2))
+		var mig := {"floors": [], "edges": [[20, 0, 20, "door", 0, 2.6, 3], [21, 0, 20, "window", 0, 2.6, 1], [22, 0, 20, "wall", 0, 2.6, 0]], "furn": []}
+		wpk._level_load(mig)
+		var mig_ok: bool = wpk.wobj.has(Vector3i(82, 0, 20)) and wpk.wobj.has(Vector3i(86, 0, 20)) and str(wpk.edges[Vector3i(20, 0, 20)]["type"]) == "wall"
+		var ser: Dictionary = wpk._level_dict()
+		print("SMOKE wobj free=%s overlap_rejected=%s double=%s dbl_pass=%s sill_blocked=%s mig=%s saved=%d" % [str(fr1), str(not fr2), str(fr3), str(not blk_a), str(blk_b), str(mig_ok), (ser["objs"] as Array).size()])
 		var col_ok: bool = wpk.can_place("column_p", 8, 8, 0)
 		var colf = wpk.place("column_p", 8, 8, 0, Color.WHITE, -1, Vector2(-0.5, -0.5))
 		var cl_ok: bool = wpk.can_place("lamp_p_ceil_6", 8, 8, 0)
 		var clf = wpk.place("lamp_p_ceil_6", 9, 9, 0)
-		print("SMOKE hp models=%d/%d door_leaf=%s win_children=%d column=%s/%s ceil=%s/%s" % [hp_ok, Catalog.HP_MODE.size(), str(nd_door != null and nd_door.has_meta("leaf")), nd_win.get_child_count() if nd_win != null else -1, str(col_ok), str(colf != null), str(cl_ok), str(clf != null)])
+		print("SMOKE hp models=%d/%d door_leaf=%s win_children=%d column=%s/%s ceil=%s/%s" % [hp_ok, Catalog.HP_MODE.size(), str(nd_door != null and nd_door.has_meta("leaves")), nd_win.get_child_count() if nd_win != null else -1, str(col_ok), str(colf != null), str(cl_ok), str(clf != null)])
 		var sd: Dictionary = wpk.to_dict()
 		var lv0: Dictionary = (sd["levels"] as Array)[0]
 		var stn := 0
-		for ea in lv0["edges"]:
-			if (ea as Array).size() > 6 and int(ea[6]) > 0:
+		for ea in lv0["objs"]:
+			if int((ea as Array)[4]) > 0:
 				stn += 1
 		print("SMOKE edge styles saved=%d" % stn)
 		print("SMOKE roofs before=%d after_add=%d removed=%d" % [rn0, rn1, rm])
@@ -353,16 +366,18 @@ func _process(dt: float) -> void:
 		var hv: Vector3i = game.edge_hover
 		game._build_release(wp, true)
 		var etype := ""
-		if game.world.edges.has(Vector3i(12, 0, 16)):
-			etype = str(game.world.edges[Vector3i(12, 0, 16)]["type"])
+		var o1 := game.world.obj_at(0, 16, 12.5)
+		if o1.x >= 0:
+			etype = str(game.world.wobj[o1]["kind"])
 		print("SMOKE edge_pick hover=%s type=%s" % [str(hv), etype])
 		game.tool = "window"
 		var wp2: Vector2 = game.cam.unproject_position(Vector3(22.0, 1.4, 11.5))
 		game._build_press(wp2)
 		game._build_release(wp2, true)
 		var et2 := ""
-		if game.world.edges.has(Vector3i(22, 1, 11)):
-			et2 = str(game.world.edges[Vector3i(22, 1, 11)]["type"])
+		var o2 := game.world.obj_at(1, 22, 11.5)
+		if o2.x >= 0:
+			et2 = str(game.world.wobj[o2]["kind"])
 		print("SMOKE edge_pick2 type=%s" % et2)
 		game.set_mode("live")
 		game.placing = "wardrobe"
