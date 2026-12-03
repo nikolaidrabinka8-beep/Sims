@@ -201,7 +201,7 @@ static func furn_actions(id: String) -> Array:
 		return ["sit"]
 	if id == "tv" or id.begins_with("tv_"):
 		return ["tv"]
-	if id in ["stove", "counter"] or id.begins_with("kcab"):
+	if id in ["stove", "counter"] or id.begins_with("kcab") or id.begins_with("stove_p"):
 		return ["cook", "cook_recipe", "snack"]
 	if id == "kid_bed":
 		return ["sleep", "nap"]
@@ -223,15 +223,15 @@ static func furn_actions(id: String) -> Array:
 		return ["piano"]
 	if id.begins_with("fridge"):
 		return ["snack", "cook"]
-	if id == "table" or id.begins_with("ktable"):
+	if id == "table" or id.begins_with("ktable") or id.begins_with("table_p"):
 		return ["dine"]
-	if id == "toilet" or id == "bath_4":
+	if id == "toilet" or id == "bath_4" or id.begins_with("toilet_p"):
 		return ["toilet"]
 	if id == "bath_7":
 		return ["shower"]
-	if id == "bathtub" or id in ["bath_6"]:
+	if id == "bathtub" or id.begins_with("bathtub_p") or id in ["bath_6"]:
 		return ["bath"]
-	if id == "sink":
+	if id == "sink" or id.begins_with("sink_p"):
 		return ["wash"]
 	if id == "bath_5":
 		return ["mirror", "wash"]

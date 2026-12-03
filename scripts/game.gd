@@ -1299,6 +1299,9 @@ func _tap(p: Vector2) -> void:
 
 const COST_WALL := 20
 const COST_DOOR := 60
+const COST_COLUMN := 40
+var door_style := 1
+var window_style := 1
 const COST_WINDOW := 80
 const COST_ARCH := 40
 const COST_PAINT := 5
@@ -1403,7 +1406,7 @@ func _build_press(p: Vector2) -> void:
 		drag_a = tile_at(p)
 		drag_b = drag_a
 		drag_active = drag_a.x >= 0
-	elif tool == "wall":
+	elif tool == "wall" or tool == "column":
 		drag_vert = _vert_at(p)
 		drag_b = drag_vert
 		drag_active = drag_vert.x >= 0
@@ -1417,7 +1420,7 @@ func _build_drag(p: Vector2) -> void:
 		return
 	if tool == "erase":
 		edge_hover = Vector3i(-1, -1, -1)
-	if tool == "wall":
+	if tool == "wall" or tool == "column":
 		drag_b = _vert_at(p)
 	else:
 		drag_b = tile_at(p)
@@ -1429,7 +1432,7 @@ func _update_preview() -> void:
 		prev_mi.visible = false
 		return
 	prev_mi.visible = true
-	if tool == "wall":
+	if tool == "wall" or tool == "column":
 		var a := drag_vert
 		var b := drag_b
 		var dx := b.x - a.x
@@ -1479,6 +1482,8 @@ func _build_release(p: Vector2, is_tap: bool) -> void:
 	var b1 := _snap()
 	if tool == "wall":
 		_commit_wall()
+	elif tool == "column":
+		_commit_column()
 	elif tool == "room":
 		_commit_room()
 	elif tool == "floor":
@@ -1508,13 +1513,63 @@ func _edge_tool(k: Vector3i) -> void:
 		return
 	var cost := {"door": COST_DOOR, "window": COST_WINDOW, "arch": COST_ARCH}[tool] as int
 	var cur_t: String = W.edges[k]["type"]
+	var want_st := 0
+	if tool == "door":
+		want_st = door_style
+	elif tool == "window":
+		want_st = window_style
 	if cur_t == tool:
-		return
+		if int(W.edges[k].get("st", 0)) == want_st:
+			return
+		cost = cost / 2
 	# не ставити двері на стіну з меблями біля неї — перевіряємо лише межі
 	if spend(cost):
-		W.set_edge(k, tool, -1)
+		W.set_edge(k, tool, -1, want_st)
 		if sfx != null:
 			sfx.play("place")
+
+
+## Колони по лінії (кожні 2 м) або одна колона в точці сітки.
+func _commit_column() -> void:
+	var a := drag_vert
+	var b := drag_b
+	var pts: Array = []
+	if a == b:
+		pts.append(a)
+	else:
+		var horiz := absi(b.x - a.x) >= absi(b.y - a.y)
+		var len_n: int = absi(b.x - a.x) if horiz else absi(b.y - a.y)
+		var sg: int = (1 if b.x >= a.x else -1) if horiz else (1 if b.y >= a.y else -1)
+		var k := 0
+		while k <= len_n:
+			pts.append(Vector2i(a.x + k * sg, a.y) if horiz else Vector2i(a.x, a.y + k * sg))
+			k += 2
+		var last: Vector2i = Vector2i(a.x + len_n * sg, a.y) if horiz else Vector2i(a.x, a.y + len_n * sg)
+		if pts.back() != last:
+			pts.append(last)
+	var placed := 0
+	for v in pts:
+		var vv: Vector2i = v
+		var done := false
+		for tt in [Vector2i(vv.x, vv.y), Vector2i(vv.x - 1, vv.y), Vector2i(vv.x, vv.y - 1), Vector2i(vv.x - 1, vv.y - 1)]:
+			var t: Vector2i = tt
+			if t.x < 0 or t.y < 0 or t.x >= world.GW or t.y >= world.GH:
+				continue
+			if not world.can_place("column_p", t.x, t.y, 0):
+				continue
+			if not spend(COST_COLUMN):
+				return
+			world.place("column_p", t.x, t.y, 0, Color.WHITE, -1, Vector2(float(vv.x) - (float(t.x) + 0.5), float(vv.y) - (float(t.y) + 0.5)))
+			placed += 1
+			done = true
+			break
+		if not done:
+			continue
+	if placed > 0:
+		if sfx != null:
+			sfx.play("place")
+	else:
+		toast("Тут не можна поставити колону")
 
 
 func _add_wall_edge(k: Vector3i, col: int) -> int:
@@ -1741,7 +1796,7 @@ func _ghostify(n: Node) -> void:
 		_ghostify(ch)
 
 
-const SNAP_PREFIX := ["wardrobe", "bookshelf", "dresser", "vitrine", "nightstand", "bed", "sofa", "tv", "fridge", "stove", "counter", "kcab", "sink", "toilet", "bath", "desk", "shelf", "cabinet", "music", "armchair", "washer", "hamper", "bathtub"]
+const SNAP_PREFIX := ["wardrobe", "bookshelf", "dresser", "vitrine", "nightstand", "bed", "sofa", "tv", "fridge", "stove", "counter", "kcab", "sink", "toilet", "bath", "stove", "desk", "shelf", "cabinet", "music", "armchair", "washer", "hamper", "bathtub"]
 
 
 func toggle_grid() -> void:

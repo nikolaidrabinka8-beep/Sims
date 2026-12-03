@@ -220,6 +220,34 @@ func _process(dt: float) -> void:
 		print("SMOKE hobby recipe=%s items=%d/4 skills=%d" % [str(rcp.get("id", "")), hob_ids, Data.SKILLS.size()])
 		hs.skill_lvl["cooking"] = 0
 		print("SMOKE lanterns ok=%d/9" % lan_ok)
+		# пак меблів: двері/вікна з моделей, колони, стельові лампи
+		var wpk = game.world
+		var hp_ok := 0
+		for hid in Catalog.HP_MODE:
+			var hnode := Catalog.build(str(hid), Color.WHITE)
+			if hnode.find_children("*", "MeshInstance3D", true, false).size() > 0:
+				hp_ok += 1
+			hnode.free()
+		var ek := Vector3i(3, 0, 2)
+		wpk.set_edge(ek, "wall", 0)
+		wpk.set_edge(ek, "door", -1, 2)
+		var nd_door: Node3D = wpk.wall_nodes.get(ek)
+		var ek2 := Vector3i(4, 0, 2)
+		wpk.set_edge(ek2, "wall", 0)
+		wpk.set_edge(ek2, "window", -1, 3)
+		var nd_win: Node3D = wpk.wall_nodes.get(ek2)
+		var col_ok: bool = wpk.can_place("column_p", 8, 8, 0)
+		var colf = wpk.place("column_p", 8, 8, 0, Color.WHITE, -1, Vector2(-0.5, -0.5))
+		var cl_ok: bool = wpk.can_place("lamp_p_ceil_6", 8, 8, 0)
+		var clf = wpk.place("lamp_p_ceil_6", 9, 9, 0)
+		print("SMOKE hp models=%d/%d door_leaf=%s win_children=%d column=%s/%s ceil=%s/%s" % [hp_ok, Catalog.HP_MODE.size(), str(nd_door != null and nd_door.has_meta("leaf")), nd_win.get_child_count() if nd_win != null else -1, str(col_ok), str(colf != null), str(cl_ok), str(clf != null)])
+		var sd: Dictionary = wpk.to_dict()
+		var lv0: Dictionary = (sd["levels"] as Array)[0]
+		var stn := 0
+		for ea in lv0["edges"]:
+			if (ea as Array).size() > 6 and int(ea[6]) > 0:
+				stn += 1
+		print("SMOKE edge styles saved=%d" % stn)
 		print("SMOKE roofs before=%d after_add=%d removed=%d" % [rn0, rn1, rm])
 		var an_sim = game.sims[0]
 		var an_n := 0

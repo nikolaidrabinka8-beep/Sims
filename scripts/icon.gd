@@ -103,6 +103,10 @@ func _draw() -> void:
 			draw_rect(Rect2(c + Vector2(-3.0, -3.0) * u, Vector2(6.0, 6.0) * u), fg, false, w)
 			_line(c + Vector2(0, -3.0) * u, c + Vector2(0, 3.0) * u, w * 0.6)
 			_line(c + Vector2(-3.0, 0) * u, c + Vector2(3.0, 0) * u, w * 0.6)
+		"column":
+			draw_rect(Rect2(c + Vector2(-1.2, -3.0) * u, Vector2(2.4, 6.0) * u), fg)
+			draw_rect(Rect2(c + Vector2(-2.4, -3.8) * u, Vector2(4.8, 1.0) * u), fg)
+			draw_rect(Rect2(c + Vector2(-2.4, 2.8) * u, Vector2(4.8, 1.0) * u), fg)
 		"arch":
 			_line(c + Vector2(-2.8, 3.6) * u, c + Vector2(-2.8, -0.4) * u, w)
 			_line(c + Vector2(2.8, 3.6) * u, c + Vector2(2.8, -0.4) * u, w)

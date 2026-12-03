@@ -10,6 +10,19 @@ var lot_kind := "empty"
 var ground_root: Node3D = null
 const WALL_H := 2.6
 const WALL_T := 0.12
+const DOOR_FILES := ["door_s1", "door_s2", "door_s3", "door_s4", "door_s5", "door_s6", "door_s7", "door_s8"]
+## файл, масштаб, висота підвіконня, ширина й висота моделі (до масштабу)
+const WIN_STYLES := [["win_small", 1.05, 0.85, 0.928, 1.238], ["win_large", 0.52, 1.0, 1.832, 1.698], ["win_round", 1.0, 0.55, 0.906, 1.55]]
+static var _edge_scenes: Dictionary = {}
+var door_t := 0.0
+var door_moving: Dictionary = {}
+
+
+static func _edge_scene(nm: String) -> PackedScene:
+	if not _edge_scenes.has(nm):
+		var p := "res://assets/models/hp/%s.glb" % nm
+		_edge_scenes[nm] = load(p) if ResourceLoader.exists(p) else null
+	return _edge_scenes[nm]
 
 const FLOOR_TYPES := {
 	"wood": {"name": "Паркет", "color": Color("b9895a"), "price": 6},
@@ -568,12 +581,13 @@ func wall_scale() -> float:
 	return [1.0, 0.42, 0.07][clampi(walls_mode, 0, 2)]
 
 
-func set_edge(key: Vector3i, type: String, col := 0) -> void:
+func set_edge(key: Vector3i, type: String, col := 0, st := -1) -> void:
 	if type == "":
 		edges.erase(key)
 	else:
 		var old: Dictionary = edges.get(key, {})
-		edges[key] = {"type": type, "col": int(old.get("col", col)) if col < 0 else col, "h": float(old.get("h", WALL_H))}
+		var nst: int = st if st >= 0 else (int(old.get("st", 0)) if str(old.get("type", "")) == type else 0)
+		edges[key] = {"type": type, "col": int(old.get("col", col)) if col < 0 else col, "h": float(old.get("h", WALL_H)), "st": nst}
 	_make_edge(key)
 	nav_dirty = true
 
@@ -602,6 +616,24 @@ func _make_edge(key: Vector3i) -> void:
 	var t: String = d["type"]
 	if t == "wall":
 		_box(n, Vector3(L, WH, WALL_T), Vector3(0, WH / 2.0, 0), col)
+	elif t == "window" and int(d.get("st", 0)) > 0 and _edge_scene(str(WIN_STYLES[(int(d["st"]) - 1) % WIN_STYLES.size()][0])) != null:
+		var wd: Array = WIN_STYLES[(int(d["st"]) - 1) % WIN_STYLES.size()]
+		var sc: float = float(wd[1])
+		var sill: float = float(wd[2])
+		var ww: float = float(wd[3]) * sc
+		var hh: float = float(wd[4]) * sc
+		var top: float = minf(sill + hh, WH)
+		_box(n, Vector3(L, sill, WALL_T), Vector3(0, sill / 2.0, 0), col)
+		if WH - top > 0.01:
+			_box(n, Vector3(L, WH - top, WALL_T), Vector3(0, top + (WH - top) / 2.0, 0), col)
+		var side: float = maxf((L - ww) / 2.0, 0.0)
+		if side > 0.005:
+			_box(n, Vector3(side, top - sill, WALL_T), Vector3((ww + side) / 2.0, sill + (top - sill) / 2.0, 0), col)
+			_box(n, Vector3(side, top - sill, WALL_T), Vector3(-(ww + side) / 2.0, sill + (top - sill) / 2.0, 0), col)
+		var wm := (_edge_scene(str(wd[0])).instantiate()) as Node3D
+		wm.scale = Vector3.ONE * sc
+		wm.position = Vector3(0, sill, 0)
+		n.add_child(wm)
 	elif t == "window":
 		_box(n, Vector3(L, 0.9, WALL_T), Vector3(0, 0.45, 0), col)
 		_box(n, Vector3(L, WH - 2.1, WALL_T), Vector3(0, 2.1 + (WH - 2.1) / 2.0, 0), col)
@@ -619,12 +651,23 @@ func _make_edge(key: Vector3i) -> void:
 		_box(n, Vector3(0.12, 2.1, WALL_T), Vector3(-0.5, 1.05, 0), col)
 		_box(n, Vector3(0.12, 2.1, WALL_T), Vector3(0.5, 1.05, 0), col)
 		_box(n, Vector3(L, WH - 2.1, WALL_T), Vector3(0, 2.1 + (WH - 2.1) / 2.0, 0), col)
+		var dst: int = int(d.get("st", 0))
+		var dsc: PackedScene = null
+		if dst > 0:
+			dsc = _edge_scene(str(DOOR_FILES[(dst - 1) % DOOR_FILES.size()]))
 		var pv := Node3D.new()
-		pv.position = Vector3(-0.44, 0, 0)
-		pv.rotation.y = -1.25
+		pv.position = Vector3(0.43, 0, 0)
 		n.add_child(pv)
-		_box(pv, Vector3(0.86, 2.0, 0.05), Vector3(0.43, 1.0, 0), Color("8a5a3a"))
-		_box(pv, Vector3(0.06, 0.06, 0.1), Vector3(0.8, 1.0, 0), Color("d6a84a"), false)
+		if dsc != null:
+			var dm := dsc.instantiate() as Node3D
+			dm.scale = Vector3(0.488, 0.488, 0.34)
+			pv.add_child(dm)
+			n.set_meta("leaf", pv)
+		else:
+			pv.position = Vector3(-0.44, 0, 0)
+			pv.rotation.y = -1.25
+			_box(pv, Vector3(0.86, 2.0, 0.05), Vector3(0.43, 1.0, 0), Color("8a5a3a"))
+			_box(pv, Vector3(0.06, 0.06, 0.1), Vector3(0.8, 1.0, 0), Color("d6a84a"), false)
 	else:
 		_box(n, Vector3(0.12, 2.1, WALL_T), Vector3(-0.5, 1.05, 0), col)
 		_box(n, Vector3(0.12, 2.1, WALL_T), Vector3(0.5, 1.05, 0), col)
@@ -788,6 +831,8 @@ func can_place(id: String, x0: int, z0: int, rot: int, ignore: Furn = null, slot
 			return false
 	if Catalog.is_wall_item(id) and not wall_behind(x0, z0, fp, rot):
 		return false
+	if Catalog.is_ceiling(id):
+		return true
 	if fp.x == 1 and fp.y == 1 and is_small(id):
 		var t := Vector2i(x0, z0)
 		if occ.has(t) and occ[t] != ignore:
@@ -934,14 +979,15 @@ func place(id: String, x0: int, z0: int, rot: int, tint: Color = Color.WHITE, sl
 	furn_root.add_child(node)
 	f.node = node
 	var t0 := Vector2i(x0, z0)
-	var stacked := fp.x == 1 and fp.y == 1 and is_small(id) and occ.has(t0)
+	var ceil_it := Catalog.is_ceiling(id)
+	var stacked := fp.x == 1 and fp.y == 1 and is_small(id) and occ.has(t0) and not ceil_it
 	if stacked:
 		var host: Furn = occ[t0]
 		f.host = host
 		f.y = maxf(surface_h(host.id), 0.0)
 		f.slot = slot if slot >= 0 else maxi(free_slot(t0, 0.5, 0.5, null), 0)
 		tops[Vector3i(t0.x, t0.y, f.slot)] = f
-	else:
+	elif not ceil_it:
 		for t in tiles_of(f):
 			occ[t] = f
 	_position_node(f)
@@ -1014,7 +1060,9 @@ func move_to(f: Furn, x0: int, z0: int, rot: int, slot := -1, fo := Vector2.ZERO
 	f.ox = fo.x
 	f.oz = fo.y
 	var t0 := Vector2i(x0, z0)
-	if fp.x == 1 and fp.y == 1 and is_small(str(f.id)) and occ.has(t0):
+	if Catalog.is_ceiling(str(f.id)):
+		pass
+	elif fp.x == 1 and fp.y == 1 and is_small(str(f.id)) and occ.has(t0):
 		var host: Furn = occ[t0]
 		f.host = host
 		f.y = maxf(surface_h(str(host.id)), 0.0)
@@ -1060,6 +1108,8 @@ func _add_lamp_light(f: Furn) -> void:
 		return
 	var l := OmniLight3D.new()
 	l.position = Vector3(0, float(Catalog.info(id)["h"]) * 0.85, 0)
+	if Catalog.is_ceiling(id):
+		l.position = Vector3(0, WALL_H - 0.45, 0)
 	l.light_color = Color("ffd9a0")
 	l.omni_range = 5.5
 	l.light_energy = 0.0
@@ -1096,7 +1146,10 @@ func pick_furn(ro: Vector3, rd: Vector3) -> Furn:
 	for f: Furn in furn:
 		var inf: Dictionary = Catalog.info(f.id)
 		var h: float = maxf(float(inf["h"]), 0.3)
-		var bb := AABB(Vector3(float(f.x0), float(f.y) + base_h(Vector2i(f.x0, f.z0)), float(f.z0)), Vector3(float(f.nx), h, float(f.nz)))
+		var by := float(f.y) + base_h(Vector2i(f.x0, f.z0))
+		if Catalog.is_ceiling(str(f.id)):
+			by += WALL_H - h
+		var bb := AABB(Vector3(float(f.x0), by, float(f.z0)), Vector3(float(f.nx), h, float(f.nz)))
 		var hit: Variant = bb.intersects_ray(ro, rd)
 		if hit != null:
 			var dd: float = ro.distance_to(hit as Vector3)
@@ -1239,7 +1292,7 @@ func _level_dict() -> Dictionary:
 		fl.append([(t as Vector2i).x, (t as Vector2i).y, floors[t]])
 	var ed: Array = []
 	for k in edges:
-		ed.append([(k as Vector3i).x, (k as Vector3i).y, (k as Vector3i).z, edges[k]["type"], edges[k]["col"], float((edges[k] as Dictionary).get("h", WALL_H))])
+		ed.append([(k as Vector3i).x, (k as Vector3i).y, (k as Vector3i).z, edges[k]["type"], edges[k]["col"], float((edges[k] as Dictionary).get("h", WALL_H)), int((edges[k] as Dictionary).get("st", 0))])
 	var fu: Array = []
 	for f: Furn in furn:
 		fu.append([f.id, f.x0, f.z0, f.rot, f.tint.to_html(), f.slot, f.ox, f.oz])
@@ -1292,7 +1345,7 @@ func _level_load(d: Dictionary) -> void:
 		floors[Vector2i(int(a[0]), int(a[1]))] = str(a[2])
 	for a in d.get("edges", []):
 		var key := Vector3i(int(a[0]), int(a[1]), int(a[2]))
-		edges[key] = {"type": str(a[3]), "col": int(a[4]), "h": float(a[5]) if a.size() > 5 else WALL_H}
+		edges[key] = {"type": str(a[3]), "col": int(a[4]), "h": float(a[5]) if a.size() > 5 else WALL_H, "st": int(a[6]) if a.size() > 6 else 0}
 		_make_edge(key)
 	var items: Array = d.get("furn", [])
 	for pass_i in 2:
@@ -1338,7 +1391,55 @@ func from_dict(d: Dictionary) -> void:
 	set_view(0)
 
 
-func _process(_dt: float) -> void:
+func _door_scan() -> void:
+	var sims: Array = get_tree().get_nodes_in_group("sims")
+	for k in wall_nodes:
+		var nd: Node3D = wall_nodes[k]
+		if not is_instance_valid(nd) or not nd.has_meta("leaf"):
+			continue
+		var key: Vector3i = k
+		var cx: float = float(key.x) + 0.5 if key.y == 0 else float(key.x)
+		var cz: float = float(key.z) if key.y == 0 else float(key.z) + 0.5
+		var near := 99.0
+		var side := 0.0
+		for s in sims:
+			if not is_instance_valid(s) or int(s.get("lv")) != cur_lv:
+				continue
+			var p: Vector3 = (s as Node3D).position
+			var dd := Vector2(p.x - cx, p.z - cz).length()
+			if dd < near:
+				near = dd
+				var lz: float = p.z - cz if key.y == 0 else p.x - cx
+				side = -1.0 if lz >= 0.0 else 1.0
+		var pv: Node3D = nd.get_meta("leaf")
+		var cur_t: float = float(pv.get_meta("tgt", 0.0))
+		var open_now := absf(cur_t) > 0.01
+		if near < (1.45 if open_now else 1.0):
+			if not open_now:
+				pv.set_meta("tgt", 1.65 * side)
+				door_moving[k] = true
+		elif open_now:
+			pv.set_meta("tgt", 0.0)
+			door_moving[k] = true
+
+
+func _process(dt: float) -> void:
+	door_t -= dt
+	if door_t <= 0.0:
+		door_t = 0.1
+		_door_scan()
+	if not door_moving.is_empty():
+		for k in door_moving.keys():
+			var nd: Variant = wall_nodes.get(k)
+			if nd == null or not is_instance_valid(nd) or not (nd as Node3D).has_meta("leaf"):
+				door_moving.erase(k)
+				continue
+			var pv: Node3D = (nd as Node3D).get_meta("leaf")
+			var tg: float = float(pv.get_meta("tgt", 0.0))
+			pv.rotation.y = lerpf(pv.rotation.y, tg, minf(1.0, dt * 8.0))
+			if absf(pv.rotation.y - tg) < 0.01:
+				pv.rotation.y = tg
+				door_moving.erase(k)
 	if _floors_dirty:
 		var keep := cur_lv
 		for i in lvls.size():

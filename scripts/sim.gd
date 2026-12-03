@@ -68,6 +68,7 @@ var shift_start := -1
 func setup(i: Dictionary, npc: bool) -> void:
 	info = i
 	is_npc = npc
+	add_to_group("sims")
 	for n in Data.NEEDS:
 		needs[n] = 75.0
 	needs["comfort"] = 50.0
