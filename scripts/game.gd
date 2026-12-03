@@ -1470,8 +1470,14 @@ func _build_release(p: Vector2, is_tap: bool) -> void:
 		return
 	if tool == "erase" and is_tap and edge_hover.x >= 0 and world.edges.has(edge_hover):
 		var b4 := _snap()
-		world.set_edge(edge_hover, "")
-		money += COST_WALL / 2
+		var et: String = world.edges[edge_hover]["type"]
+		if et == "door" or et == "window" or et == "arch":
+			world.set_edge(edge_hover, "wall", -1)
+			money += COST_DOOR / 2
+			toast("Двері/вікно прибрано, стіна залишилась")
+		else:
+			world.set_edge(edge_hover, "")
+			money += COST_WALL / 2
 		edge_hover = Vector3i(-1, -1, -1)
 		if sfx != null:
 			sfx.play("place")

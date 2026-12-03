@@ -12,7 +12,7 @@ const WALL_H := 2.6
 const WALL_T := 0.12
 const DOOR_FILES := ["door_s1", "door_s2", "door_s3", "door_s4", "door_s5", "door_s6", "door_s7", "door_s8"]
 ## файл, масштаб, висота підвіконня, ширина й висота моделі (до масштабу)
-const WIN_STYLES := [["win_small", 1.05, 0.85, 0.928, 1.238], ["win_large", 0.52, 1.0, 1.832, 1.698], ["win_round", 1.0, 0.55, 0.906, 1.55]]
+const WIN_STYLES := [["win_small", 0.92, 0.85, 0.928, 1.238], ["win_large", 0.46, 1.0, 1.832, 1.698], ["win_round", 0.93, 0.55, 0.906, 1.55]]
 static var _edge_scenes: Dictionary = {}
 var door_t := 0.0
 var door_moving: Dictionary = {}
@@ -259,6 +259,7 @@ func set_wall_h(x0: int, z0: int, x1: int, z1: int, h: float) -> int:
 		if inside and absf(float(edges[kk].get("h", WALL_H)) - h) > 0.01:
 			edges[kk]["h"] = h
 			_make_edge(kk)
+			_remake_around(kk)
 			n += 1
 	if n > 0:
 		_update_roof()
@@ -589,6 +590,7 @@ func set_edge(key: Vector3i, type: String, col := 0, st := -1) -> void:
 		var nst: int = st if st >= 0 else (int(old.get("st", 0)) if str(old.get("type", "")) == type else 0)
 		edges[key] = {"type": type, "col": int(old.get("col", col)) if col < 0 else col, "h": float(old.get("h", WALL_H)), "st": nst}
 	_make_edge(key)
+	_remake_around(key)
 	nav_dirty = true
 
 
@@ -596,6 +598,7 @@ func paint_edge(key: Vector3i, col: int) -> void:
 	if edges.has(key):
 		edges[key]["col"] = col
 		_make_edge(key)
+		_remake_around(key)
 
 
 func _make_edge(key: Vector3i) -> void:
@@ -611,7 +614,7 @@ func _make_edge(key: Vector3i) -> void:
 		n.rotation.y = PI / 2.0
 	var col: Color = WALL_COLORS[int(d["col"]) % WALL_COLORS.size()]
 	var dark := col.darkened(0.25)
-	var L := 1.0 + WALL_T
+	var L := 1.0 - WALL_T
 	var WH: float = float(d.get("h", WALL_H))
 	var t: String = d["type"]
 	if t == "wall":
@@ -637,19 +640,17 @@ func _make_edge(key: Vector3i) -> void:
 	elif t == "window":
 		_box(n, Vector3(L, 0.9, WALL_T), Vector3(0, 0.45, 0), col)
 		_box(n, Vector3(L, WH - 2.1, WALL_T), Vector3(0, 2.1 + (WH - 2.1) / 2.0, 0), col)
-		_box(n, Vector3(0.08, 1.2, WALL_T + 0.02), Vector3(-0.46, 1.5, 0), dark)
-		_box(n, Vector3(0.08, 1.2, WALL_T + 0.02), Vector3(0.46, 1.5, 0), dark)
+		_box(n, Vector3(0.08, 1.2, WALL_T + 0.02), Vector3(-0.4, 1.5, 0), dark)
+		_box(n, Vector3(0.08, 1.2, WALL_T + 0.02), Vector3(0.4, 1.5, 0), dark)
 		_box(n, Vector3(L, 0.06, WALL_T + 0.02), Vector3(0, 0.93, 0), dark)
-		var gl := _box(n, Vector3(0.86, 1.2, 0.03), Vector3(0, 1.5, 0), Color(0.6, 0.8, 1.0, 0.35), false)
+		var gl := _box(n, Vector3(0.8, 1.2, 0.03), Vector3(0, 1.5, 0), Color(0.6, 0.8, 1.0, 0.35), false)
 		var gm := StandardMaterial3D.new()
 		gm.albedo_color = Color(0.6, 0.8, 1.0, 0.3)
 		gm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		gm.roughness = 0.1
 		gl.material_override = gm
-		_box(n, Vector3(0.84, 0.03, 0.05), Vector3(0, 1.5, 0), dark, false)
+		_box(n, Vector3(0.78, 0.03, 0.05), Vector3(0, 1.5, 0), dark, false)
 	elif t == "door":
-		_box(n, Vector3(0.12, 2.1, WALL_T), Vector3(-0.5, 1.05, 0), col)
-		_box(n, Vector3(0.12, 2.1, WALL_T), Vector3(0.5, 1.05, 0), col)
 		_box(n, Vector3(L, WH - 2.1, WALL_T), Vector3(0, 2.1 + (WH - 2.1) / 2.0, 0), col)
 		var dst: int = int(d.get("st", 0))
 		var dsc: PackedScene = null
@@ -666,15 +667,54 @@ func _make_edge(key: Vector3i) -> void:
 		else:
 			pv.position = Vector3(-0.44, 0, 0)
 			pv.rotation.y = -1.25
-			_box(pv, Vector3(0.86, 2.0, 0.05), Vector3(0.43, 1.0, 0), Color("8a5a3a"))
+			_box(pv, Vector3(0.84, 2.0, 0.05), Vector3(0.42, 1.0, 0), Color("8a5a3a"))
 			_box(pv, Vector3(0.06, 0.06, 0.1), Vector3(0.8, 1.0, 0), Color("d6a84a"), false)
 	else:
-		_box(n, Vector3(0.12, 2.1, WALL_T), Vector3(-0.5, 1.05, 0), col)
-		_box(n, Vector3(0.12, 2.1, WALL_T), Vector3(0.5, 1.05, 0), col)
 		_box(n, Vector3(L, WH - 2.1, WALL_T), Vector3(0, 2.1 + (WH - 2.1) / 2.0, 0), col)
+	# кутові стовпчики на вершинах: стіни не перекриваються, тому на стиках немає мерехтіння
+	var ends := _edge_ends(key)
+	for ei in 2:
+		var tk := _touching(ends[ei])
+		var owner: Vector3i = tk[0]
+		var ph := 0.0
+		for kk in tk:
+			if _key_less(kk, owner):
+				owner = kk
+			ph = maxf(ph, float((edges[kk] as Dictionary).get("h", WALL_H)))
+		if owner == key:
+			_box(n, Vector3(WALL_T, ph, WALL_T), Vector3(-0.5 if ei == 0 else 0.5, ph / 2.0, 0), col)
 	n.scale.y = wall_scale()
 	wall_root.add_child(n)
 	wall_nodes[key] = n
+
+
+func _edge_ends(k: Vector3i) -> Array:
+	if k.y == 0:
+		return [Vector2i(k.x, k.z), Vector2i(k.x + 1, k.z)]
+	return [Vector2i(k.x, k.z), Vector2i(k.x, k.z + 1)]
+
+
+func _touching(v: Vector2i) -> Array:
+	var out: Array = []
+	for k in [Vector3i(v.x - 1, 0, v.y), Vector3i(v.x, 0, v.y), Vector3i(v.x, 1, v.y - 1), Vector3i(v.x, 1, v.y)]:
+		if edges.has(k):
+			out.append(k)
+	return out
+
+
+func _key_less(a: Vector3i, b: Vector3i) -> bool:
+	if a.x != b.x:
+		return a.x < b.x
+	if a.y != b.y:
+		return a.y < b.y
+	return a.z < b.z
+
+
+func _remake_around(key: Vector3i) -> void:
+	for v in _edge_ends(key):
+		for k in _touching(v):
+			if k != key:
+				_make_edge(k)
 
 
 func apply_walls_mode() -> void:
@@ -1346,7 +1386,8 @@ func _level_load(d: Dictionary) -> void:
 	for a in d.get("edges", []):
 		var key := Vector3i(int(a[0]), int(a[1]), int(a[2]))
 		edges[key] = {"type": str(a[3]), "col": int(a[4]), "h": float(a[5]) if a.size() > 5 else WALL_H, "st": int(a[6]) if a.size() > 6 else 0}
-		_make_edge(key)
+	for k in edges.keys():
+		_make_edge(k)
 	var items: Array = d.get("furn", [])
 	for pass_i in 2:
 		for a in items:
