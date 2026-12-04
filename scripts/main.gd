@@ -1,6 +1,7 @@
 extends Node
 
 const Loading = preload("res://scripts/loading.gd")
+const Updater = preload("res://scripts/updater.gd")
 ## Головне меню та перемикання між меню, створенням персонажа й грою.
 
 const Data = preload("res://scripts/data.gd")
@@ -33,6 +34,7 @@ func _ready() -> void:
 		return
 	_show_menu()
 	get_viewport().size_changed.connect(_on_vp)
+	Updater.new().check(self)
 
 
 func _on_vp() -> void:

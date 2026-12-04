@@ -54,6 +54,9 @@ jobs:
       - name: Import project
         run: godot --headless --verbose --import || true
 
+      - name: Set build number
+        run: sed -i "s/const BUILD := 0/const BUILD := ${{ github.run_number }}/" scripts/version.gd
+
       - name: Smoke test
         run: |
           godot --headless --quit-after 2600 -- --smoke 2>&1 | tee smoke.log || true
@@ -76,3 +79,13 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: build/android/tyche-zhyttia-debug.apk
+
+      - name: Publish update release (needs RELEASES_TOKEN secret)
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then echo "RELEASES_TOKEN not set, skipping"; exit 0; fi
+          cd build/android
+          gh release create "b${{ github.run_number }}" tyche-zhyttia-debug.apk -R nikolaidrabinka8-beep/Sims-releases \
+            --title "Збірка ${{ github.run_number }}" --notes "${{ github.event.head_commit.message }}" --latest || echo "release failed"
