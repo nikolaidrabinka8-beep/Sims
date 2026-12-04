@@ -30,6 +30,17 @@ static func windows(W: Node3D, keys: Array) -> void:
 		W.set_edge(k, "window", 0)
 
 
+## Об'єкт на стіні: o — орієнтація (0 вздовж x, 1 вздовж z), line — координата лінії, p — позиція вздовж неї.
+static func obj(W: Node3D, o: int, line: int, p: float, kind: String, st: int) -> void:
+	W.add_obj(o, line, p, kind, st)
+
+
+## Масив [o, line, p, стиль] -> вікна різних стилів.
+static func wins(W: Node3D, list: Array) -> void:
+	for a in list:
+		W.add_obj(int(a[0]), int(a[1]), float(a[2]), "window", int(a[3]))
+
+
 static func finish(W: Node3D) -> void:
 	W.fix_bad_furniture()
 	W.rebuild_floors()
@@ -72,11 +83,14 @@ static func house_cozy(W: Node3D, ox: int, oz: int) -> void:
 		W.set_edge(Vector3i(18 + ox, 1, z + oz), "wall", 1)
 	for x in range(8, 18):
 		W.set_edge(Vector3i(x + ox, 0, 11 + oz), "wall", 1)
-	W.set_edge(Vector3i(11 + ox, 0, 11 + oz), "door", 1)
-	W.set_edge(Vector3i(15 + ox, 0, 11 + oz), "door", 1)
-	W.set_edge(Vector3i(15 + ox, 0, 16 + oz), "door", 0)
-	for k in [Vector3i(10, 0, 6), Vector3i(16, 0, 6), Vector3i(20, 0, 6), Vector3i(10, 0, 16), Vector3i(19, 0, 16), Vector3i(22, 1, 9), Vector3i(22, 1, 13), Vector3i(8, 1, 13)]:
-		W.set_edge(Vector3i(k.x + ox, k.y, k.z + oz), "window", 0)
+	# двері: спальня-вітальня, ванна-вітальня, подвійний вхід з півдня
+	obj(W, 0, 11 + oz, 11.5 + ox, "door", 2)
+	obj(W, 0, 11 + oz, 15.5 + ox, "door", 4)
+	obj(W, 0, 16 + oz, 15.0 + ox, "door", 9)
+	# вікна у довільних місцях стін
+	wins(W, [[0, 6 + oz, 10.5 + ox, 1], [0, 6 + oz, 16.0 + ox, 3], [0, 6 + oz, 20.0 + ox, 2],
+		[0, 16 + oz, 10.5 + ox, 2], [0, 16 + oz, 12.5 + ox, 1], [0, 16 + oz, 19.5 + ox, 1],
+		[1, 22 + ox, 8.5 + oz, 1], [1, 22 + ox, 13.0 + oz, 2], [1, 8 + ox, 8.5 + oz, 1], [1, 8 + ox, 13.5 + oz, 2]])
 	for z in range(6, 16):
 		for x in range(8, 22):
 			var ty := "wood"
@@ -85,14 +99,31 @@ static func house_cozy(W: Node3D, ox: int, oz: int) -> void:
 			elif x >= 18 and z >= 11:
 				ty = "tile"
 			W.set_floor(Vector2i(x + ox, z + oz), ty)
+	# веранда з колонами
+	for z in range(17, 19):
+		for x in range(13, 18):
+			W.set_floor(Vector2i(x + ox, z + oz), "wood")
+	for cx in [13, 18]:
+		if W.can_place("column_p", cx + ox, 18 + oz, 0):
+			W.place("column_p", cx + ox, 18 + oz, 0, Color.WHITE, -1, Vector2(-0.5, -0.5))
 	W.rebuild_floors()
 	var items := [
-		["bed", 8, 6, 0], ["nightstand", 10, 6, 0], ["wardrobe", 12, 6, 0],
-		["toilet", 14, 6, 0], ["sink", 15, 6, 0], ["bath_7", 16, 6, 0], ["bathtub", 17, 6, 0],
-		["tv", 9, 11, 0], ["sofa", 9, 14, 2], ["armchair", 12, 13, 2], ["table", 14, 13, 0],
-		["stove", 21, 12, 3], ["counter", 21, 13, 3], ["fridge", 21, 15, 3],
-		["desk", 19, 7, 0], ["office_chair", 19, 8, 2], ["bookshelf", 21, 6, 3],
-		["lamp", 8, 10, 0], ["plant", 13, 12, 0], ["guitar", 20, 10, 0],
+		# спальня
+		["bed_p_king", 8, 6, 0], ["nightstand_p_1", 10, 6, 0], ["dresser_p_2", 11, 6, 0], ["wardrobe", 13, 6, 0],
+		["rug_p_1", 9, 8, 0], ["lamp_p_ceil_6", 10, 8, 0], ["plant_p_3", 12, 10, 0],
+		# ванна
+		["toilet_p", 14, 6, 0], ["sink_p_bath", 15, 6, 0], ["washer_p", 16, 6, 0], ["bathtub_p", 17, 6, 0],
+		["bin_p_3", 14, 9, 0], ["lamp_p_ceil_2", 15, 8, 0],
+		# вітальня
+		["tv", 9, 11, 0], ["sofa_p_large", 9, 15, 2], ["rug_p_round", 10, 13, 0], ["fireplace_p", 12, 11, 0],
+		["table_p_round_1", 14, 13, 0], ["chair_p_1", 14, 12, 0], ["chair_p_1", 14, 14, 2], ["chair_p_1", 13, 13, 1],
+		["lamp_p_ceil_4", 11, 13, 0], ["lamp_p_floor_2", 8, 14, 0], ["plant_p_4", 8, 11, 0],
+		# кухня
+		["stove_p", 21, 12, 3], ["sink_p_kitchen", 21, 13, 3], ["counter", 21, 14, 3], ["fridge_p", 21, 15, 3],
+		["table_p_round_2", 19, 13, 0], ["chair_p_2", 19, 12, 0], ["chair_p_2", 19, 14, 2], ["lamp_p_ceil_3", 19, 13, 0],
+		# кабінет
+		["desk", 19, 7, 0], ["office_chair", 19, 8, 2], ["shelf_p_large", 21, 7, 3], ["lamp_p_ceil_7", 19, 9, 0],
+		["guitar", 20, 10, 0], ["plant_p_5", 18, 10, 0],
 	]
 	for it in items:
 		put(W, str(it[0]), int(it[1]) + ox, int(it[2]) + oz, int(it[3]))
@@ -107,16 +138,17 @@ static func house_studio(W: Node3D) -> void:
 		W.set_edge(Vector3i(x, 0, 7), "wall", 1)
 	for z in range(3, 7):
 		W.set_edge(Vector3i(8, 1, z), "wall", 1)
-	W.set_edge(Vector3i(5, 0, 7), "door", 1)
-	W.set_edge(Vector3i(10, 0, 12), "door", 0)
-	windows(W, [Vector3i(11, 0, 3), Vector3i(14, 0, 3), Vector3i(17, 1, 7), Vector3i(3, 1, 10)])
+	obj(W, 0, 7, 5.5, "door", 3)
+	obj(W, 0, 12, 10.0, "door", 10)
+	wins(W, [[0, 3, 11.5, 1], [0, 3, 14.5, 3], [1, 17, 7.5, 2], [1, 3, 10.0, 1], [0, 12, 14.5, 2], [0, 12, 5.5, 1]])
 	W.rebuild_floors()
 	var items := [
-		["toilet", 3, 3, 0], ["sink", 4, 3, 0], ["bath_7", 5, 3, 0],
-		["bed", 14, 3, 0], ["nightstand", 12, 3, 0], ["wardrobe", 10, 3, 0],
-		["stove", 16, 8, 3], ["counter", 16, 9, 3], ["fridge", 16, 10, 3],
-		["sofa", 5, 10, 2], ["tv", 5, 8, 0], ["table", 10, 8, 0], ["chair_1", 10, 10, 2],
-		["lamp", 8, 11, 0], ["plant", 9, 4, 0],
+		["toilet_p", 3, 3, 0], ["sink_p_bath", 4, 3, 0], ["bathtub_p", 6, 3, 0], ["lamp_p_ceil_2", 5, 5, 0],
+		["bed_p_single", 14, 3, 0], ["nightstand_p_2", 13, 3, 0], ["dresser_p_1", 10, 3, 0], ["wardrobe", 11, 3, 0],
+		["stove_p", 16, 8, 3], ["sink_p_kitchen", 16, 9, 3], ["fridge_p", 16, 10, 3],
+		["sofa_p_medium", 4, 10, 2], ["tv", 5, 8, 0], ["rug_p_round", 5, 9, 0], ["table_p_round_1", 11, 8, 0],
+		["chair_p_stool", 11, 7, 0], ["chair_p_stool", 11, 9, 2], ["lamp_p_ceil_5", 11, 6, 0], ["lamp_p_ceil_6", 6, 9, 0],
+		["lamp_p_floor_1", 8, 11, 0], ["plant_p_4", 9, 4, 0], ["plant_p_cactus", 12, 11, 0],
 	]
 	for it in items:
 		put(W, str(it[0]), int(it[1]), int(it[2]), int(it[3]))
@@ -178,13 +210,15 @@ static func shop(W: Node3D) -> void:
 	var gh: int = W.GH
 	shell(W, 3, 3, gw - 3, gh - 4, "tile")
 	var dx := gw / 2
-	W.set_edge(Vector3i(dx, 0, gh - 4), "door", 0)
+	obj(W, 0, gh - 4, float(dx), "door", 9)
 	var wk: Array = []
 	for x in range(6, gw - 5, 5):
-		wk.append(Vector3i(x, 0, 3))
-	wk.append(Vector3i(3, 1, 10))
-	wk.append(Vector3i(gw - 3, 1, 10))
-	windows(W, wk)
+		wk.append([0, 3, float(x) + 0.5, 2])
+	for x in range(8, gw - 6, 6):
+		wk.append([0, gh - 4, float(x), 2 if x % 12 == 0 else 1])
+	wk.append([1, 3, 10.5, 1])
+	wk.append([1, gw - 3, 10.5, 1])
+	wins(W, wk)
 	W.rebuild_floors()
 	# холодильники й продукти вздовж задньої стіни
 	var x := 5
@@ -212,11 +246,13 @@ static func gym(W: Node3D) -> void:
 	var gw: int = W.GW
 	var gh: int = W.GH
 	shell(W, 3, 3, gw - 3, gh - 4, "wood")
-	W.set_edge(Vector3i(gw / 2, 0, gh - 4), "door", 0)
+	obj(W, 0, gh - 4, float(gw / 2), "door", 9)
 	var wk: Array = []
-	for x in range(6, gw - 5, 5):
-		wk.append(Vector3i(x, 0, 3))
-	windows(W, wk)
+	for x in range(6, gw - 12, 4):
+		wk.append([0, 3, float(x) + 0.5, 2])
+	for x in range(8, gw - 6, 6):
+		wk.append([0, gh - 4, float(x), 1])
+	wins(W, wk)
 	# роздягальня з душем
 	for x in range(gw - 9, gw - 3):
 		W.set_edge(Vector3i(x, 0, 9), "wall", 1)
@@ -224,7 +260,7 @@ static func gym(W: Node3D) -> void:
 		W.set_edge(Vector3i(gw - 9, 1, z), "wall", 1)
 		for x in range(gw - 9, gw - 3):
 			W.set_floor(Vector2i(x, z), "tile")
-	W.set_edge(Vector3i(gw - 6, 0, 9), "door", 1)
+	obj(W, 0, 9, float(gw - 6) + 0.5, "door", 3)
 	W.rebuild_floors()
 	put(W, "bath_7", gw - 8, 3, 0)
 	put(W, "bath_7", gw - 6, 3, 0)
@@ -244,13 +280,15 @@ static func cafe(W: Node3D) -> void:
 	var gw: int = W.GW
 	var gh: int = W.GH
 	shell(W, 3, 3, gw - 3, gh - 3, "wood")
-	W.set_edge(Vector3i(gw / 2, 0, gh - 3), "door", 0)
+	obj(W, 0, gh - 3, float(gw / 2), "door", 10)
 	var wk: Array = []
 	for x in range(6, gw - 5, 5):
-		wk.append(Vector3i(x, 0, 3))
-	wk.append(Vector3i(3, 1, 9))
-	wk.append(Vector3i(gw - 3, 1, 9))
-	windows(W, wk)
+		wk.append([0, 3, float(x) + 0.5, 2])
+	for x in range(8, gw - 6, 5):
+		wk.append([0, gh - 3, float(x), 1])
+	wk.append([1, 3, 9.5, 1])
+	wk.append([1, gw - 3, 9.5, 1])
+	wins(W, wk)
 	W.rebuild_floors()
 	put(W, "counter", 5, 4, 0)
 	put(W, "counter", 7, 4, 0)

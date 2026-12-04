@@ -366,7 +366,7 @@ func _process(dt: float) -> void:
 		var hv: Vector3i = game.edge_hover
 		game._build_release(wp, true)
 		var etype := ""
-		var o1 := game.world.obj_at(0, 16, 12.5)
+		var o1: Vector3i = game.world.obj_at(0, 16, 12.5)
 		if o1.x >= 0:
 			etype = str(game.world.wobj[o1]["kind"])
 		print("SMOKE edge_pick hover=%s type=%s" % [str(hv), etype])
@@ -375,7 +375,7 @@ func _process(dt: float) -> void:
 		game._build_press(wp2)
 		game._build_release(wp2, true)
 		var et2 := ""
-		var o2 := game.world.obj_at(1, 22, 11.5)
+		var o2: Vector3i = game.world.obj_at(1, 22, 11.5)
 		if o2.x >= 0:
 			et2 = str(game.world.wobj[o2]["kind"])
 		print("SMOKE edge_pick2 type=%s" % et2)
