@@ -80,12 +80,11 @@ jobs:
         with:
           files: build/android/tyche-zhyttia-debug.apk
 
-      - name: Publish update release (needs RELEASES_TOKEN secret)
+      - name: Publish update release
         if: github.ref == 'refs/heads/main'
         env:
-          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if [ -z "$GH_TOKEN" ]; then echo "RELEASES_TOKEN not set, skipping"; exit 0; fi
           cd build/android
-          gh release create "b${{ github.run_number }}" tyche-zhyttia-debug.apk -R nikolaidrabinka8-beep/Sims-releases \
+          gh release create "b${{ github.run_number }}" tyche-zhyttia-debug.apk -R "${{ github.repository }}" \
             --title "Збірка ${{ github.run_number }}" --notes "${{ github.event.head_commit.message }}" --latest || echo "release failed"
