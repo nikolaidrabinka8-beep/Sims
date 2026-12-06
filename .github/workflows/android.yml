@@ -28,9 +28,7 @@ jobs:
 
       - name: Setup Android signing and editor settings
         run: |
-          keytool -keyalg RSA -genkeypair -alias androiddebugkey -keypass android \
-            -keystore "$GITHUB_WORKSPACE/debug.keystore" -storepass android \
-            -dname "CN=Android Debug,O=Android,C=US" -validity 9999 -deststoretype pkcs12
+          # постійний ключ підпису з репозиторію: нові збірки ставляться поверх старих без видалення
           mkdir -p ~/.config/godot
           godot --headless --editor --quit || true
           SETTINGS=$(ls ~/.config/godot/editor_settings-*.tres 2>/dev/null | head -n 1 || true)
@@ -68,6 +66,9 @@ jobs:
           godot --headless --verbose --export-debug "Android" build/android/tyche-zhyttia-debug.apk
           ls -la build/android
 
+      - name: Export game pack (OTA)
+        run: godot --headless --export-pack "Android" build/android/game.pck
+
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
@@ -78,7 +79,9 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
-          files: build/android/tyche-zhyttia-debug.apk
+          files: |
+            build/android/tyche-zhyttia-debug.apk
+            build/android/game.pck
 
       - name: Publish update release
         if: github.ref == 'refs/heads/main'
@@ -86,7 +89,9 @@ jobs:
         with:
           tag_name: b${{ github.run_number }}
           name: Збірка ${{ github.run_number }}
-          body: Автоматична збірка ${{ github.run_number }}
+          body: ${{ contains(github.event.head_commit.message, '[apk]') && 'apk' || 'ota' }}
           make_latest: true
           target_commitish: ${{ github.sha }}
-          files: build/android/tyche-zhyttia-debug.apk
+          files: |
+            build/android/tyche-zhyttia-debug.apk
+            build/android/game.pck

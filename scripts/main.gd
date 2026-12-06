@@ -35,6 +35,7 @@ func _ready() -> void:
 	_show_menu()
 	get_viewport().size_changed.connect(_on_vp)
 	Updater.new().check(self)
+	get_tree().create_timer(6.0).timeout.connect(func() -> void: DirAccess.remove_absolute("user://booting"))
 
 
 func _on_vp() -> void:
