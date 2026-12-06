@@ -189,12 +189,12 @@ func _build() -> void:
 		vp.add_child(floor_mi)
 	# стрілки обертання
 	var la := _round("<", 56, Color("f4f9ff"), Color("ffffff"), 26)
-	la.position = Vector2(400, 610)
+	la.position = Vector2(400, 584)
 	la.button_down.connect(func() -> void: drag_dir = -1.0)
 	la.button_up.connect(func() -> void: drag_dir = 0.0)
 	root.add_child(la)
 	var ra := _round(">", 56, Color("f4f9ff"), Color("ffffff"), 26)
-	ra.position = Vector2(724, 610)
+	ra.position = Vector2(724, 584)
 	ra.button_down.connect(func() -> void: drag_dir = 1.0)
 	ra.button_up.connect(func() -> void: drag_dir = 0.0)
 	root.add_child(ra)
@@ -220,14 +220,14 @@ func _build() -> void:
 	bc.add_child(bt)
 	var bi := 0
 	for bd in Data.BODY_SLIDERS:
-		_body_vslider(bc, str(bd[0]), str(bd[1]), Vector2(float(bi % 4) * 76.0, 30.0 + float(bi / 4) * 230.0))
+		_body_vslider(bc, str(bd[0]), str(bd[1]), Vector2(float(bi % 4) * 76.0, 30.0 + float(bi / 4) * 215.0))
 		bi += 1
 	var rbb := _round("Скинути", 64, Color("f4f9ff"), Color("ffffff"), 13)
-	rbb.position = Vector2(16 + 4.0 * 76.0 - 68.0, 150 + 30.0 + 230.0 + 190.0)
+	rbb.position = Vector2(470, 648)
 	rbb.pressed.connect(_reset_body)
 	root.add_child(rbb)
 	var rbd2 := _icon_btn("dice2", "Випадк.", 64, false)
-	rbd2.position = rbb.position - Vector2(76, 0)
+	rbd2.position = Vector2(398, 648)
 	rbd2.pressed.connect(_random_body)
 	root.add_child(rbd2)
 	# колесо категорій
