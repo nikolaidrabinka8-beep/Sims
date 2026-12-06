@@ -1,4 +1,6 @@
 extends Node
+
+const Lots = preload("res://scripts/lots.gd")
 ## Димовий тест для CI: запускає гру без UI, виконує дії, виходить.
 
 const Data = preload("res://scripts/data.gd")
@@ -401,6 +403,10 @@ func _process(dt: float) -> void:
 		print("SMOKE hospital in=%s furn=%d patients=%d cured=%d earned=%d served=%d" % [str(in_hosp), furn_n, pts.size(), cured, game.money - money0, int(ms.career["hshift"]["served"]) if ms.career.has("hshift") else -1])
 		game._end_hospital_shift(ms, false)
 		ms.career = med_old
+		for lid in ["R1", "R2", "R3", "C2", "C3", "C4", "C5"]:
+			Lots.failed.clear()
+			game._enter_lot(lid)
+			print("SMOKE lotcheck %s furn=%d floors=%d failed=%s" % [lid, game.world.furn.size(), game.world.floors.size(), str(Lots.failed)])
 		game.go_to_lot("R1")
 		game.set_mode("build")
 		game.tool = "door"

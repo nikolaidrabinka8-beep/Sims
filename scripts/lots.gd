@@ -4,12 +4,17 @@ extends RefCounted
 const Catalog = preload("res://scripts/catalog.gd")
 
 
+static var failed: Array = []
+
+
 static func put(W: Node3D, id: String, x: int, z: int, rot: int) -> bool:
 	if not Catalog.ITEMS.has(id):
+		failed.append("%s?" % id)
 		return false
 	if W.can_place(id, x, z, rot):
 		W.place(id, x, z, rot, Color.WHITE)
 		return true
+	failed.append("%s@%d,%d" % [id, x, z])
 	return false
 
 
