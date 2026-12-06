@@ -377,6 +377,7 @@ func _process(dt: float) -> void:
 		game.minutes = floorf(game.minutes / 10080.0) * 10080.0 + 600.0
 		game.go_work(ms)
 		var in_hosp: bool = game.cur_lot == "C5" and ms.career.has("hshift")
+		print("SMOKE hospital dbg lot=%s wd=%d stage=%s away=%s lastday=%s" % [game.cur_lot, game.weekday(), ms.stage(), str(ms.away), str(ms.career.get("last_day", -1))])
 		var furn_n: int = game.world.furn.size()
 		for hi in 4:
 			game._spawn_patient(ms)

@@ -606,6 +606,9 @@ func add_xp(s: String, amt: float) -> void:
 		mult *= 1.3
 	if str(info.get("asp", "")) != "" and Data.ASPIRATIONS.get(str(info["asp"]), {}).get("skill", "") == s:
 		mult *= 1.15
+	if not skill_xp.has(s):
+		skill_xp[s] = 0.0
+		skill_lvl[s] = 0
 	skill_xp[s] = float(skill_xp[s]) + amt * mult
 	var lv: int = int(skill_lvl[s])
 	while lv < 10 and float(skill_xp[s]) >= Data.xp_needed(lv):
