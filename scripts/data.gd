@@ -52,6 +52,9 @@ const CAREERS := {
 	"charisma": {"name": "Бізнес", "skill": "charisma", "mode": "away", "start": 10, "hours": 8, "levels": [
 		{"t": "Продавець", "pay": 85, "req": 0}, {"t": "Менеджер", "pay": 140, "req": 2}, {"t": "Ведучий", "pay": 220, "req": 4},
 		{"t": "Директор", "pay": 340, "req": 6}, {"t": "Мер міста", "pay": 520, "req": 8}]},
+	"medicine": {"name": "Медицина", "skill": "medicine", "mode": "hospital", "start": 8, "hours": 8, "levels": [
+		{"t": "Санітар", "pay": 110, "req": 0}, {"t": "Медбрат", "pay": 170, "req": 2}, {"t": "Лікар", "pay": 260, "req": 4},
+		{"t": "Хірург", "pay": 390, "req": 6}, {"t": "Головний лікар", "pay": 580, "req": 8}]},
 	"creativity": {"name": "Мистецтво", "skill": "creativity", "mode": "home", "start": 10, "hours": 6, "levels": [
 		{"t": "Вуличний музикант", "pay": 80, "req": 0}, {"t": "Художник", "pay": 130, "req": 2}, {"t": "Дизайнер", "pay": 210, "req": 4},
 		{"t": "Режисер", "pay": 330, "req": 6}, {"t": "Зірка", "pay": 500, "req": 8}]},
