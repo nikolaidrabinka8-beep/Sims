@@ -20,6 +20,7 @@ var port_sig := ""
 var status_label: Label
 var build_bar: VBoxContainer
 var build_panel: Control
+var bottom_layer: VBoxContainer
 var btn_cols: Dictionary = {}
 const MODE_COL := {"live": "35c759", "build": "ff9f43", "buy": "ff5fa2"}
 const MODE_ICON := {"live": "house", "build": "hammer", "buy": "bag"}
@@ -65,7 +66,7 @@ var cost_label: Label
 var cancel_btn: Button
 
 const UI := 0.8
-const TOOLS := [["hand", "Камера"], ["room", "Кімната"], ["wall", "Стіна"], ["floor", "Підлога"], ["roof", "Дах"], ["plat", "Підвищення"], ["wallh", "Висота стін"], ["door", "Двері"], ["window", "Вікно"], ["arch", "Арка"], ["column", "Колона"], ["paint", "Фарба"], ["erase", "Стерти"]]
+const TOOLS := [["hand", "Камера"], ["room", "Кімната"], ["wall", "Стіна"], ["floor", "Підлога"], ["roof", "Дах"], ["plat", "Підвищ."], ["wallh", "Висота"], ["door", "Двері"], ["window", "Вікно"], ["arch", "Арка"], ["column", "Колона"], ["paint", "Фарба"], ["erase", "Стерти"]]
 
 
 # ============================================================ ХЕЛПЕРИ
@@ -453,6 +454,7 @@ func build_ui() -> void:
 		speed_btns.append(sb)
 	# ---- нижній шар
 	var bc := VBoxContainer.new()
+	bottom_layer = bc
 	bc.set_anchors_preset(Control.PRESET_FULL_RECT)
 	bc.offset_bottom = -10
 	bc.offset_left = 12
@@ -476,7 +478,7 @@ func build_ui() -> void:
 	build_bar.add_child(opts_row)
 	cost_label = _label(build_bar, "", 18)
 	cost_label.add_theme_color_override("font_color", Color("27415f"))
-	cost_label.add_theme_constant_override("outline_size", 6)
+	cost_label.add_theme_constant_override("outline_size", 0)
 	cost_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	tools_row = HBoxContainer.new()
 	tools_row.add_theme_constant_override("separation", 6)
@@ -780,6 +782,7 @@ func on_mode(m: String) -> void:
 		var fillc: Color = bc if on else bc.lerp(Color("c9d3e3"), 0.5)
 		_style_btn(mode_btns[k], fillc, Color.WHITE if on else bc.darkened(0.15), 4 if on else 2, 16)
 	build_panel.visible = m == "build"
+	bottom_layer.offset_bottom = -76 if m == "build" else -10
 	buy_bar.visible = m == "buy"
 	live_left.visible = m == "live"
 	live_right.visible = m == "live"
@@ -878,7 +881,7 @@ func on_tool() -> void:
 
 func _tool_btn(parent: Node, kind: String, text: String, on: bool, cb: Callable, disabled: bool) -> void:
 	var b := Button.new()
-	b.custom_minimum_size = Vector2(60, 54)
+	b.custom_minimum_size = Vector2(62, 54)
 	b.focus_mode = Control.FOCUS_NONE
 	b.pressed.connect(cb)
 	b.disabled = disabled
@@ -897,9 +900,10 @@ func _tool_btn(parent: Node, kind: String, text: String, on: bool, cb: Callable,
 	cc.add_child(Icon.make(kind, 28.0, tc, Color.WHITE, true))
 	var l := Label.new()
 	l.text = text
-	l.add_theme_font_size_override("font_size", 12)
+	l.add_theme_font_size_override("font_size", 11)
 	l.add_theme_color_override("font_color", Color("27415f"))
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.clip_text = true
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(l)
 	if disabled:
