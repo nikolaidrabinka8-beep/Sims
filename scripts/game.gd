@@ -1278,8 +1278,11 @@ func _tap(p: Vector2) -> void:
 				best = s
 	if best != null:
 		hud.close_menus()
-		if sims.has(best) and best == cur_sim():
-			hud.show_sim_info()
+		if sims.has(best):
+			if best == cur_sim():
+				hud.show_sim_info()
+			else:
+				select_sim(sims.find(best))
 		else:
 			hud.show_social_menu(best)
 		return

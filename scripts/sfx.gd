@@ -28,14 +28,54 @@ func _ready() -> void:
 	streams["step_tile"] = _make(_noise(0.07, 0.4, 7.0, 0.9))
 	streams["step_stone"] = _make(_noise(0.08, 0.4, 6.0, 0.5))
 	streams["step_grass"] = _make(_noise(0.12, 0.3, 3.0, 0.12))
+	# готові звуки Kenney (CC0) замінюють синтезовані, якщо файли є
+	_load("click", ["click_003.wav"], -6.0)
+	_load("pickup", ["pluck_001.wav"], -5.0)
+	_load("cash", ["confirmation_001.wav"], -5.0)
+	_load("done", ["confirmation_004.wav"], -6.0)
+	_load("error", ["error_004.wav"], -6.0)
+	_load("place", ["drop_002.wav"], -4.0)
+	_load("scrub", ["scratch_003.wav"], -10.0)
+	_load("paint", ["impact_soft_medium_001.ogg"], -8.0)
+	_load("hit", ["impact_punch_medium_002.ogg"], -4.0)
+	_load("step_wood", ["footstep_wood_000.ogg", "footstep_wood_001.ogg", "footstep_wood_002.ogg"], -14.0)
+	_load("step_tile", ["footstep_concrete_000.ogg", "footstep_concrete_001.ogg"], -14.0)
+	_load("step_stone", ["footstep_concrete_000.ogg", "footstep_concrete_001.ogg"], -13.0)
+	_load("step_grass", ["footstep_grass_000.ogg", "footstep_grass_001.ogg"], -13.0)
+
+
+var variants := {}
+var vols := {}
+
+
+func _load(n: String, files: Array, db: float) -> void:
+	var list: Array = []
+	for f in files:
+		var path := "res://assets/audio/%s" % str(f)
+		if ResourceLoader.exists(path):
+			var st: Variant = load(path)
+			if st != null:
+				list.append(st)
+	if not list.is_empty():
+		variants[n] = list
+		vols[n] = db
 
 
 func play(n: String, pitch := 1.0) -> void:
+	var p: AudioStreamPlayer = players[next_player]
+	if variants.has(n):
+		var list: Array = variants[n]
+		next_player = (next_player + 1) % players.size()
+		p.stream = list[randi() % list.size()]
+		p.volume_db = float(vols[n])
+		p.pitch_scale = pitch * (randf_range(0.94, 1.06) if n.begins_with("step") else 1.0)
+		p.play()
+		return
 	if not streams.has(n):
 		return
-	var p: AudioStreamPlayer = players[next_player]
 	next_player = (next_player + 1) % players.size()
 	p.stream = streams[n]
+	p.volume_db = 0.0
 	p.pitch_scale = pitch
 	p.play()
 
