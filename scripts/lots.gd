@@ -68,6 +68,8 @@ static func build(W: Node3D, lot: Dictionary) -> void:
 			gym(W)
 		"cafe":
 			cafe(W)
+		"hospital":
+			hospital(W)
 	finish(W)
 
 
@@ -307,3 +309,52 @@ static func cafe(W: Node3D) -> void:
 	put(W, "plant3", gw - 5, gh - 5, 0)
 	put(W, "music_5", gw - 5, 12, 0)
 	put(W, "picture_1", 18, 3, 0)
+
+
+## Точки лікарні для пацієнтів: очікування, кабінети, палата.
+static func hospital_spots() -> Dictionary:
+	return {
+		"wait": [Vector2i(6, 23), Vector2i(8, 23), Vector2i(29, 23), Vector2i(31, 23), Vector2i(13, 22), Vector2i(25, 22)],
+		"exam": [Vector2i(7, 6), Vector2i(18, 6)],
+		"ward": [Vector2i(27, 6), Vector2i(30, 6), Vector2i(33, 6), Vector2i(36, 6)],
+	}
+
+
+static func hospital(W: Node3D) -> void:
+	var gw: int = W.GW
+	var gh: int = W.GH
+	shell(W, 3, 3, gw - 3, gh - 4, "tile")
+	# перегородка між кабінетами/палатою і холом
+	for x in range(3, gw - 3):
+		W.set_edge(Vector3i(x, 0, 11), "wall", 0)
+	for z in range(3, 11):
+		W.set_edge(Vector3i(14, 1, z), "wall", 0)
+		W.set_edge(Vector3i(25, 1, z), "wall", 0)
+	obj(W, 0, 11, 8.5, "door", 3)
+	obj(W, 0, 11, 19.5, "door", 3)
+	obj(W, 0, 11, 31.0, "door", 9)
+	obj(W, 0, gh - 4, 20.0, "door", 9)
+	wins(W, [[0, 3, 6.5, 1], [0, 3, 19.5, 1], [0, 3, 30.0, 2], [0, 3, 34.5, 1],
+		[0, gh - 4, 12.0, 2], [0, gh - 4, 28.0, 2], [0, gh - 4, 6.0, 1], [0, gh - 4, 34.0, 1],
+		[1, 3, 18.0, 2], [1, gw - 3, 18.0, 2], [1, 3, 22.0, 1], [1, gw - 3, 22.0, 1]])
+	W.rebuild_floors()
+	var items := [
+		# кабінет 1
+		["bed_p_single", 5, 3, 0], ["nightstand_p_1", 7, 3, 0], ["shelf_p_large", 10, 3, 0], ["sink_p_bath", 12, 3, 0],
+		["desk", 9, 10, 2], ["office_chair", 9, 9, 0], ["lamp_p_ceil_4", 8, 6, 0], ["plant_p_3", 4, 9, 0],
+		# кабінет 2
+		["bed_p_single", 16, 3, 0], ["nightstand_p_1", 18, 3, 0], ["shelf_p_large", 21, 3, 0], ["sink_p_bath", 23, 3, 0],
+		["desk", 20, 10, 2], ["office_chair", 20, 9, 0], ["lamp_p_ceil_4", 19, 6, 0], ["plant_p_3", 15, 9, 0],
+		# палата
+		["bed_p_single", 26, 3, 0], ["bed_p_single", 29, 3, 0], ["bed_p_single", 32, 3, 0], ["bed_p_single", 35, 3, 0],
+		["nightstand_p_2", 27, 3, 0], ["nightstand_p_2", 30, 3, 0], ["nightstand_p_2", 33, 3, 0],
+		["lamp_p_ceil_6", 28, 8, 0], ["lamp_p_ceil_6", 34, 8, 0], ["plant_p_4", 26, 9, 0],
+		# хол: реєстратура й очікування
+		["table_p_large", 18, 17, 0], ["office_chair", 18, 16, 0], ["lamp_p_ceil_6", 20, 14, 0],
+		["sofa_p_large", 5, 25, 2], ["sofa_p_large", 9, 25, 2], ["sofa_p_large", 28, 25, 2], ["sofa_p_large", 32, 25, 2],
+		["plant_p_4", 4, 12, 0], ["plant_p_4", 35, 12, 0], ["fridge_p", 35, 17, 3], ["washer_p", 35, 19, 3],
+		["lamp_p_ceil_5", 12, 20, 0], ["lamp_p_ceil_5", 27, 20, 0], ["lamp_p_ceil_6", 20, 22, 0],
+		["bin_p_2", 14, 24, 0], ["bin_p_2", 26, 24, 0], ["toilet_p", 4, 17, 1], ["sink_p_bath", 4, 19, 1],
+	]
+	for it in items:
+		put(W, str(it[0]), int(it[1]), int(it[2]), int(it[3]))

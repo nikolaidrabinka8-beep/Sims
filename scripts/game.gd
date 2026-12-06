@@ -581,6 +581,8 @@ func _process(dt: float) -> void:
 				s.preg_min -= dm
 				if s.preg_min <= 0.0:
 					_birth(s)
+			if s.career.has("hshift"):
+				_hosp_tick(s, dm)
 			if s.career.has("shift"):
 				s.career["shift"]["left"] = float(s.career["shift"]["left"]) - dm
 				if float(s.career["shift"]["left"]) <= 0.0:
@@ -853,6 +855,9 @@ func go_to_lot(id: String) -> bool:
 		toast("Куплено ділянку «%s» за §%d" % [str(l["name"]), pr])
 	if placing != "":
 		cancel_place()
+	for hs in sims:
+		if hs.career.has("hshift") and id != HOSP_ID:
+			_end_hospital_shift(hs, true)
 	if Town.is_home(Town.lot(cur_lot)):
 		lots_saved[cur_lot] = world.to_dict()
 	for v in visitors:
@@ -2159,6 +2164,9 @@ func on_action_done(s: Sim, a: Dictionary) -> void:
 	if kind == "act":
 		var id: String = a["id"]
 		var ad: Dictionary = Data.ACTIONS[id]
+		if id == "exam" or id == "treat":
+			_hosp_done(s, id, a)
+			return
 		_hobby_done(s, id)
 		if id in ["cook", "cook_recipe", "snack"]:
 			_start_meal(s, id)
@@ -2554,13 +2562,231 @@ func _work_schedule(s: Sim, hh: int) -> void:
 		return
 	if s.is_npc or s.away or s.stage() != "adult" or str(s.career["id"]) == "" or weekday() >= 5:
 		return
-	if int(s.career.get("last_day", -1)) == day() or s.career.has("shift"):
+	if int(s.career.get("last_day", -1)) == day() or s.career.has("shift") or s.career.has("hshift"):
 		return
 	var st := career_start(s)
 	if hh == st:
 		toast("🕘 %s: час на роботу (%s)" % [str(s.info["name"]), str(Data.CAREERS[str(s.career["id"])]["name"])])
-	elif hh > st and hh < st + int(career_hours(s)) - 1:
+	elif hh > st and hh < st + int(career_hours(s)) - 1 and career_mode(s) != "hospital":
 		go_work(s)
+
+
+# ============================================================ ЛІКАРНЯ
+
+const HOSP_ID := "C5"
+var hosp_next := 0.0
+
+
+func patients() -> Array:
+	var out: Array = []
+	for v in visitors:
+		if is_instance_valid(v) and not (v as Sim).patient.is_empty() and str((v as Sim).patient["state"]) != "done":
+			out.append(v)
+	return out
+
+
+func hosp_medic() -> Sim:
+	for s in sims:
+		if s.career.has("hshift"):
+			return s
+	return null
+
+
+func _start_hospital_shift(s: Sim) -> void:
+	if cur_lot != HOSP_ID:
+		if not go_to_lot(HOSP_ID):
+			return
+	var total := career_hours(s) * 60.0
+	s.career["hshift"] = {"left": total, "total": total, "served": 0, "missed": 0}
+	s.career["go_day"] = day()
+	hosp_next = 15.0
+	toast("%s: зміна в лікарні розпочата. Приймайте пацієнтів із панелі зліва" % str(s.info["name"]))
+
+
+func _hosp_tick(s: Sim, dm: float) -> void:
+	var hs: Dictionary = s.career["hshift"]
+	hs["left"] = float(hs["left"]) - dm
+	if float(hs["left"]) <= 0.0:
+		_end_hospital_shift(s, false)
+		return
+	if cur_lot != HOSP_ID:
+		return
+	hosp_next -= dm
+	var ps := patients()
+	if hosp_next <= 0.0:
+		if ps.size() < 4 and float(hs["left"]) > 60.0:
+			_spawn_patient(s)
+			hosp_next = randf_range(25.0, 55.0)
+		else:
+			hosp_next = 10.0
+	for p in ps:
+		var pd: Dictionary = (p as Sim).patient
+		pd["patience"] = float(pd["patience"]) - dm
+		if float(pd["patience"]) <= 0.0:
+			_patient_leaves(p, s, false)
+
+
+func _spawn_patient(medic: Sim) -> void:
+	var male := randf() < 0.5
+	var names: Array = Data.NAMES_M if male else Data.NAMES_F
+	var info := {"name": str(names[randi() % names.size()]), "gender": "m" if male else "f", "skin": randi() % Data.SKIN_TONES.size(),
+		"hair": randi() % Data.HAIR_COLORS.size(), "style": randi() % 3, "beard": randi() % 3 if male else 0, "shirt": randi() % Data.SHIRT_COLORS.size(),
+		"pants": randi() % Data.PANTS_COLORS.size(), "head": 0, "traits": [], "asp": ""}
+	var pool: Array = []
+	for i in Data.DIAGS.size():
+		if int((Data.DIAGS[i] as Dictionary)["lvl"]) <= int(medic.career["level"]):
+			pool.append(i)
+	var di: int = pool[randi() % pool.size()]
+	var v := Sim.new()
+	world.unit_root(0).add_child(v)
+	v.ctx = self
+	v.setup(info, true)
+	v.place_at(Vector2i(world.GW / 2, world.GH))
+	v.position = Vector3(float(world.GW) / 2.0, 0, float(world.GH) + 3.0)
+	var sev := int((Data.DIAGS[di] as Dictionary)["sev"])
+	v.patient = {"diag": di, "state": "wait", "known": false, "patience": 260.0 - 40.0 * float(sev), "spot": Vector2i(-1, -1)}
+	visitors.append(v)
+	var gate := entrance_tile()
+	v.path = [Vector3(float(gate.x) + 0.5, 0, float(gate.y) + 0.5)]
+	var spot := _free_spot("wait")
+	if spot.x >= 0:
+		v.patient["spot"] = spot
+		v.enqueue({"kind": "go", "tile": spot})
+	toast("🏥 Новий пацієнт: %s — %s" % [str(info["name"]), str((Data.DIAGS[di] as Dictionary)["complaint"])])
+
+
+func _free_spot(kind: String) -> Vector2i:
+	var all: Array = Lots.hospital_spots()[kind]
+	var used: Array = []
+	for p in patients():
+		used.append((p as Sim).patient["spot"])
+	for t in all:
+		if not used.has(t):
+			world.push_level(0)
+			var ft := world.nearest_free(t as Vector2i)
+			world.pop_level()
+			return ft if kind == "wait" else (t as Vector2i)
+	return Vector2i(-1, -1)
+
+
+func hosp_btn(p: Sim) -> String:
+	var pd: Dictionary = p.patient
+	var dg: Dictionary = Data.DIAGS[int(pd["diag"])]
+	match str(pd["state"]):
+		"wait":
+			return "У кабінет"
+		"room":
+			return "Оглянути"
+		"diag":
+			return "У палату" if int(dg["sev"]) >= 2 else str(dg["treat"])
+		"ward":
+			return str(dg["treat"])
+	return ""
+
+
+func hosp_step(p: Sim) -> void:
+	var m := hosp_medic()
+	if m == null or p == null or not is_instance_valid(p) or p.patient.is_empty():
+		return
+	if m.away:
+		return
+	var pd: Dictionary = p.patient
+	var dg: Dictionary = Data.DIAGS[int(pd["diag"])]
+	match str(pd["state"]):
+		"wait":
+			var spot := _free_spot("exam")
+			if spot.x < 0:
+				toast("Усі кабінети зайняті")
+				return
+			pd["spot"] = spot
+			pd["state"] = "room"
+			p.cancel_all()
+			p.enqueue({"kind": "go", "tile": spot})
+		"room":
+			_medic_to(m, p)
+			m.enqueue({"kind": "act", "id": "exam", "left": maxf(10.0, 26.0 - 2.0 * float(m.level("medicine"))), "patient": p})
+		"diag":
+			if int(dg["sev"]) >= 2:
+				var ws := _free_spot("ward")
+				if ws.x < 0:
+					toast("Усі ліжка в палаті зайняті")
+					return
+				pd["spot"] = ws
+				pd["state"] = "ward"
+				p.cancel_all()
+				p.enqueue({"kind": "go", "tile": ws})
+			else:
+				_medic_to(m, p)
+				m.enqueue({"kind": "act", "id": "treat", "left": float(dg["min"]), "patient": p})
+		"ward":
+			_medic_to(m, p)
+			m.enqueue({"kind": "act", "id": "treat", "left": float(dg["min"]), "patient": p})
+
+
+func _medic_to(m: Sim, p: Sim) -> void:
+	m.cancel_all()
+	var t: Vector2i = p.patient["spot"]
+	world.push_level(0)
+	var q := world.nearest_free(t + Vector2i(1, 0))
+	world.pop_level()
+	m.enqueue({"kind": "go", "tile": q})
+
+
+func _hosp_done(s: Sim, id: String, a: Dictionary) -> void:
+	var p: Variant = a.get("patient")
+	if p == null or not is_instance_valid(p) or (p as Sim).patient.is_empty() or not s.career.has("hshift"):
+		return
+	var pd: Dictionary = (p as Sim).patient
+	var dg: Dictionary = Data.DIAGS[int(pd["diag"])]
+	if id == "exam":
+		pd["known"] = true
+		pd["state"] = "diag"
+		toast("Діагноз (%s): %s. Лікування: %s" % [str(info_name(p)), str(dg["name"]), str(dg["treat"])])
+		return
+	var chance := clampf(0.74 + 0.04 * float(s.level("medicine")) - 0.08 * float(int(dg["sev"]) - 1), 0.35, 0.96)
+	if randf() > chance:
+		pd["patience"] = float(pd["patience"]) - 20.0
+		toast("Лікування не допомогло — спробуйте ще раз")
+		return
+	var pay := int(round(float(dg["pay"]) * (1.0 + 0.05 * float(s.level("medicine")))))
+	money += pay
+	var hs: Dictionary = s.career["hshift"]
+	hs["served"] = int(hs["served"]) + 1
+	pd["state"] = "done"
+	(p as Sim).cancel_all()
+	(p as Sim).enqueue({"kind": "leave"})
+	toast("✅ %s вилікуваний(а): +§%d" % [str(info_name(p)), pay])
+	if sfx != null:
+		sfx.play("cash")
+
+
+func info_name(p: Variant) -> String:
+	return str((p as Sim).info["name"])
+
+
+func _patient_leaves(p: Sim, medic: Sim, silent: bool) -> void:
+	if p.patient.is_empty() or str(p.patient["state"]) == "done":
+		return
+	p.patient["state"] = "done"
+	p.cancel_all()
+	p.enqueue({"kind": "leave"})
+	if not silent and medic != null and medic.career.has("hshift"):
+		medic.career["hshift"]["missed"] = int(medic.career["hshift"]["missed"]) + 1
+		toast("%s не дочекався(лась) допомоги й пішов(ла)" % info_name(p))
+
+
+func _end_hospital_shift(s: Sim, aborted: bool) -> void:
+	var hs: Dictionary = s.career["hshift"]
+	s.career.erase("hshift")
+	for p in patients():
+		_patient_leaves(p, s, true)
+	if aborted:
+		s.career["perf"] = maxf(0.0, float(s.career["perf"]) - 5.0)
+		toast("%s залишив(ла) зміну в лікарні раніше" % str(s.info["name"]))
+		return
+	var served := int(hs["served"])
+	var mult := 0.4 + 0.3 * float(mini(2, served)) - 0.1 * float(int(hs["missed"]))
+	_shift_result(s, mini(3, served), maxf(0.2, mult), "завершив(ла) зміну в лікарні (пацієнтів: %d)" % served)
 
 
 func go_work(s: Sim) -> void:
@@ -2572,11 +2798,14 @@ func go_work(s: Sim) -> void:
 	if weekday() >= 5:
 		toast("Сьогодні вихідний")
 		return
-	if int(s.career.get("last_day", -1)) == day() or s.career.has("shift"):
+	if int(s.career.get("last_day", -1)) == day() or s.career.has("shift") or s.career.has("hshift"):
 		toast("Сьогодні ви вже працювали")
 		return
 	if career_mode(s) == "home":
 		_start_home_shift(s)
+		return
+	if career_mode(s) == "hospital":
+		_start_hospital_shift(s)
 		return
 	s.cancel_all()
 	if not _route(s, 0):

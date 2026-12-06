@@ -385,7 +385,7 @@ func _build_lot(id: String, ent: Dictionary) -> void:
 			ground = Color("c9b98a")
 		"park":
 			ground = Color("5fae52")
-		"shop", "gym", "cafe":
+		"shop", "gym", "cafe", "hospital":
 			ground = Color("9c9fa6")
 	_box(root, Vector3(0, 0, 0), Vector3(w, 0.08, h), ground)
 	# паркан (з трьох боків)
@@ -412,6 +412,8 @@ func _build_lot(id: String, ent: Dictionary) -> void:
 			_decor_gym(root, w, h)
 		"cafe":
 			_decor_cafe(root, w, h)
+		"hospital":
+			_decor_hospital(root, w, h)
 	_batch_end()
 	var lab := _label(root, str(l["name"]), Vector3(0, 11.0, 0), 0.05, Color.WHITE)
 	var sub := _label(root, "", Vector3(0, 7.6, 0), 0.04, Color("bfe7ff"))
@@ -570,6 +572,22 @@ func _decor_shop(root: Node3D, w: float, h: float) -> void:
 		_box(root, Vector3(-bw * 0.4 + float(k) * bw * 0.2 + bw * 0.1, 2.72, fz + 0.9), Vector3(bw * 0.1, 0.32, 1.8), Color.WHITE)
 	for k in 3:
 		_box(root, Vector3(-w * 0.3 + float(k) * w * 0.3, 0.08, h * 0.28), Vector3(2.0, 1.5, 4.2), [Color("d85a5a"), Color("5a8ad8"), Color("e8e8e8")][k])
+
+
+func _decor_hospital(root: Node3D, w: float, h: float) -> void:
+	var bw := w * 0.8
+	var bd := h * 0.45
+	var cz := -h * 0.5 + bd * 0.5 + 1.5
+	_box(root, Vector3(0, 0.08, cz), Vector3(bw, 7.0, bd), Color("f4f6f8"))
+	_box(root, Vector3(0, 7.08, cz), Vector3(bw + 0.5, 0.4, bd + 0.5), Color("c9d2da"))
+	var fz := cz + bd * 0.5 + 0.1
+	_box(root, Vector3(0, 0.08, fz), Vector3(bw * 0.3, 2.8, 0.2), Color("9fd4f0"))
+	for k in 4:
+		_box(root, Vector3(-bw * 0.38 + float(k) * bw * 0.25, 3.4, fz), Vector3(1.6, 1.4, 0.2), Color("9fd4f0"))
+		_box(root, Vector3(-bw * 0.38 + float(k) * bw * 0.25, 5.2, fz), Vector3(1.6, 1.4, 0.2), Color("9fd4f0"))
+	# червоний хрест
+	_box(root, Vector3(0, 8.6, cz + bd * 0.5), Vector3(3.2, 1.0, 0.4), Color("e0383e"))
+	_box(root, Vector3(0, 8.6, cz + bd * 0.5), Vector3(1.0, 3.2, 0.4), Color("e0383e"))
 
 
 func _decor_gym(root: Node3D, w: float, h: float) -> void:

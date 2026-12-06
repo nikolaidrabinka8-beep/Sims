@@ -7,7 +7,7 @@ const NEED_COLORS := {"energy": "f2c14e", "hunger": "e8864a", "hygiene": "4aa8e8
 # спад за годину гри
 const DECAY := {"energy": 4.0, "hunger": 5.0, "hygiene": 3.0, "fun": 3.5, "social": 2.5}
 
-const SKILLS := {"cooking": "Готування", "logic": "Логіка", "charisma": "Обаяння", "fitness": "Спорт", "creativity": "Творчість", "gardening": "Садівництво", "fishing": "Риболовля", "painting": "Малювання", "music": "Музика"}
+const SKILLS := {"cooking": "Готування", "logic": "Логіка", "charisma": "Обаяння", "fitness": "Спорт", "creativity": "Творчість", "gardening": "Садівництво", "fishing": "Риболовля", "painting": "Малювання", "music": "Музика", "medicine": "Медицина"}
 const SKILL_ICONS := {"cooking": "Г", "logic": "Л", "charisma": "О", "fitness": "С", "creativity": "Т", "gardening": "Д", "fishing": "Р", "painting": "М", "music": "Н"}
 const DAYS := ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Нд"]
 
@@ -56,6 +56,16 @@ const CAREERS := {
 		{"t": "Вуличний музикант", "pay": 80, "req": 0}, {"t": "Художник", "pay": 130, "req": 2}, {"t": "Дизайнер", "pay": 210, "req": 4},
 		{"t": "Режисер", "pay": 330, "req": 6}, {"t": "Зірка", "pay": 500, "req": 8}]},
 }
+
+## Діагнози для лікарні: sev>=2 — лікують у палаті; lvl — з якого рівня посади трапляються
+const DIAGS := [
+	{"id": "cold", "name": "Застуда", "complaint": "Кашель і температура", "treat": "Дати ліки", "min": 18.0, "pay": 45, "sev": 1, "lvl": 0},
+	{"id": "sprain", "name": "Розтягнення", "complaint": "Болить щиколотка", "treat": "Накласти бандаж", "min": 22.0, "pay": 55, "sev": 1, "lvl": 0},
+	{"id": "cut", "name": "Глибокий поріз", "complaint": "Кровить рука", "treat": "Обробити й зашити", "min": 28.0, "pay": 70, "sev": 1, "lvl": 1},
+	{"id": "flu", "name": "Грип", "complaint": "Жар, ломить тіло", "treat": "Поставити крапельницю", "min": 40.0, "pay": 95, "sev": 2, "lvl": 1},
+	{"id": "fracture", "name": "Перелом", "complaint": "Не можу ступити на ногу", "treat": "Накласти гіпс", "min": 50.0, "pay": 140, "sev": 2, "lvl": 2},
+	{"id": "appendix", "name": "Апендицит", "complaint": "Різкий біль у животі", "treat": "Провести операцію", "min": 70.0, "pay": 260, "sev": 3, "lvl": 3},
+]
 
 const SKIN_TONES := [Color("f3d2b5"), Color("e8b88f"), Color("d29a6a"), Color("b97a4e"), Color("8a5a3a"), Color("5c3a26"), Color("fbe3d0"), Color("c68a5a")]
 const HAIR_COLORS := [Color("1c1410"), Color("4a2c1a"), Color("7a4a26"), Color("c99a4a"), Color("e6d08a"), Color("a8341c"), Color("8a8a92"), Color("3a5fbf"), Color("e87aa8"), Color("8a4ac8"), Color("3aa05a"), Color("f2f2f2"), Color("d9631f")]
@@ -115,6 +125,8 @@ const ACTIONS := {
 	"train": {"name": "Тренуватися", "min": 45, "pose": "workout", "eff": {"energy": -11.0, "hygiene": -11.0, "fun": 3.0}, "sk": {"fitness": 46.0}},
 	"ball": {"name": "Вправи з м'ячем", "min": 40, "pose": "workout", "eff": {"energy": -8.0, "hygiene": -6.0, "fun": 9.0}, "sk": {"fitness": 32.0}},
 	"water": {"name": "Полити рослину", "min": 10, "pose": "stand", "eff": {"comfort": 8.0, "fun": 2.0}},
+	"exam": {"name": "Оглядати пацієнта", "min": 25, "pose": "talk", "eff": {}, "sk": {"medicine": 30.0}},
+	"treat": {"name": "Лікувати пацієнта", "min": 30, "pose": "stand", "eff": {}, "sk": {"medicine": 40.0}},
 	"work": {"name": "Працювати за комп'ютером", "min": 60, "pose": "stand", "eff": {"fun": 2.0, "energy": -3.0}, "sk": {"logic": 34.0}},
 	"game": {"name": "Грати в ігри", "min": 60, "pose": "stand", "eff": {"fun": 18.0, "energy": -4.0}},
 	"coffee": {"name": "Випити чаю", "min": 15, "pose": "stand", "eff": {"hunger": 8.0, "comfort": 8.0, "fun": 4.0, "energy": 3.0}},

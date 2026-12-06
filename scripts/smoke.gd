@@ -371,6 +371,35 @@ func _process(dt: float) -> void:
 			t3._process(0.1)
 			n += 1
 		print("SMOKE map arrived steps=%d map_mode=%s cur=%s" % [n, str(game.map_mode), game.cur_lot])
+		var ms = game.sims[0]
+		var med_old: Dictionary = ms.career
+		ms.career = {"id": "medicine", "level": 3, "perf": 0.0, "tasks": [], "task_day": -1}
+		game.minutes = floorf(game.minutes / 10080.0) * 10080.0 + 600.0
+		game.go_work(ms)
+		var in_hosp: bool = game.cur_lot == "C5" and ms.career.has("hshift")
+		var furn_n: int = game.world.furn.size()
+		for hi in 4:
+			game._spawn_patient(ms)
+		var pts: Array = game.patients()
+		var cured := 0
+		var money0: int = game.money
+		for hp in pts:
+			for tries in 12:
+				if str(hp.patient["state"]) == "done":
+					break
+				game.hosp_step(hp)
+				var stt: String = str(hp.patient["state"])
+				if stt == "room":
+					game._hosp_done(ms, "exam", {"patient": hp})
+				elif stt in ["diag", "ward"]:
+					if stt == "diag" and int(Data.DIAGS[int(hp.patient["diag"])]["sev"]) >= 2:
+						game.hosp_step(hp)
+					game._hosp_done(ms, "treat", {"patient": hp})
+			if str(hp.patient["state"]) == "done":
+				cured += 1
+		print("SMOKE hospital in=%s furn=%d patients=%d cured=%d earned=%d served=%d" % [str(in_hosp), furn_n, pts.size(), cured, game.money - money0, int(ms.career["hshift"]["served"]) if ms.career.has("hshift") else -1])
+		game._end_hospital_shift(ms, false)
+		ms.career = med_old
 		game.go_to_lot("R1")
 		game.set_mode("build")
 		game.tool = "door"

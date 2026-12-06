@@ -382,7 +382,7 @@ func set_lot(w: int, h: int, kind: String) -> void:
 	GW = w
 	GH = h
 	lot_kind = kind
-	public_lot = kind == "park" or kind == "shop" or kind == "gym" or kind == "cafe"
+	public_lot = kind == "park" or kind == "shop" or kind == "gym" or kind == "cafe" or kind == "hospital"
 	for l in lvls:
 		l["nav_dirty"] = true
 	nav_dirty = true

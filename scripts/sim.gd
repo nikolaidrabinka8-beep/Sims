@@ -62,6 +62,7 @@ var enter_t := 1.0
 var enter_from := Vector3.ZERO
 var enter_to := Vector3.ZERO
 var visit_left := 0.0
+var patient: Dictionary = {}
 var aspiration_done := false
 var shift_start := -1
 

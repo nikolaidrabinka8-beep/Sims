@@ -31,6 +31,9 @@ var pie_layer: Control
 var act_panel: PanelContainer
 var act_bar: ProgressBar
 var shift_label: Label
+var pat_panel: PanelContainer
+var pat_box: VBoxContainer
+var pat_sig := ""
 var shift_bar: ProgressBar
 var live_left: Control
 var live_right: Control
@@ -326,6 +329,16 @@ func build_ui() -> void:
 	shift_bar.add_theme_stylebox_override("fill", _sb(Color("ff9f43"), Color(0, 0, 0, 0), 0, 5))
 	av.add_child(shift_bar)
 	act_panel.visible = false
+	pat_panel = PanelContainer.new()
+	pat_panel.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	pat_panel.offset_left = 10
+	pat_panel.offset_top = 112
+	pat_panel.add_theme_stylebox_override("panel", _sb(Color(0.97, 0.98, 0.99, 0.94), Color(0.7, 0.75, 0.8, 1), 2, 14))
+	add_child(pat_panel)
+	pat_box = VBoxContainer.new()
+	pat_box.add_theme_constant_override("separation", 6)
+	pat_panel.add_child(pat_box)
+	pat_panel.visible = false
 	bubble_layer = Control.new()
 	bubble_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
 	bubble_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -584,6 +597,10 @@ func refresh() -> void:
 		sh_val = clampf(1.0 - s.away_left / maxf(s.away_total, 1.0), 0.0, 1.0)
 		if left_h < 0.0:
 			sh_val = 1.0
+	elif s.career.has("hshift"):
+		var hf: Dictionary = s.career["hshift"]
+		sh_txt = "🏥 Зміна в лікарні: вилікувано %d · пацієнтів %d · ще %s" % [int(hf["served"]), game.patients().size(), Data.hour_str(float(hf["left"]))]
+		sh_val = clampf(1.0 - float(hf["left"]) / maxf(float(hf["total"]), 1.0), 0.0, 1.0)
 	elif s.career.has("shift"):
 		var sf: Dictionary = s.career["shift"]
 		sh_txt = "💼 Зміна: завдання %d/%d · ще %s" % [mini(int(sf["prog"]), int(sf["goal"])), int(sf["goal"]), Data.hour_str(float(sf["left"]))]
@@ -612,6 +629,7 @@ func refresh() -> void:
 	shift_label.text = sh_txt
 	shift_bar.value = maxf(sh_val, 0.0)
 	status_label.visible = st != ""
+	_update_patients()
 	act_panel.visible = (st != "" or sh_txt != "") and game.mode == "live" and not game.map_mode
 	if s.cur.has("left"):
 		var lf := float(s.cur["left"])
@@ -626,6 +644,37 @@ func refresh() -> void:
 	if place_bar.visible and game.placing != "":
 		var price := int(Catalog.info(str(game.placing))["price"])
 		place_price.text = "§%d" % price if game.place_move == null else "переміщення"
+
+
+func _update_patients() -> void:
+	var med: Node = game.hosp_medic() if game.mode == "live" and not game.map_mode else null
+	pat_panel.visible = med != null
+	if med == null:
+		pat_sig = ""
+		return
+	var ps: Array = game.patients()
+	var sig := str(ps.size())
+	for p in ps:
+		sig += "%s%s%d" % [str(p.info["name"]), str(p.patient["state"]), int(float(p.patient["patience"]) / 25.0)]
+	if sig == pat_sig:
+		return
+	pat_sig = sig
+	for c in pat_box.get_children():
+		c.queue_free()
+	_label(pat_box, "🏥 Пацієнти", 22).add_theme_color_override("font_color", Color("c0392b"))
+	if ps.is_empty():
+		_label(pat_box, "Поки нікого. Чекайте на виклик", 18)
+	for p in ps:
+		var dg: Dictionary = Data.DIAGS[int(p.patient["diag"])]
+		var ttl := "%s — %s" % [str(p.info["name"]), str(dg["name"]) if bool(p.patient["known"]) else str(dg["complaint"])]
+		_label(pat_box, ttl, 18)
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 8)
+		pat_box.add_child(row)
+		var pb := _bar(row, float(p.patient["patience"]), 260.0, Color("e8643a"), 120.0)
+		pb.custom_minimum_size = Vector2(120, 14)
+		var b := _btn(row, game.hosp_btn(p), game.hosp_step.bind(p), 230.0, 46.0, 18)
+		_style_btn(b, Color("2f8f4a"), Color(1, 1, 1, 0.3), 2, 12)
 
 
 func _rebuild_portraits() -> void:
@@ -1381,7 +1430,8 @@ func show_career() -> void:
 	_label(body, "%s — %s (рівень %d з %d)" % [str(cd2["name"]), str(cur["t"]), lv + 1, levels.size()], 24)
 	_label(body, "Платня: §%d за зміну" % int(cur["pay"]), 22)
 	var home_m: bool = str(cd2.get("mode", "away")) == "home"
-	_label(body, "Графік: Пн–Пт, %02d:00–%02d:00 · %s" % [int(cd2.get("start", 9)), int(cd2.get("start", 9)) + int(cd2.get("hours", 8)), "робота вдома: треба виконати %d занять «%s» за зміну" % [3 + lv, str(Data.SKILLS[str(cd2["skill"])])] if home_m else "виїзна: сім їде на весь день"], 19)
+	var hosp_m: bool = str(cd2.get("mode", "away")) == "hospital"
+	_label(body, "Графік: Пн–Пт, %02d:00–%02d:00 · %s" % [int(cd2.get("start", 9)), int(cd2.get("start", 9)) + int(cd2.get("hours", 8)), ("робота вдома: треба виконати %d занять «%s» за зміну" % [3 + lv, str(Data.SKILLS[str(cd2["skill"])])]) if home_m else ("робота в лікарні «Здоров\'я»: приймайте, оглядайте й лікуйте пацієнтів" if hosp_m else "виїзна: сім їде на весь день")], 19)
 	_label(body, "Успішність у роботі", 20)
 	_bar(body, float(s.career["perf"]), 100.0, Color("ff9f43"), 500.0)
 	if lv < levels.size() - 1:
@@ -1396,8 +1446,8 @@ func show_career() -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	body.add_child(row)
-	var wb := _btn(row, "Почати зміну" if home_m else "Йти на роботу", _go_work, 260.0, 58.0, 23)
-	wb.disabled = s.away or s.career.has("shift") or game.weekday() >= 5 or int(s.career.get("last_day", -1)) == game.day()
+	var wb := _btn(row, "Почати зміну" if home_m else ("У лікарню" if hosp_m else "Йти на роботу"), _go_work, 260.0, 58.0, 23)
+	wb.disabled = s.away or s.career.has("shift") or s.career.has("hshift") or game.weekday() >= 5 or int(s.career.get("last_day", -1)) == game.day()
 	_style_btn(wb, Color("2f8f4a"), Color(1, 1, 1, 0.3), 2, 14)
 	_btn(row, "Змінити кар'єру", _quit_career, 260.0, 58.0, 21)
 	var note := "Вихідний — роботи немає" if game.weekday() >= 5 else ("Сьогодні ви вже працювали" if int(s.career.get("last_day", -1)) == game.day() else "Робочий день: Пн–Пт")
