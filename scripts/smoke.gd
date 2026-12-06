@@ -262,6 +262,19 @@ func _process(dt: float) -> void:
 				stn += 1
 		print("SMOKE edge styles saved=%d" % stn)
 		print("SMOKE roofs before=%d after_add=%d removed=%d" % [rn0, rn1, rm])
+		var ws = game.sims[0]
+		var old_car: Dictionary = ws.career
+		var old_money: int = game.money
+		ws.career = {"id": "logic", "level": 0, "perf": 0.0, "tasks": [], "task_day": -1}
+		var wk0: int = game.weekday()
+		game.minutes = floorf(game.minutes / 10080.0) * 10080.0 + 600.0
+		game.go_work(ws)
+		var had_shift: bool = ws.career.has("shift")
+		for wi in 3:
+			game._shift_event(ws, "logic")
+		var shift_done: bool = not ws.career.has("shift")
+		print("SMOKE shift home=%s started=%s done=%s paid=%d mode=%s start=%d" % [game.career_mode(ws), str(had_shift), str(shift_done), game.money - old_money, game.career_mode(ws), game.career_start(ws)])
+		ws.career = old_car
 		var an_sim = game.sims[0]
 		var an_n := 0
 		var an_old: Dictionary = an_sim.cur

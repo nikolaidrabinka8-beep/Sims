@@ -581,6 +581,10 @@ func _process(dt: float) -> void:
 				s.preg_min -= dm
 				if s.preg_min <= 0.0:
 					_birth(s)
+			if s.career.has("shift"):
+				s.career["shift"]["left"] = float(s.career["shift"]["left"]) - dm
+				if float(s.career["shift"]["left"]) <= 0.0:
+					_end_home_shift(s)
 			if s.away:
 				s.away_left -= dm
 				if s.away_left <= 0.0:
@@ -643,6 +647,7 @@ func _tick_hour(dm: float) -> void:
 	for s in sims:
 		_wish_event(s, "tick", "")
 		_emotion_roll(s)
+		_work_schedule(s, hh)
 		if s.stage() == "baby" and not s.away:
 			if float(s.needs["hunger"]) < 25.0 or float(s.needs["hygiene"]) < 20.0 or float(s.needs["fun"]) < 15.0:
 				toast("👶 %s плаче! Погодуйте або доглядіть" % str(s.info["name"]))
@@ -2163,6 +2168,7 @@ func on_action_done(s: Sim, a: Dictionary) -> void:
 				s.info["grade"] = clampf(float(s.info.get("grade", 50.0)) + 5.0, 0.0, 100.0)
 		for sk in (ad.get("sk", {}) as Dictionary):
 			_task_event(s, "skill", str(sk))
+			_shift_event(s, str(sk))
 		if id in ["shower", "bath"]:
 			_task_event(s, "wash", "")
 		if id in ["cook", "dine"]:
@@ -2409,8 +2415,9 @@ func sim_left_lot(s: Sim) -> void:
 		s.away_left = 360.0
 		toast("%s пішов(ла) до школи" % str(s.info["name"]))
 	else:
-		s.away_left = 480.0
+		s.away_left = career_hours(s) * 60.0
 		toast("%s пішов(ла) на роботу" % str(s.info["name"]))
+	s.away_total = maxf(s.away_left, 1.0)
 
 
 # ============================================================ РОБОТА І ЗАВДАННЯ
@@ -2541,6 +2548,21 @@ func _finish_school(s: Sim) -> void:
 	toast("🎒 %s повернувся(лась) зі школи. Успішність: %d" % [str(s.info["name"]), int(s.info["grade"])])
 
 
+## Графік: нагадування на початку зміни; якщо за годину не пішли — сам вирушає (як у Sims).
+func _work_schedule(s: Sim, hh: int) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	if s.is_npc or s.away or s.stage() != "adult" or str(s.career["id"]) == "" or weekday() >= 5:
+		return
+	if int(s.career.get("last_day", -1)) == day() or s.career.has("shift"):
+		return
+	var st := career_start(s)
+	if hh == st:
+		toast("🕘 %s: час на роботу (%s)" % [str(s.info["name"]), str(Data.CAREERS[str(s.career["id"])]["name"])])
+	elif hh > st and hh < st + int(career_hours(s)) - 1:
+		go_work(s)
+
+
 func go_work(s: Sim) -> void:
 	if s.stage() != "adult":
 		toast("Працювати можна лише дорослим")
@@ -2550,8 +2572,11 @@ func go_work(s: Sim) -> void:
 	if weekday() >= 5:
 		toast("Сьогодні вихідний")
 		return
-	if int(s.career.get("last_day", -1)) == day():
+	if int(s.career.get("last_day", -1)) == day() or s.career.has("shift"):
 		toast("Сьогодні ви вже працювали")
+		return
+	if career_mode(s) == "home":
+		_start_home_shift(s)
 		return
 	s.cancel_all()
 	if not _route(s, 0):
@@ -2569,14 +2594,65 @@ func _finish_shift(s: Sim) -> void:
 	s.place_at(world.nearest_free(Vector2i(world.GW / 2, world.GH - 3)))
 	world.pop_level()
 	s.position.y = 0.0
-	var cdef: Dictionary = Data.CAREERS[str(s.career["id"])]
-	var lv: int = int(s.career["level"])
-	var level: Dictionary = (cdef["levels"] as Array)[lv]
 	var done := 0
 	for t in (s.career["tasks"] as Array):
 		if int(t["prog"]) >= int(t["need"]):
 			done += 1
-	var pay := int(round(float(level["pay"]) * (0.8 + 0.07 * float(done))))
+	_shift_result(s, done, 0.8 + 0.07 * float(done), "повернувся(лась)")
+
+
+func career_mode(s: Sim) -> String:
+	if str(s.career["id"]) == "":
+		return "away"
+	return str(Data.CAREERS[str(s.career["id"])].get("mode", "away"))
+
+
+func career_hours(s: Sim) -> float:
+	if str(s.career["id"]) == "":
+		return 8.0
+	return float(Data.CAREERS[str(s.career["id"])].get("hours", 8))
+
+
+func career_start(s: Sim) -> int:
+	if str(s.career["id"]) == "":
+		return 9
+	return int(Data.CAREERS[str(s.career["id"])].get("start", 9))
+
+
+## Активна робота вдома: потрібно виконати кілька дій з навички кар'єри до кінця зміни.
+func _start_home_shift(s: Sim) -> void:
+	var cdef: Dictionary = Data.CAREERS[str(s.career["id"])]
+	var goal := 3 + int(s.career["level"])
+	var total := career_hours(s) * 60.0
+	s.career["shift"] = {"left": total, "total": total, "goal": goal, "prog": 0}
+	s.career["go_day"] = day()
+	toast("%s: зміна розпочата. Виконайте %d занять «%s» до кінця дня" % [str(s.info["name"]), goal, str(Data.SKILLS[str(cdef["skill"])])])
+
+
+func _shift_event(s: Sim, skill: String) -> void:
+	if not s.career.has("shift") or str(s.career["id"]) == "":
+		return
+	if skill != str(Data.CAREERS[str(s.career["id"])]["skill"]):
+		return
+	var sh: Dictionary = s.career["shift"]
+	sh["prog"] = int(sh["prog"]) + 1
+	toast("Робоче завдання %d/%d" % [mini(int(sh["prog"]), int(sh["goal"])), int(sh["goal"])])
+	if int(sh["prog"]) >= int(sh["goal"]):
+		_end_home_shift(s)
+
+
+func _end_home_shift(s: Sim) -> void:
+	var sh: Dictionary = s.career["shift"]
+	var frac := clampf(float(sh["prog"]) / maxf(float(sh["goal"]), 1.0), 0.0, 1.0)
+	s.career.erase("shift")
+	_shift_result(s, int(round(frac * 3.0)), 0.3 + 0.8 * frac if frac > 0.0 else 0.0, "завершив(ла) зміну")
+
+
+func _shift_result(s: Sim, done: int, pay_mult: float, verb: String) -> void:
+	var cdef: Dictionary = Data.CAREERS[str(s.career["id"])]
+	var lv: int = int(s.career["level"])
+	var level: Dictionary = (cdef["levels"] as Array)[lv]
+	var pay := int(round(float(level["pay"]) * pay_mult))
 	var perf_gain := 6.0 + 10.0 * float(done)
 	if s.mood() >= 62.0:
 		perf_gain += 6.0
@@ -2587,7 +2663,7 @@ func _finish_shift(s: Sim) -> void:
 	s.add_need("fun", -10.0)
 	s.add_need("energy", -25.0)
 	s.add_need("hunger", -20.0)
-	var msg := "%s повернувся(лась): +§%d, виконано завдань: %d" % [str(s.info["name"]), pay, done]
+	var msg := "%s %s: +§%d, виконано завдань: %d" % [str(s.info["name"]), verb, pay, done]
 	if float(s.career["perf"]) >= 100.0:
 		var levels: Array = cdef["levels"]
 		if lv < levels.size() - 1:

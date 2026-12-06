@@ -30,6 +30,8 @@ var bubble_sig := ""
 var pie_layer: Control
 var act_panel: PanelContainer
 var act_bar: ProgressBar
+var shift_label: Label
+var shift_bar: ProgressBar
 var live_left: Control
 var live_right: Control
 var time_box: Control
@@ -313,6 +315,16 @@ func build_ui() -> void:
 	act_bar.add_theme_stylebox_override("background", _sb(Color(0.8, 0.84, 0.88), Color(0, 0, 0, 0), 0, 5))
 	act_bar.add_theme_stylebox_override("fill", _sb(Color("5ac85a"), Color(0, 0, 0, 0), 0, 5))
 	av.add_child(act_bar)
+	shift_label = _label(av, "", 20)
+	shift_label.add_theme_color_override("font_color", Color("7a4a10"))
+	shift_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	shift_bar = ProgressBar.new()
+	shift_bar.custom_minimum_size = Vector2(0, 10)
+	shift_bar.show_percentage = false
+	shift_bar.max_value = 1.0
+	shift_bar.add_theme_stylebox_override("background", _sb(Color(0.8, 0.84, 0.88), Color(0, 0, 0, 0), 0, 5))
+	shift_bar.add_theme_stylebox_override("fill", _sb(Color("ff9f43"), Color(0, 0, 0, 0), 0, 5))
+	av.add_child(shift_bar)
 	act_panel.visible = false
 	bubble_layer = Control.new()
 	bubble_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -556,9 +568,30 @@ func refresh() -> void:
 		_style_btn(speed_btns[i], Color("5ac85a") if i == game.speed_idx else Color("dfe5ec"), Color(0.6, 0.65, 0.72, 1), 2, 14)
 		speed_btns[i].add_theme_color_override("font_color", Color("ffffff") if i == game.speed_idx else Color("33404f"))
 	var st := ""
+	var sh_txt := ""
+	var sh_val := -1.0
 	if s.away:
-		st = "%s на роботі" % str(s.info["name"])
-	elif not s.cur.is_empty():
+		var left_h: float = s.away_left / 60.0
+		var until: String = Data.hour_str(fmod(game.clock_min() + s.away_left, 1440.0))
+		if s.away_kind == "work":
+			var cd: Dictionary = Data.CAREERS.get(str(s.career["id"]), {})
+			var lvt: String = str(((cd.get("levels", [{"t": ""}]) as Array)[int(s.career["level"])] as Dictionary)["t"]) if cd.has("levels") else ""
+			sh_txt = "💼 %s на роботі (%s) · до %s" % [str(s.info["name"]), lvt, until]
+		elif s.away_kind == "school":
+			sh_txt = "🎒 %s у школі · до %s" % [str(s.info["name"]), until]
+		else:
+			sh_txt = "🏠 %s у гостях · до %s" % [str(s.info["name"]), until]
+		sh_val = clampf(1.0 - s.away_left / maxf(s.away_total, 1.0), 0.0, 1.0)
+		if left_h < 0.0:
+			sh_val = 1.0
+	elif s.career.has("shift"):
+		var sf: Dictionary = s.career["shift"]
+		sh_txt = "💼 Зміна: завдання %d/%d · ще %s" % [mini(int(sf["prog"]), int(sf["goal"])), int(sf["goal"]), Data.hour_str(float(sf["left"]))]
+		sh_val = clampf(float(sf["prog"]) / maxf(float(sf["goal"]), 1.0), 0.0, 1.0)
+	elif str(s.career["id"]) != "" and s.stage() == "adult" and game.weekday() < 5 and int(s.career.get("last_day", -1)) != game.day() and cm < float(game.career_start(s)) * 60.0:
+		sh_txt = "🕘 Робота о %02d:00 (%s)" % [game.career_start(s), "вдома" if game.career_mode(s) == "home" else "виїзна"]
+		sh_val = 0.0
+	if not s.cur.is_empty() and not s.away:
 		var k: String = s.cur.get("kind", "")
 		if k == "act":
 			st = str(Data.ACTIONS[str(s.cur["id"])]["name"])
@@ -574,7 +607,12 @@ func refresh() -> void:
 			st += "  (+%d в черзі)" % s.queue.size()
 	status_label.text = st
 	cancel_btn.visible = st != "" and not s.away
-	act_panel.visible = st != "" and game.mode == "live" and not game.map_mode
+	shift_label.visible = sh_txt != ""
+	shift_bar.visible = sh_txt != "" and sh_val > 0.0
+	shift_label.text = sh_txt
+	shift_bar.value = maxf(sh_val, 0.0)
+	status_label.visible = st != ""
+	act_panel.visible = (st != "" or sh_txt != "") and game.mode == "live" and not game.map_mode
 	if s.cur.has("left"):
 		var lf := float(s.cur["left"])
 		var ak := st.split("  (")[0]
@@ -1342,6 +1380,8 @@ func show_career() -> void:
 	var cur: Dictionary = levels[lv]
 	_label(body, "%s — %s (рівень %d з %d)" % [str(cd2["name"]), str(cur["t"]), lv + 1, levels.size()], 24)
 	_label(body, "Платня: §%d за зміну" % int(cur["pay"]), 22)
+	var home_m: bool = str(cd2.get("mode", "away")) == "home"
+	_label(body, "Графік: Пн–Пт, %02d:00–%02d:00 · %s" % [int(cd2.get("start", 9)), int(cd2.get("start", 9)) + int(cd2.get("hours", 8)), "робота вдома: треба виконати %d занять «%s» за зміну" % [3 + lv, str(Data.SKILLS[str(cd2["skill"])])] if home_m else "виїзна: сім їде на весь день"], 19)
 	_label(body, "Успішність у роботі", 20)
 	_bar(body, float(s.career["perf"]), 100.0, Color("ff9f43"), 500.0)
 	if lv < levels.size() - 1:
@@ -1356,8 +1396,8 @@ func show_career() -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	body.add_child(row)
-	var wb := _btn(row, "Йти на роботу", _go_work, 260.0, 58.0, 23)
-	wb.disabled = s.away or game.weekday() >= 5 or int(s.career.get("last_day", -1)) == game.day()
+	var wb := _btn(row, "Почати зміну" if home_m else "Йти на роботу", _go_work, 260.0, 58.0, 23)
+	wb.disabled = s.away or s.career.has("shift") or game.weekday() >= 5 or int(s.career.get("last_day", -1)) == game.day()
 	_style_btn(wb, Color("2f8f4a"), Color(1, 1, 1, 0.3), 2, 14)
 	_btn(row, "Змінити кар'єру", _quit_career, 260.0, 58.0, 21)
 	var note := "Вихідний — роботи немає" if game.weekday() >= 5 else ("Сьогодні ви вже працювали" if int(s.career.get("last_day", -1)) == game.day() else "Робочий день: Пн–Пт")

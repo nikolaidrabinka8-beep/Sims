@@ -40,19 +40,19 @@ const ASPIRATIONS := {
 }
 
 const CAREERS := {
-	"cooking": {"name": "Кулінарія", "skill": "cooking", "levels": [
+	"cooking": {"name": "Кулінарія", "skill": "cooking", "mode": "away", "start": 9, "hours": 8, "levels": [
 		{"t": "Помічник кухаря", "pay": 90, "req": 0}, {"t": "Кухар", "pay": 140, "req": 2}, {"t": "Су-шеф", "pay": 220, "req": 4},
 		{"t": "Шеф-кухар", "pay": 340, "req": 6}, {"t": "Ресторатор", "pay": 520, "req": 8}]},
-	"fitness": {"name": "Спорт", "skill": "fitness", "levels": [
+	"fitness": {"name": "Спорт", "skill": "fitness", "mode": "away", "start": 8, "hours": 8, "levels": [
 		{"t": "Адміністратор залу", "pay": 90, "req": 0}, {"t": "Тренер", "pay": 140, "req": 2}, {"t": "Старший тренер", "pay": 220, "req": 4},
 		{"t": "Професійний атлет", "pay": 340, "req": 6}, {"t": "Чемпіон", "pay": 520, "req": 8}]},
-	"logic": {"name": "Наука та IT", "skill": "logic", "levels": [
+	"logic": {"name": "Наука та IT", "skill": "logic", "mode": "home", "start": 9, "hours": 8, "levels": [
 		{"t": "Лаборант", "pay": 100, "req": 0}, {"t": "Програміст", "pay": 160, "req": 2}, {"t": "Інженер", "pay": 240, "req": 4},
 		{"t": "Науковець", "pay": 360, "req": 6}, {"t": "Директор інституту", "pay": 540, "req": 8}]},
-	"charisma": {"name": "Бізнес", "skill": "charisma", "levels": [
+	"charisma": {"name": "Бізнес", "skill": "charisma", "mode": "away", "start": 10, "hours": 8, "levels": [
 		{"t": "Продавець", "pay": 85, "req": 0}, {"t": "Менеджер", "pay": 140, "req": 2}, {"t": "Ведучий", "pay": 220, "req": 4},
 		{"t": "Директор", "pay": 340, "req": 6}, {"t": "Мер міста", "pay": 520, "req": 8}]},
-	"creativity": {"name": "Мистецтво", "skill": "creativity", "levels": [
+	"creativity": {"name": "Мистецтво", "skill": "creativity", "mode": "home", "start": 10, "hours": 6, "levels": [
 		{"t": "Вуличний музикант", "pay": 80, "req": 0}, {"t": "Художник", "pay": 130, "req": 2}, {"t": "Дизайнер", "pay": 210, "req": 4},
 		{"t": "Режисер", "pay": 330, "req": 6}, {"t": "Зірка", "pay": 500, "req": 8}]},
 }
