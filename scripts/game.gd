@@ -27,6 +27,8 @@ var env: Environment
 var sky_mat: ProceduralSkyMaterial
 var rain: CPUParticles3D
 var rain_k := 0.0
+var snow: CPUParticles3D
+var sky_season := -1
 var undo_stack: Array = []
 var grid_mi: MeshInstance3D
 
@@ -658,14 +660,11 @@ func _tick_hour(dm: float) -> void:
 						o.add_buff("Плач немовляти", -4.0, 90.0)
 		elif (s.stage() == "child" or s.stage() == "teen") and hh == 8 and weekday() < 5 and not s.away and int(s.info.get("school_day", -1)) != day():
 			go_school(s)
-		if is_raining() and not s.away:
+		if not s.away:
 			world.push_level(s.lv)
 			var inside: bool = world.is_indoor(s.tile)
 			world.pop_level()
-			if inside:
-				s.add_buff("Затишно під дощем", 3.0, 90.0)
-			else:
-				s.add_buff("Промок під дощем", -6.0, 120.0)
+			_weather_buffs(s, inside)
 	# випадкові візити сусідів
 	var h := int(clock_min() / 60.0)
 	if h >= 10 and h <= 20 and visitors.is_empty() and not world.public_lot and randf() < 0.12:
@@ -673,13 +672,32 @@ func _tick_hour(dm: float) -> void:
 		invite_neighbor(str(nb["name"]), true)
 
 
+const SEASON_NAMES := ["Весна", "Літо", "Осінь", "Зима"]
+const SEASON_ICONS := ["🌱", "☀️", "🍂", "❄️"]
+const WEATHER_NAMES := ["Ясно", "Хмарно", "Дощ", "Гроза", "Сніг"]
+const SEASON_GROUND := [[Color("6f9a5a"), Color("7fae66")], [Color("5f9a48"), Color("6fbf55")], [Color("a08a50"), Color("b8a560")], [Color("dfe8ec"), Color("eef3f6")]]
+
+
+## Пора року: 7 днів на сезон, рік = 28 днів.
+func season() -> int:
+	return ((day() - 1) / 7) % 4
+
+
+func season_name() -> String:
+	return SEASON_NAMES[season()]
+
+
+## Погода дня: 0 ясно, 1 хмарно, 2 дощ, 3 гроза, 4 сніг (залежить від пори року).
 func weather_for(d: int) -> int:
-	var h := (d * 7919 + 13) % 10
-	if h < 5:
-		return 0
-	if h < 8:
-		return 1
-	return 2
+	var h := (d * 7919 + 13) % 20
+	match ((d - 1) / 7) % 4:
+		0:
+			return 0 if h < 9 else (1 if h < 13 else (2 if h < 19 else 3))
+		1:
+			return 0 if h < 12 else (1 if h < 15 else (2 if h < 18 else 3))
+		2:
+			return 0 if h < 6 else (1 if h < 12 else (2 if h < 19 else 3))
+	return 0 if h < 7 else (1 if h < 12 else 4)
 
 
 func weather() -> int:
@@ -688,13 +706,77 @@ func weather() -> int:
 
 func is_raining() -> bool:
 	var cm := clock_min()
-	return weather() == 2 and cm >= 600.0 and cm <= 1200.0 and (settings == null or settings.rain_on)
+	var w := weather()
+	if w == 2:
+		return cm >= 600.0 and cm <= 1200.0 and (settings == null or settings.rain_on)
+	if w == 3:
+		return cm >= 540.0 and cm <= 1260.0 and (settings == null or settings.rain_on)
+	return false
+
+
+func is_snowing() -> bool:
+	var cm := clock_min()
+	return weather() == 4 and cm >= 480.0 and cm <= 1320.0 and (settings == null or settings.rain_on)
+
+
+func is_storm() -> bool:
+	return weather() == 3 and is_raining()
+
+
+## Температура повітря, °C: сезон + добовий хід + погода.
+func temperature() -> float:
+	var base: float = [11.0, 24.0, 8.0, -5.0][season()]
+	var d := day()
+	var daily := float((d * 31 + 7) % 9) - 4.0
+	var hh := clock_min() / 60.0
+	var diurnal := sin((hh - 9.0) / 24.0 * TAU) * 4.0
+	var wt: float = [1.5, 0.0, -2.0, -3.0, -1.5][weather()]
+	return base + daily + diurnal + wt
+
+
+func temp_text() -> String:
+	return "%d°" % int(round(temperature()))
 
 
 func weather_name() -> String:
 	if is_raining():
-		return "Дощ"
-	return ["Ясно", "Хмарно", "Хмарно"][weather()]
+		return "Гроза" if weather() == 3 else "Дощ"
+	if is_snowing():
+		return "Сніг"
+	var w := weather()
+	return "Хмарно" if w >= 2 else WEATHER_NAMES[w]
+
+
+## Вплив погоди й температури на персонажа (щогодини). inside — чи він у приміщенні.
+func _weather_buffs(s: Sim, inside: bool) -> void:
+	if s.mood() < 28.0:
+		s.add_buff("Сумний", -3.0, 180.0)
+	var t := temperature()
+	if inside:
+		if is_raining() or is_snowing():
+			s.add_buff("Затишно вдома в негоду", 3.0, 90.0)
+		return
+	var nature: bool = s.has_trait("outdoorsy")
+	if is_storm() and not s.has_trait("brave"):
+		s.add_buff("Гроза лякає", -6.0, 90.0)
+	elif is_raining():
+		if nature:
+			s.add_buff("Любить дощ", 4.0, 90.0)
+		else:
+			s.add_buff("Промок під дощем", -6.0, 120.0)
+	elif is_snowing():
+		if nature or s.has_trait("cheerful"):
+			s.add_buff("Радість від снігу", 5.0, 90.0)
+		elif t < 0.0:
+			s.add_buff("Замело", -3.0, 90.0)
+	if t <= -6.0:
+		s.add_buff("Мороз", -9.0 if not nature else -5.0, 120.0)
+	elif t <= 3.0:
+		s.add_buff("Холодно", -5.0 if not nature else -2.0, 120.0)
+	elif t >= 30.0:
+		s.add_buff("Спека", -6.0 if not nature else -3.0, 120.0)
+	elif t >= 16.0 and t < 29.0 and weather() <= 1:
+		s.add_buff("Свіже повітря", 5.0 if nature else 3.0, 120.0)
 
 
 func _setup_rain() -> void:
@@ -719,19 +801,57 @@ func _setup_rain() -> void:
 	rain.emitting = false
 	rain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(rain)
+	snow = CPUParticles3D.new()
+	snow.amount = 320
+	snow.lifetime = 5.0
+	snow.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	snow.emission_box_extents = Vector3(16, 0.5, 16)
+	snow.direction = Vector3(0.2, -1, 0.1)
+	snow.spread = 12.0
+	snow.initial_velocity_min = 1.6
+	snow.initial_velocity_max = 2.6
+	snow.gravity = Vector3.ZERO
+	var sm := SphereMesh.new()
+	sm.radius = 0.04
+	sm.height = 0.08
+	sm.radial_segments = 4
+	sm.rings = 2
+	var snm := StandardMaterial3D.new()
+	snm.albedo_color = Color(1, 1, 1, 0.9)
+	snm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	sm.material = snm
+	snow.mesh = sm
+	snow.emitting = false
+	snow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(snow)
 
 
 func _update_sky() -> void:
 	if rain == null:
 		_setup_rain()
 	var wk := 0.0
-	if weather() == 1:
+	if weather() >= 1:
 		wk = 0.35
 	if is_raining():
-		wk = 0.7
+		wk = 0.95 if is_storm() else 0.7
+	if is_snowing():
+		wk = 0.5
 	rain_k = lerpf(rain_k, wk, 0.2)
-	rain.emitting = is_raining() and (settings == null or settings.quality > 0)
+	var fx_on: bool = settings == null or settings.quality > 0
+	rain.emitting = is_raining() and fx_on
+	rain.amount = 420 if is_storm() else 220
 	rain.position = focus + Vector3(0, 11, 0)
+	snow.emitting = is_snowing() and fx_on
+	snow.position = focus + Vector3(0, 9, 0)
+	var sg: Array = SEASON_GROUND[season()]
+	if sky_season != season() * 2 + (1 if is_snowing() else 0):
+		sky_season = season() * 2 + (1 if is_snowing() else 0)
+		var sc0: Color = sg[0]
+		var sc1: Color = sg[1]
+		if is_snowing() and season() != 3:
+			sc0 = sc0.lerp(Color("dfe8ec"), 0.6)
+			sc1 = sc1.lerp(Color("eef3f6"), 0.6)
+		world.set_season_tint(sc0, sc1)
 	var skey := int(clock_min() / 12.0) * 100 + int(rain_k * 20.0)
 	if skey == sky_key:
 		return
@@ -2198,6 +2318,11 @@ func on_action_done(s: Sim, a: Dictionary) -> void:
 			s.add_buff("Творчий підйом", 6.0, 240.0)
 		if id in ["lift", "train", "ball", "curl"]:
 			s.add_buff("Енергія після спорту", 6.0, 240.0)
+		if ad.has("buff"):
+			var eb: Array = ad["buff"]
+			s.add_buff(str(eb[0]), float(eb[1]), float(eb[2]))
+		for cb in (ad.get("clear", []) as Array):
+			s.remove_buff(str(cb))
 		if id == "laundry":
 			s.add_buff("Чистий одяг", 5.0, 480.0)
 		if id == "coffee":
@@ -2233,6 +2358,12 @@ func _resolve_social(s: Sim, a: Dictionary) -> void:
 		chance += float(r["ro"]) * 0.2
 	if s.has_trait("social"):
 		chance += 8.0
+	if s.has_trait("kind") and int(sd["cat"]) == 0:
+		chance += 6.0
+	if s.has_trait("loner") and float(r["fr"]) < 30.0:
+		chance -= 10.0
+	if s.has_buff("Грайливий"):
+		chance += 12.0
 	if s.has_trait("romantic") and int(sd["cat"]) == 1:
 		chance += 10.0
 	if s.has_buff("Злий") and int(sd["cat"]) != 2:
@@ -2944,8 +3075,15 @@ func _shift_result(s: Sim, done: int, pay_mult: float, verb: String) -> void:
 	var cdef: Dictionary = Data.CAREERS[str(s.career["id"])]
 	var lv: int = int(s.career["level"])
 	var level: Dictionary = (cdef["levels"] as Array)[lv]
-	var pay := int(round(float(level["pay"]) * pay_mult))
+	var pay_k := 1.0
+	if s.has_trait("ambitious"):
+		pay_k += 0.1
+	if s.has_buff("Впевнений"):
+		pay_k += 0.1
+	var pay := int(round(float(level["pay"]) * pay_mult * pay_k))
 	var perf_gain := 6.0 + 10.0 * float(done)
+	if s.has_trait("ambitious"):
+		perf_gain *= 1.3
 	if s.mood() >= 62.0:
 		perf_gain += 6.0
 	money += pay
@@ -3172,6 +3310,10 @@ func _wish_event(s: Sim, kind: String, id: String) -> void:
 
 func _pay_bills() -> void:
 	var bill := 30 + 3 * world.furn.size() + 25 * sims.size()
+	for fs in sims:
+		if fs.has_trait("frugal"):
+			bill = int(float(bill) * 0.75)
+			break
 	money -= bill
 	toast("Комунальні рахунки: −§%d" % bill)
 	if sfx != null:

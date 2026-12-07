@@ -577,7 +577,7 @@ func refresh() -> void:
 		(wish_boxes[wi] as Control).visible = has_w
 	mood_label.add_theme_color_override("font_color", s.mood_color())
 	var cm: float = game.clock_min()
-	time_label.text = "%s %s · день %d · %s" % [Data.DAYS[game.weekday()], Data.hour_str(cm), game.day(), game.weather_name()]
+	time_label.text = "%s %s · день %d\n%s %s · %s %s" % [Data.DAYS[game.weekday()], Data.hour_str(cm), game.day(), game.SEASON_ICONS[game.season()], game.season_name(), game.weather_name(), game.temp_text()]
 	money_label.text = "§ %d" % int(game.money)
 	for i in speed_btns.size():
 		_style_btn(speed_btns[i], Color("5ac85a") if i == game.speed_idx else Color("dfe5ec"), Color(0.6, 0.65, 0.72, 1), 2, 14)
@@ -1316,6 +1316,8 @@ func show_sim_info() -> void:
 	var body := _open_modal("%s" % str(s.info["name"]))
 	var l := _label(body, "Настрій: %s (%d)" % [str(s.emotion()), int(s.mood())], 24)
 	l.add_theme_color_override("font_color", s.mood_color())
+	if Data.EMO_INFO.has(str(s.emotion())):
+		_label(body, str(Data.EMO_INFO[str(s.emotion())]), 18)
 	if not s.buffs.is_empty():
 		var bl: Array = []
 		for b in s.buffs:

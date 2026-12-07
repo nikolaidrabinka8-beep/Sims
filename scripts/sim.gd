@@ -545,6 +545,8 @@ func mood_mult() -> float:
 
 
 func add_buff(text: String, v: float, mins: float) -> void:
+	if has_trait("brave") and (text == "Наляканий" or text == "Гроза лякає"):
+		return
 	for b in buffs:
 		if str(b["t"]) == text:
 			b["left"] = mins
@@ -579,6 +581,8 @@ func decay(dm: float) -> void:
 			f = 1.3
 		if n == "social" and has_trait("social"):
 			f = 1.3
+		if n == "social" and has_trait("loner"):
+			f = 0.5
 		needs[n] = clampf(float(needs[n]) - float(Data.DECAY[n]) * h * f * k, 0.0, 100.0)
 	var target := 40.0
 	if ctx != null:
@@ -602,6 +606,20 @@ func add_xp(s: String, amt: float) -> void:
 		mult *= 0.8
 	if s == "creativity" and has_trait("gloomy"):
 		mult *= 1.3
+	if (s == "fishing" or s == "gardening") and has_trait("outdoorsy"):
+		mult *= 1.3
+	if (s == "logic" or s == "creativity") and has_trait("bookworm"):
+		mult *= 1.15
+	if has_buff("Натхненний") and (s == "creativity" or s == "painting" or s == "music"):
+		mult *= 1.5
+	if has_buff("Зосереджений") and s in ["logic", "cooking", "medicine", "gardening", "fishing"]:
+		mult *= 1.4
+	if has_buff("Впевнений") and (s == "fitness" or s == "charisma"):
+		mult *= 1.3
+	if has_buff("Злий") and s == "fitness":
+		mult *= 1.2
+	if has_buff("Сумний"):
+		mult *= 0.85
 	if (s == "fitness" and has_trait("active")) or (s == "creativity" and has_trait("creative")) or (s == "logic" and has_trait("smart")) or (s == "cooking" and has_trait("foodie")):
 		mult *= 1.3
 	if str(info.get("asp", "")) != "" and Data.ASPIRATIONS.get(str(info["asp"]), {}).get("skill", "") == s:
@@ -1213,6 +1231,27 @@ func _animate(sdt: float) -> void:
 			var wc: Dictionary = wth.cur
 			akey = "r_" + str(wc.get("id", ""))
 	match akey:
+		"scream":
+			var sc := absf(sin(phase * 6.0))
+			la = -2.4 * sc
+			ra = -2.4 * sc
+			hx = -0.5 * sc
+			lean = -0.1 * sc
+			ty = sin(phase * 20.0) * 0.03
+		"cry":
+			la = -2.2
+			ra = -2.2
+			hx = 0.55
+			lean = 0.18
+			ty = sin(phase * 8.0) * 0.04
+		"calm":
+			var cb := 0.5 + 0.5 * sin(phase * 1.0)
+			la = -0.4 * cb
+			ra = -0.4 * cb
+			hx = -0.15 * cb
+		"cheer_self":
+			la = -0.3
+			ra = -2.6 + sin(phase * 4.0) * 0.3
 		"stretch":
 			var sw := 0.5 + 0.5 * sin(phase * 1.6)
 			la = -3.0 * sw

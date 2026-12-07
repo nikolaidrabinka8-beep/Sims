@@ -483,6 +483,13 @@ func _process(dt: float) -> void:
 				nat_bad.append(str(nid2))
 			nn2.free()
 		print("SMOKE nature ok=%d/%d bad=%s" % [nat_ok, Catalog.NATURE.size(), str(nat_bad)])
+		var wcount := [0, 0, 0, 0, 0]
+		for wd in range(1, 57):
+			wcount[game.weather_for(wd)] += 1
+		game._weather_buffs(asim, false)
+		game._weather_buffs(asim, true)
+		game._update_sky()
+		print("SMOKE weather season=%s temp=%s counts=%s" % [game.season_name(), game.temp_text(), str(wcount)])
 		print("SMOKE camera dist=%.1f yaw=%.2f pitch=%.1f" % [game.cam_dist, game.cam_yaw, game.cam_pitch])
 		game.save_game()
 		var jf := FileAccess.open("user://life_save.json", FileAccess.READ)

@@ -8,6 +8,9 @@ var GH := 26
 var public_lot := false
 var lot_kind := "empty"
 var ground_root: Node3D = null
+var ground_big: MeshInstance3D = null
+var ground_lot: MeshInstance3D = null
+var season_cols: Array = [Color("6f9a5a"), Color("7fae66")]
 const WALL_H := 2.6
 const WALL_T := 0.12
 const DOOR_FILES := ["door_s1", "door_s2", "door_s3", "door_s4", "door_s5", "door_s6", "door_s7", "door_s8"]
@@ -394,6 +397,19 @@ func add_tree(x: float, z: float, s: float) -> void:
 	_tree(Vector3(x, 0, z), s)
 
 
+## Колір трави залежить від пори року (великий фон і сама ділянка).
+func set_season_tint(big: Color, lot: Color) -> void:
+	season_cols = [big, lot]
+	apply_season_tint()
+
+
+func apply_season_tint() -> void:
+	if ground_big != null and is_instance_valid(ground_big):
+		ground_big.material_override = mat(season_cols[0])
+	if ground_lot != null and is_instance_valid(ground_lot):
+		ground_lot.material_override = mat(season_cols[1])
+
+
 func _build_ground() -> void:
 	if ground_root != null:
 		ground_root.queue_free()
@@ -401,8 +417,9 @@ func _build_ground() -> void:
 	add_child(ground_root)
 	var cx := float(GW) / 2.0
 	var cz := float(GH) / 2.0
-	_box(ground_root, Vector3(260, 0.2, 260), Vector3(cx, -0.1, cz), Color("6f9a5a"), false)
-	_box(ground_root, Vector3(GW, 0.04, GH), Vector3(cx, 0.0, cz), Color("7fae66"), false)
+	ground_big = _box(ground_root, Vector3(260, 0.2, 260), Vector3(cx, -0.1, cz), Color("6f9a5a"), false)
+	ground_lot = _box(ground_root, Vector3(GW, 0.04, GH), Vector3(cx, 0.0, cz), Color("7fae66"), false)
+	apply_season_tint()
 	# тротуар і дорога
 	_box(ground_root, Vector3(260, 0.05, 2.0), Vector3(cx, 0.02, GH + 1.0), Color("b5b2aa"), false)
 	_box(ground_root, Vector3(260, 0.05, 7.0), Vector3(cx, 0.02, GH + 5.5), Color("46484e"), false)

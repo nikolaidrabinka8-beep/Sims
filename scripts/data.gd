@@ -23,9 +23,27 @@ const TRAITS := {
 	"hothead": {"name": "Запальний", "desc": "Часто злиться, але в гніві не втомлюється"},
 	"romantic": {"name": "Романтик", "desc": "Романтичні дії вдаються частіше, легше закохується"},
 	"lazy": {"name": "Лінивий", "desc": "Швидше втомлюється, повільніше вчиться"},
+	"outdoorsy": {"name": "Любитель природи", "desc": "Любить дощ і сніг, легше переносить холод і спеку, швидше росте риболовля та садівництво"},
+	"bookworm": {"name": "Книголюб", "desc": "Швидше росте логіка й творчість"},
+	"loner": {"name": "Самітник", "desc": "Повільніше нудьгує на самоті, гірше заводить друзів"},
+	"ambitious": {"name": "Амбітний", "desc": "Більше заробляє і швидше росте на роботі"},
+	"kind": {"name": "Добрий", "desc": "Легше заводить друзів, його втіха діє сильніше"},
+	"frugal": {"name": "Ощадливий", "desc": "Рахунки менші на чверть"},
+	"brave": {"name": "Сміливий", "desc": "Не боїться страшного та грози"},
 }
 
-const EMO_BUFFS := ["Злий", "Натхненний", "Закоханий", "Наляканий", "Горе"]
+const EMO_BUFFS := ["Злий", "Натхненний", "Закоханий", "Наляканий", "Горе", "Зосереджений", "Грайливий", "Впевнений", "Сумний"]
+const EMO_INFO := {
+	"Злий": "Спорт росте швидше, але дружні дії вдаються гірше",
+	"Натхненний": "Творчість, малювання та музика ростуть швидше на 50%",
+	"Зосереджений": "Логіка, готування, медицина, садівництво й риболовля ростуть швидше на 40%",
+	"Грайливий": "Соціальні дії вдаються частіше, веселощі приносять більше",
+	"Впевнений": "Спорт і обаяння ростуть швидше, на роботі більше платять",
+	"Сумний": "Усі навички ростуть повільніше. Допоможе розмова, творчість або сльози",
+	"Закоханий": "Романтичні дії вдаються частіше",
+	"Наляканий": "Не по собі; допоможе заспокоїтися або втіха",
+	"Горе": "Важкий стан: потрібні друзі й час",
+}
 const ASPIRATIONS := {
 	"chef": {"name": "Шеф-кухар", "desc": "Досягти 8 рівня готування", "skill": "cooking", "goal": 8},
 	"athlete": {"name": "Чемпіон", "desc": "Досягти 8 рівня спорту", "skill": "fitness", "goal": 8},
@@ -144,28 +162,32 @@ const ACTIONS := {
 	"plunge": {"name": "Прочистити сантехніку", "min": 8, "pose": "stand", "eff": {"comfort": 3.0, "fun": -2.0}},
 	"dry": {"name": "Витертися рушником", "min": 5, "pose": "stand", "eff": {"hygiene": 12.0, "comfort": 5.0}},
 	"art": {"name": "Роздивитися картину", "min": 15, "pose": "stand", "eff": {"fun": 6.0}, "sk": {"creativity": 12.0}},
+	"scream": {"name": "Випустити пару", "min": 8, "pose": "stand", "free": "emo", "eff": {"fun": 8.0, "comfort": 4.0}, "clear": ["Злий"]},
+	"cry": {"name": "Поплакати", "min": 10, "pose": "stand", "free": "emo", "eff": {"comfort": 12.0}, "clear": ["Сумний", "Наляканий"]},
+	"calm": {"name": "Заспокоїтися", "min": 10, "pose": "stand", "free": "emo", "eff": {"comfort": 10.0}, "clear": ["Злий", "Наляканий"], "buff": ["Зосереджений", 3.0, 120.0]},
+	"cheer_self": {"name": "Підбадьорити себе", "min": 6, "pose": "stand", "free": "emo", "eff": {"fun": 6.0}, "clear": ["Сумний"], "buff": ["Впевнений", 3.0, 150.0]},
 	"stretch": {"name": "Потягнутися", "min": 5, "pose": "stand", "free": "rest", "eff": {"comfort": 14.0, "energy": 6.0}},
 	"breathe": {"name": "Подихати свіжим повітрям", "min": 6, "pose": "stand", "free": "rest", "eff": {"comfort": 18.0, "fun": 6.0}},
-	"meditate": {"name": "Медитувати", "min": 30, "pose": "stand", "free": "rest", "eff": {"comfort": 14.0, "fun": 3.0, "energy": 4.0}, "sk": {"logic": 10.0}},
+	"meditate": {"name": "Медитувати", "min": 30, "pose": "stand", "free": "rest", "eff": {"comfort": 14.0, "fun": 3.0, "energy": 4.0}, "sk": {"logic": 10.0}, "buff": ["Зосереджений", 4.0, 180.0]},
 	"yoga": {"name": "Займатися йогою", "min": 30, "pose": "stand", "free": "sport", "eff": {"comfort": 10.0, "fun": 4.0, "energy": -3.0}, "sk": {"fitness": 22.0}},
-	"daydream": {"name": "Мріяти", "min": 20, "pose": "stand", "free": "rest", "eff": {"fun": 12.0, "comfort": 5.0}},
+	"daydream": {"name": "Мріяти", "min": 20, "pose": "stand", "free": "rest", "eff": {"fun": 12.0, "comfort": 5.0}, "buff": ["Натхненний", 5.0, 180.0]},
 	"stargaze": {"name": "Дивитися на небо", "min": 15, "pose": "stand", "free": "rest", "eff": {"fun": 10.0, "comfort": 8.0}},
-	"think": {"name": "Розмірковувати", "min": 20, "pose": "stand", "free": "rest", "eff": {"fun": 3.0, "comfort": 3.0}, "sk": {"logic": 16.0}},
-	"pushups": {"name": "Віджиматися", "min": 15, "pose": "workout", "free": "sport", "eff": {"energy": -7.0, "hygiene": -5.0, "fun": 2.0}, "sk": {"fitness": 34.0}},
-	"squats": {"name": "Присідати", "min": 12, "pose": "stand", "free": "sport", "eff": {"energy": -6.0, "hygiene": -4.0}, "sk": {"fitness": 26.0}},
-	"jog": {"name": "Бігати на місці", "min": 15, "pose": "stand", "free": "sport", "eff": {"energy": -6.0, "hygiene": -5.0, "fun": 3.0}, "sk": {"fitness": 26.0}},
-	"shadowbox": {"name": "Бій з тінню", "min": 20, "pose": "stand", "free": "sport", "eff": {"energy": -8.0, "hygiene": -6.0, "fun": 8.0}, "sk": {"fitness": 30.0}},
-	"jump": {"name": "Стрибати від радості", "min": 8, "pose": "stand", "free": "fun", "eff": {"fun": 16.0, "energy": -4.0}},
-	"laugh": {"name": "Весело сміятися", "min": 5, "pose": "stand", "free": "fun", "eff": {"fun": 14.0, "comfort": 4.0}},
-	"freedance": {"name": "Потанцювати для себе", "min": 20, "pose": "dance", "free": "fun", "eff": {"fun": 16.0, "energy": -5.0}, "sk": {"fitness": 10.0, "charisma": 6.0}},
-	"sing": {"name": "Співати", "min": 20, "pose": "stand", "free": "fun", "eff": {"fun": 12.0}, "sk": {"music": 24.0, "charisma": 8.0}},
-	"juggle": {"name": "Жонглювати", "min": 20, "pose": "stand", "free": "fun", "eff": {"fun": 12.0}, "sk": {"creativity": 22.0}},
+	"think": {"name": "Розмірковувати", "min": 20, "pose": "stand", "free": "rest", "eff": {"fun": 3.0, "comfort": 3.0}, "sk": {"logic": 16.0}, "buff": ["Зосереджений", 4.0, 180.0]},
+	"pushups": {"name": "Віджиматися", "min": 15, "pose": "workout", "free": "sport", "eff": {"energy": -7.0, "hygiene": -5.0, "fun": 2.0}, "sk": {"fitness": 34.0}, "buff": ["Впевнений", 4.0, 180.0]},
+	"squats": {"name": "Присідати", "min": 12, "pose": "stand", "free": "sport", "eff": {"energy": -6.0, "hygiene": -4.0}, "sk": {"fitness": 26.0}, "buff": ["Впевнений", 4.0, 180.0]},
+	"jog": {"name": "Бігати на місці", "min": 15, "pose": "stand", "free": "sport", "eff": {"energy": -6.0, "hygiene": -5.0, "fun": 3.0}, "sk": {"fitness": 26.0}, "buff": ["Впевнений", 4.0, 180.0]},
+	"shadowbox": {"name": "Бій з тінню", "min": 20, "pose": "stand", "free": "sport", "eff": {"energy": -8.0, "hygiene": -6.0, "fun": 8.0}, "sk": {"fitness": 30.0}, "buff": ["Впевнений", 4.0, 180.0]},
+	"jump": {"name": "Стрибати від радості", "min": 8, "pose": "stand", "free": "fun", "eff": {"fun": 16.0, "energy": -4.0}, "buff": ["Грайливий", 4.0, 180.0]},
+	"laugh": {"name": "Весело сміятися", "min": 5, "pose": "stand", "free": "fun", "eff": {"fun": 14.0, "comfort": 4.0}, "buff": ["Грайливий", 4.0, 180.0]},
+	"freedance": {"name": "Потанцювати для себе", "min": 20, "pose": "dance", "free": "fun", "eff": {"fun": 16.0, "energy": -5.0}, "sk": {"fitness": 10.0, "charisma": 6.0}, "buff": ["Грайливий", 4.0, 180.0]},
+	"sing": {"name": "Співати", "min": 20, "pose": "stand", "free": "fun", "eff": {"fun": 12.0}, "sk": {"music": 24.0, "charisma": 8.0}, "buff": ["Натхненний", 5.0, 180.0]},
+	"juggle": {"name": "Жонглювати", "min": 20, "pose": "stand", "free": "fun", "eff": {"fun": 12.0}, "sk": {"creativity": 22.0}, "buff": ["Натхненний", 5.0, 180.0]},
 	"warm": {"name": "Погрітися біля вогнища", "min": 30, "pose": "stand", "eff": {"comfort": 14.0, "fun": 6.0, "energy": 2.0}},
 	"roast": {"name": "Посмажити сосиски", "min": 25, "pose": "stand", "eff": {"hunger": 50.0, "fun": 8.0}, "sk": {"cooking": 14.0}},
 	"outfit": {"name": "Змінити одяг", "min": 5, "pose": "stand", "eff": {"fun": 3.0}},
 }
 
-const SELF_CATS := [["rest", "Відпочинок"], ["sport", "Спорт"], ["fun", "Розваги"]]
+const SELF_CATS := [["rest", "Відпочинок"], ["sport", "Спорт"], ["fun", "Розваги"], ["emo", "Емоції"]]
 const NEED_SOCIAL := {"social": 25.0}
 
 # Соціальні дії: id -> параметри
