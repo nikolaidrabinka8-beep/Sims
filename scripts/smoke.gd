@@ -453,7 +453,7 @@ func _process(dt: float) -> void:
 			game.on_action_done(an_sim, {"kind": "act", "id": str(fid)})
 			an_sim.cancel_all()
 			fa += 1
-		var o2 = game._add_household_sim({"name": "Тест", "gender": "m", "skin": 0, "hair": 1, "style": 1, "beard": 0, "shirt": 0, "pants": 0, "head": 0, "traits": [], "asp": "", "stage": "adult"}, an_sim.tile)
+		var tgt = game._add_household_sim({"name": "Тест", "gender": "m", "skin": 0, "hair": 1, "style": 1, "beard": 0, "shirt": 0, "pants": 0, "head": 0, "traits": [], "asp": "", "stage": "adult"}, an_sim.tile)
 		var sc := 0
 		var sbad: Array = []
 		for sid in Data.SOCIAL:
@@ -463,10 +463,10 @@ func _process(dt: float) -> void:
 			for rk in ["cat", "name", "min", "fr", "ro", "soc", "need_fr", "need_ro", "diff"]:
 				if not sdd.has(rk):
 					sbad.append(str(sid) + ":" + rk)
-			an_sim.cur = {"kind": "social", "state": "do", "id": str(sid), "other": o2, "left": 1.0}
+			an_sim.cur = {"kind": "social", "state": "do", "id": str(sid), "other": tgt, "left": 1.0}
 			an_sim.pose = "talk"
 			an_sim._animate(0.1)
-			game._resolve_social(an_sim, {"kind": "social", "id": str(sid), "other": o2})
+			game._resolve_social(an_sim, {"kind": "social", "id": str(sid), "other": tgt})
 			an_sim.cur = {}
 			sc += 1
 		print("SMOKE actions free=%d social=%d bad=%s" % [fa, sc, str(sbad)])

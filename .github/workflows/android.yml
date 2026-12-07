@@ -59,6 +59,7 @@ jobs:
         run: |
           godot --headless --quit-after 2600 -- --smoke 2>&1 | tee smoke.log || true
           grep -E "SCRIPT ERROR|ERROR|SMOKE" smoke.log | head -60
+          if grep -q "Parse Error" smoke.log || ! grep -q "SMOKE ok" smoke.log; then echo "SMOKE FAILED: parse error or no 'SMOKE ok'"; exit 1; fi
 
       - name: Export APK
         run: |
