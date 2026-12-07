@@ -776,7 +776,7 @@ func _make_edge(key: Vector3i) -> void:
 	var n := Node3D.new()
 	n.position = Vector3(float(key.x) + 0.5, 0, float(key.z)) if key.y == 0 else Vector3(float(key.x), 0, float(key.z) + 0.5)
 	if key.y == 1:
-		n.rotation.y = PI / 2.0
+		n.rotation.y = -PI / 2.0
 	var col: Color = WALL_COLORS[int(d["col"]) % WALL_COLORS.size()]
 	var L := 1.0 - WALL_T
 	var half := L / 2.0
@@ -842,7 +842,7 @@ func _make_obj(k: Vector3i) -> void:
 	var p := float(k.x) / 4.0
 	n.position = Vector3(p, 0, float(k.z)) if k.y == 0 else Vector3(float(k.z), 0, p)
 	if k.y == 1:
-		n.rotation.y = PI / 2.0
+		n.rotation.y = -PI / 2.0
 	var dark := Color("5a4636")
 	if kind == "window":
 		var dm := obj_dims("window", st)
