@@ -134,7 +134,14 @@ const ACTIONS := {
 	"play_toys": {"name": "Гратися іграшками", "min": 40, "pose": "stand", "eff": {"fun": 18.0, "comfort": 2.0}, "sk": {"creativity": 10.0}},
 	"swim": {"name": "Плавати", "min": 60, "pose": "swim", "eff": {"fun": 16.0, "energy": -8.0, "hygiene": 5.0}, "sk": {"fitness": 36.0}},
 	"fish": {"name": "Ловити рибу", "min": 60, "pose": "stand", "eff": {"fun": 12.0, "comfort": 3.0}, "sk": {"fishing": 40.0}},
-	"garden": {"name": "Доглядати грядку", "min": 45, "pose": "stand", "eff": {"fun": 5.0, "comfort": 4.0, "hygiene": -6.0}, "sk": {"gardening": 40.0}},
+	"sow_tomato": {"name": "Посадити: Помідор", "min": 15, "pose": "garden", "eff": {"hygiene": -3.0, "fun": 2.0}, "sk": {"gardening": 12.0}},
+	"sow_carrot": {"name": "Посадити: Морква", "min": 15, "pose": "garden", "eff": {"hygiene": -3.0, "fun": 2.0}, "sk": {"gardening": 12.0}},
+	"sow_strawberry": {"name": "Посадити: Полуниця", "min": 15, "pose": "garden", "eff": {"hygiene": -3.0, "fun": 2.0}, "sk": {"gardening": 12.0}},
+	"sow_pumpkin": {"name": "Посадити: Гарбуз", "min": 15, "pose": "garden", "eff": {"hygiene": -3.0, "fun": 2.0}, "sk": {"gardening": 12.0}},
+	"sow_cabbage": {"name": "Посадити: Капуста", "min": 15, "pose": "garden", "eff": {"hygiene": -3.0, "fun": 2.0}, "sk": {"gardening": 12.0}},
+	"water_bed": {"name": "Полити грядку", "min": 10, "pose": "garden", "eff": {"hygiene": -2.0, "comfort": 3.0}, "sk": {"gardening": 8.0}},
+	"harvest": {"name": "Зібрати врожай", "min": 20, "pose": "garden", "eff": {"hygiene": -4.0, "fun": 6.0}, "sk": {"gardening": 28.0}},
+	"garden": {"name": "Прополоти й розпушити", "min": 45, "pose": "stand", "eff": {"fun": 5.0, "comfort": 4.0, "hygiene": -6.0}, "sk": {"gardening": 40.0}},
 	"paint": {"name": "Малювати картину", "min": 60, "pose": "stand", "eff": {"fun": 15.0}, "sk": {"painting": 40.0, "creativity": 10.0}},
 	"piano": {"name": "Грати на піаніно", "min": 60, "pose": "stand", "eff": {"fun": 15.0}, "sk": {"music": 42.0, "creativity": 10.0}},
 	"cook_recipe": {"name": "Готувати за рецептом", "min": 50, "pose": "cook", "eff": {"hunger": 55.0, "fun": 2.0}, "sk": {"cooking": 44.0}},
@@ -271,6 +278,29 @@ const RECIPES := [
 const DISH_OF_RECIPE := {"gourmet": "turkey", "fishsoup": "bowl_soup", "grillfish": "fish", "pie": "pie", "salad": "salad"}
 const SNACKS := ["apple", "sandwich", "cookie", "donut_sprinkles", "croissant", "banana"]
 const FISH := ["Карась", "Окунь", "Короп", "Щука", "Сом"]
+# Риби: r — рідкість (0..3), lv — потрібний рівень риболовлі, v — ціна, s — пори року (0 весна … 3 зима).
+const FISH2 := [
+	{"n": "Карась", "r": 0, "lv": 0, "v": 6, "s": [0, 1, 2, 3]},
+	{"n": "Окунь", "r": 0, "lv": 0, "v": 8, "s": [0, 1, 2]},
+	{"n": "Плітка", "r": 0, "lv": 1, "v": 7, "s": [0, 1, 2]},
+	{"n": "Лящ", "r": 1, "lv": 2, "v": 12, "s": [0, 1]},
+	{"n": "Короп", "r": 1, "lv": 2, "v": 14, "s": [1, 2]},
+	{"n": "Щука", "r": 1, "lv": 3, "v": 20, "s": [2, 3]},
+	{"n": "Форель", "r": 2, "lv": 4, "v": 26, "s": [0, 3]},
+	{"n": "Сом", "r": 2, "lv": 5, "v": 34, "s": [1, 2]},
+	{"n": "Осетр", "r": 3, "lv": 7, "v": 70, "s": [0, 1, 2, 3]},
+	{"n": "Золота рибка", "r": 3, "lv": 3, "v": 150, "s": [0, 1, 2, 3]},
+]
+const RARITY := ["Звичайна", "Непогана", "Рідкісна", "Легендарна"]
+# Культури: days — дні до врожаю, yield — кількість, seed — ціна насіння, best — найкращий сезон.
+const CROPS := {
+	"tomato": {"name": "Помідор", "days": 3.0, "yield": 4, "seed": 8, "best": 1, "color": "e0402f"},
+	"carrot": {"name": "Морква", "days": 2.0, "yield": 5, "seed": 5, "best": 0, "color": "ee8a2a"},
+	"strawberry": {"name": "Полуниця", "days": 3.0, "yield": 6, "seed": 12, "best": 0, "color": "d8344a"},
+	"pumpkin": {"name": "Гарбуз", "days": 5.0, "yield": 2, "seed": 15, "best": 2, "color": "e89a2a"},
+	"cabbage": {"name": "Капуста", "days": 3.0, "yield": 3, "seed": 8, "best": 2, "color": "7fcf6a"},
+}
+const VEG_PRICE := 6
 
 const STAGE_NAMES := {"baby": "Немовля", "child": "Дитина", "teen": "Підліток", "adult": "Дорослий"}
 const STAGE_AT := {"baby": 2880.0, "child": 8640.0, "teen": 14400.0}  # вік (хв гри), коли закінчується етап
@@ -309,7 +339,7 @@ static func furn_actions(id: String) -> Array:
 	if id == "bench":
 		return ["sit"]
 	if id == "garden_bed":
-		return ["garden"]
+		return ["sow_tomato", "sow_carrot", "sow_strawberry", "sow_pumpkin", "sow_cabbage", "water_bed", "garden", "harvest"]
 	if id == "easel":
 		return ["paint"]
 	if id == "piano":

@@ -16,3 +16,4 @@ var level: int = 0
 var user: Object = null
 var ox: float = 0.0
 var oz: float = 0.0
+var crop: Dictionary = {}

@@ -1113,15 +1113,6 @@ static func build(id: String, tint: Color) -> Node3D:
 		"garden_bed":
 			_box(n, Vector3(1.6, 0.25, 0.9), Vector3(0, 0.125, 0), Color("7a5230"))
 			_box(n, Vector3(1.5, 0.06, 0.8), Vector3(0, 0.26, 0), Color("4a3220"))
-			for k in 5:
-				var sp := MeshInstance3D.new()
-				var sm2 := SphereMesh.new()
-				sm2.radius = 0.12
-				sm2.height = 0.24
-				sp.mesh = sm2
-				sp.position = Vector3(-0.6 + float(k) * 0.3, 0.38, 0)
-				sp.material_override = _mat(Color("5fbf4a") if k % 2 == 0 else Color("e0584a"))
-				n.add_child(sp)
 		"easel":
 			for sx in [-0.25, 0.25]:
 				_box(n, Vector3(0.05, 1.5, 0.05), Vector3(sx, 0.75, -0.1), Color("8a5a36"))

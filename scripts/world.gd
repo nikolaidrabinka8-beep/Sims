@@ -1357,6 +1357,57 @@ func move_to(f: Furn, x0: int, z0: int, rot: int, slot := -1, fo := Vector2.ZERO
 		_position_node(g)
 
 
+## Малює рослини на грядці за станом f.crop (росток → зріла → зів'яла).
+func refresh_crop(f: Furn) -> void:
+	if f.node == null or not is_instance_valid(f.node):
+		return
+	var old := f.node.get_node_or_null("crop")
+	if old != null:
+		f.node.remove_child(old)
+		old.queue_free()
+	if f.crop.is_empty():
+		return
+	var cd: Dictionary = Data.CROPS.get(str(f.crop.get("id", "")), {})
+	if cd.is_empty():
+		return
+	var root := Node3D.new()
+	root.name = "crop"
+	var g: float = float(f.crop.get("g", 0.0))
+	var dead: bool = bool(f.crop.get("dead", false))
+	var col := Color(str(cd["color"]))
+	for ix in 4:
+		for iz in 2:
+			var m := MeshInstance3D.new()
+			var sp := SphereMesh.new()
+			var r := 0.05
+			var c := Color("5fbf4a")
+			var y := 0.3
+			if dead:
+				r = 0.06
+				c = Color("6a4a2a")
+			elif g >= 1.0:
+				r = 0.13
+				c = col
+				y = 0.4
+			elif g >= 0.5:
+				r = 0.1
+				c = Color("4fae3e")
+				y = 0.36
+			elif g >= 0.2:
+				r = 0.07
+				c = Color("5fbf4a")
+				y = 0.33
+			sp.radius = r
+			sp.height = r * 2.0
+			sp.radial_segments = 6
+			sp.rings = 3
+			m.mesh = sp
+			m.material_override = mat(c)
+			m.position = Vector3(-0.55 + float(ix) * 0.37, y, -0.2 + float(iz) * 0.4)
+			root.add_child(m)
+	f.node.add_child(root)
+
+
 func recolor(f: Furn, c: Color) -> void:
 	f.tint = c
 	var node: Node3D = f.node
@@ -1368,6 +1419,7 @@ func recolor(f: Furn, c: Color) -> void:
 		node.add_child(ch)
 	fresh.queue_free()
 	apply_tint(node, c)
+	refresh_crop(f)
 
 
 func _add_lamp_light(f: Furn) -> void:
@@ -1563,7 +1615,7 @@ func _level_dict() -> Dictionary:
 		ed.append([(k as Vector3i).x, (k as Vector3i).y, (k as Vector3i).z, edges[k]["type"], edges[k]["col"], float((edges[k] as Dictionary).get("h", WALL_H)), int((edges[k] as Dictionary).get("st", 0))])
 	var fu: Array = []
 	for f: Furn in furn:
-		fu.append([f.id, f.x0, f.z0, f.rot, f.tint.to_html(), f.slot, f.ox, f.oz])
+		fu.append([f.id, f.x0, f.z0, f.rot, f.tint.to_html(), f.slot, f.ox, f.oz, f.crop])
 	var ob: Array = []
 	for k in wobj:
 		ob.append([(k as Vector3i).x, (k as Vector3i).y, (k as Vector3i).z, str(wobj[k]["kind"]), int(wobj[k]["st"])])
@@ -1644,7 +1696,10 @@ func _level_load(d: Dictionary) -> void:
 			if (pass_i == 0) == small:
 				continue
 			if Catalog.ITEMS.has(id):
-				place(id, int(a[1]), int(a[2]), int(a[3]), Color(str(a[4])), int(a[5]) if a.size() > 5 else -1, Vector2(float(a[6]), float(a[7])) if a.size() > 7 else Vector2.ZERO)
+				var pf := place(id, int(a[1]), int(a[2]), int(a[3]), Color(str(a[4])), int(a[5]) if a.size() > 5 else -1, Vector2(float(a[6]), float(a[7])) if a.size() > 7 else Vector2.ZERO)
+				if pf != null and a.size() > 8 and a[8] is Dictionary:
+					pf.crop = a[8]
+					refresh_crop(pf)
 
 
 func from_dict(d: Dictionary) -> void:

@@ -490,6 +490,26 @@ func _process(dt: float) -> void:
 		game._weather_buffs(asim, true)
 		game._update_sky()
 		print("SMOKE weather season=%s temp=%s counts=%s" % [game.season_name(), game.temp_text(), str(wcount)])
+		var bed := Furn.new()
+		bed.id = "garden_bed"
+		bed.level = 0
+		bed.node = Node3D.new()
+		game.world.add_child(bed.node)
+		(game.world.lvls[0]["furn"] as Array).append(bed)
+		game._crop_action_done(asim, "sow_tomato", bed)
+		bed.crop["g"] = 0.99
+		bed.crop["wet"] = 5.0
+		game._tick_crops()
+		var ripe_ok: bool = game.crop_ripe(bed)
+		game._crop_action_done(asim, "harvest", bed)
+		var emp: bool = bed.crop.is_empty()
+		(game.world.lvls[0]["furn"] as Array).erase(bed)
+		bed.node.queue_free()
+		game.pantry["fish"] = 2
+		game.pantry["fish_val"] = 20.0
+		game.use_fish(1)
+		game.sell_goods("fish")
+		print("SMOKE garden ripe=%s emptied=%s fish_pick=%s coll=%s" % [str(ripe_ok), str(emp), str(game._pick_fish(3)["n"]), game.collection_text()])
 		print("SMOKE camera dist=%.1f yaw=%.2f pitch=%.1f" % [game.cam_dist, game.cam_yaw, game.cam_pitch])
 		game.save_game()
 		var jf := FileAccess.open("user://life_save.json", FileAccess.READ)

@@ -1087,12 +1087,29 @@ func show_action_menu(f: Furn) -> void:
 		return
 	var items: Array = []
 	for a in acts:
+		if not game.action_ok(f, str(a)):
+			continue
 		var ad: Dictionary = Data.ACTIONS[a]
-		items.append(["%s (%d хв)" % [str(ad["name"]), int(ad["min"])], _do_action.bind(str(a), f), not (s == null or s.away)])
+		var an := "%s (%d хв)" % [str(ad["name"]), int(ad["min"])]
+		if str(a).begins_with("sow_"):
+			an = "%s (§%d)" % [str(ad["name"]), int(Data.CROPS[str(a).substr(4)]["seed"])]
+		items.append([an, _do_action.bind(str(a), f), not (s == null or s.away)])
+	if f.id == "garden_bed":
+		items.append(["Стан: %s" % game.crop_status(f), _noop, true])
 	var wp := Vector3(float(f.x0) + 0.5, 1.0 + f.y, float(f.z0) + 0.5)
 	if f.node != null and is_instance_valid(f.node):
 		wp = f.node.global_position + Vector3(0, 0.9, 0)
 	_pie(str(Catalog.info(f.id)["name"]), items, wp)
+
+
+func _noop() -> void:
+	pass
+
+
+func _sell(kind: String) -> void:
+	game.sell_goods(kind)
+	close_menus()
+	show_sim_info()
 
 
 func _do_action(aid: String, f: Furn) -> void:
@@ -1333,6 +1350,11 @@ func show_sim_info() -> void:
 		_label(body, "👻 Привид", 22)
 		_btn(modal_footer, "Відпустити привида", game.release_ghost.bind(s), 260.0, 54.0, 20)
 	_label(body, game.pantry_text(), 20)
+	_label(body, game.collection_text(), 18)
+	if int(game.pantry.get("fish", 0)) > 0:
+		_btn(modal_footer, "Продати рибу (§%d)" % int(round(float(game.pantry.get("fish_val", 0.0)))), _sell.bind("fish"), 260.0, 54.0, 20)
+	if int(game.pantry.get("veg", 0)) > 0:
+		_btn(modal_footer, "Продати овочі (§%d)" % (int(game.pantry.get("veg", 0)) * Data.VEG_PRICE), _sell.bind("veg"), 260.0, 54.0, 20)
 	var tr := "Риси: "
 	var tl: Array = []
 	for t in (s.info.get("traits", []) as Array):

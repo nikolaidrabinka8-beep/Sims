@@ -339,24 +339,198 @@ func _start_meal(s: Sim, id: String) -> void:
 	s.enqueue({"kind": "act", "id": "eat_meal", "f": best, "left": float(Data.ACTIONS["eat_meal"]["min"]), "dish": dish, "table": best_t})
 
 
+# ---------------------------------------------------------------- грядки, риболовля, колекції
+
+var collection: Dictionary = {"fish": {}, "crops": {}}
+
+
+func crop_ripe(f: Furn) -> bool:
+	return not f.crop.is_empty() and float(f.crop.get("g", 0.0)) >= 1.0 and not bool(f.crop.get("dead", false))
+
+
+func bed_frozen(f: Furn) -> bool:
+	if season() != 3:
+		return false
+	world.push_level(f.level)
+	var inside: bool = world.is_indoor(Vector2i(f.x0, f.z0))
+	world.pop_level()
+	return not inside
+
+
+## Чи доступна дія для цієї грядки зараз.
+func action_ok(f: Furn, aid: String) -> bool:
+	if f.id != "garden_bed":
+		return true
+	var empty: bool = f.crop.is_empty()
+	if aid.begins_with("sow_"):
+		return empty
+	if aid == "harvest":
+		return not empty and (crop_ripe(f) or bool(f.crop.get("dead", false)))
+	if aid == "water_bed" or aid == "garden":
+		return not empty and not crop_ripe(f) and not bool(f.crop.get("dead", false))
+	return true
+
+
+func crop_status(f: Furn) -> String:
+	if f.crop.is_empty():
+		return "порожня"
+	var cd: Dictionary = Data.CROPS[str(f.crop["id"])]
+	if bool(f.crop.get("dead", false)):
+		return "%s: зів'яла" % str(cd["name"])
+	if crop_ripe(f):
+		return "%s: готово до збору" % str(cd["name"])
+	return "%s: %d%%%s" % [str(cd["name"]), int(float(f.crop.get("g", 0.0)) * 100.0), "" if float(f.crop.get("wet", 0.0)) > 0.0 else " (потрібен полив)"]
+
+
+func _tick_crops() -> void:
+	for li in World.MAX_LEVELS:
+		for f: Furn in (world.lvls[li]["furn"] as Array):
+			if str(f.id) != "garden_bed" or f.crop.is_empty() or bool(f.crop.get("dead", false)):
+				continue
+			var gb := int(float(f.crop.get("g", 0.0)) * 5.0)
+			world.push_level(li)
+			var inside: bool = world.is_indoor(Vector2i(f.x0, f.z0))
+			world.pop_level()
+			if (is_raining() or is_snowing()) and not inside:
+				f.crop["wet"] = 24.0
+			var cd: Dictionary = Data.CROPS[str(f.crop["id"])]
+			var mult := 1.0
+			if season() == int(cd["best"]):
+				mult = 1.3
+			if season() == 3 and not inside:
+				mult = 0.0
+			if float(f.crop.get("wet", 0.0)) > 0.0:
+				f.crop["wet"] = float(f.crop["wet"]) - 1.0
+				f.crop["dry"] = 0.0
+				f.crop["g"] = minf(1.0, float(f.crop.get("g", 0.0)) + mult * (1.0 + float(f.crop.get("care", 0.0))) / (float(cd["days"]) * 24.0))
+			else:
+				f.crop["dry"] = float(f.crop.get("dry", 0.0)) + 1.0
+				if float(f.crop["dry"]) >= 40.0:
+					f.crop["dead"] = true
+			var ga := int(float(f.crop.get("g", 0.0)) * 5.0)
+			if bool(f.crop.get("dead", false)) or ga != gb:
+				world.refresh_crop(f)
+			if crop_ripe(f) and ga == 5 and gb < 5:
+				toast("🌱 На грядці «%s» можна збирати врожай" % str(cd["name"]))
+
+
+func _crop_action_done(s: Sim, id: String, f: Furn) -> void:
+	if f == null:
+		return
+	var nm := str(s.info["name"])
+	if id.begins_with("sow_"):
+		var cid := id.substr(4)
+		var cd: Dictionary = Data.CROPS[cid]
+		money -= int(cd["seed"])
+		f.crop = {"id": cid, "g": 0.0, "wet": 0.0, "dry": 0.0, "care": 0.0, "dead": false}
+		world.refresh_crop(f)
+		toast("🌱 %s посадив(ла): %s. Не забувайте поливати" % [nm, str(cd["name"])])
+	elif id == "water_bed" and not f.crop.is_empty():
+		f.crop["wet"] = 30.0
+		f.crop["dry"] = 0.0
+		toast("💧 Грядку полито")
+	elif id == "garden" and not f.crop.is_empty():
+		f.crop["care"] = minf(0.6, float(f.crop.get("care", 0.0)) + 0.15)
+		f.crop["wet"] = maxf(float(f.crop.get("wet", 0.0)), 8.0)
+	elif id == "harvest" and not f.crop.is_empty():
+		if bool(f.crop.get("dead", false)):
+			toast("🥀 Зів'ялу культуру прибрано")
+		else:
+			var cd2: Dictionary = Data.CROPS[str(f.crop["id"])]
+			var n := int(cd2["yield"]) + s.level("gardening") / 3 + (1 if float(f.crop.get("care", 0.0)) >= 0.3 else 0)
+			pantry["veg"] = int(pantry.get("veg", 0)) + n
+			var cc: Dictionary = collection["crops"]
+			cc[str(cd2["name"])] = int(cc.get(str(cd2["name"]), 0)) + n
+			toast("🥕 %s зібрав(ла): %s ×%d. %s" % [nm, str(cd2["name"]), n, pantry_text()])
+		f.crop = {}
+		world.refresh_crop(f)
+
+
+func fish_chance(s: Sim) -> float:
+	var c := 40.0 + float(s.level("fishing")) * 5.0
+	var w := weather()
+	if w == 2:
+		c += 8.0
+	elif w == 3:
+		c -= 20.0
+	elif w == 4:
+		c -= 10.0
+	var hh := clock_min() / 60.0
+	if (hh >= 5.0 and hh <= 8.0) or (hh >= 17.0 and hh <= 20.0):
+		c += 10.0
+	if s.has_buff("Зосереджений"):
+		c += 5.0
+	return clampf(c, 10.0, 92.0)
+
+
+func _pick_fish(lvl: int) -> Dictionary:
+	var wts := [10.0, 5.0, 2.0, 0.7]
+	var pool: Array = []
+	var total := 0.0
+	for fd in Data.FISH2:
+		if int(fd["lv"]) <= lvl and (fd["s"] as Array).has(season()):
+			pool.append(fd)
+			total += float(wts[int(fd["r"])])
+	if pool.is_empty():
+		return Data.FISH2[0]
+	var roll := randf() * total
+	for fd in pool:
+		roll -= float(wts[int(fd["r"])])
+		if roll <= 0.0:
+			return fd
+	return pool[0]
+
+
+func use_fish(n: int) -> void:
+	var have := int(pantry.get("fish", 0))
+	if have <= 0:
+		return
+	var val := float(pantry.get("fish_val", 0.0))
+	pantry["fish_val"] = val * float(maxi(0, have - n)) / float(have)
+	pantry["fish"] = maxi(0, have - n)
+
+
+func sell_goods(kind: String) -> void:
+	var gain := 0
+	if kind == "fish":
+		gain = int(round(float(pantry.get("fish_val", 0.0))))
+		pantry["fish"] = 0
+		pantry["fish_val"] = 0.0
+	else:
+		gain = int(pantry.get("veg", 0)) * Data.VEG_PRICE
+		pantry["veg"] = 0
+	if gain <= 0:
+		return
+	money += gain
+	toast("💰 Продано на ринку: +§%d" % gain)
+	if sfx != null:
+		sfx.play("cash")
+
+
+func collection_text() -> String:
+	return "Альбом: риб %d/%d, культур %d/%d" % [(collection["fish"] as Dictionary).size(), Data.FISH2.size(), (collection["crops"] as Dictionary).size(), Data.CROPS.size()]
+
+
 func _hobby_done(s: Sim, id: String) -> void:
 	var nm := str(s.info["name"])
 	if id == "fish":
 		var lvl := s.level("fishing")
-		if randf() * 100.0 < 45.0 + float(lvl) * 5.0:
-			var idx := clampi(int(randf() * float(2 + lvl / 2)), 0, Data.FISH.size() - 1)
-			if lvl >= 3 and randf() < 0.04:
-				money += 150
-				toast("🐟 %s упіймав(ла) золоту рибку і продав(ла) за §150!" % nm)
+		if randf() * 100.0 < fish_chance(s):
+			var fd := _pick_fish(lvl)
+			var fc: Dictionary = collection["fish"]
+			var first := not fc.has(str(fd["n"]))
+			fc[str(fd["n"])] = int(fc.get(str(fd["n"]), 0)) + 1
+			if str(fd["n"]) == "Золота рибка":
+				money += int(fd["v"])
+				toast("🐟 %s упіймав(ла) золоту рибку і продав(ла) за §%d!" % [nm, int(fd["v"])])
 			else:
 				pantry["fish"] = int(pantry.get("fish", 0)) + 1
-				toast("🐟 %s упіймав(ла): %s. %s" % [nm, str(Data.FISH[idx]), pantry_text()])
+				pantry["fish_val"] = float(pantry.get("fish_val", 0.0)) + float(fd["v"])
+				toast("🐟 %s упіймав(ла): %s (%s)%s. %s" % [nm, str(fd["n"]), str(Data.RARITY[int(fd["r"])]), " — нова в альбомі!" if first else "", pantry_text()])
+			if first:
+				s.add_buff("Рибальський успіх", 5.0, 240.0)
 		else:
 			toast("🎣 %s: сьогодні не клює" % nm)
-	elif id == "garden":
-		var n := 1 + s.level("gardening") / 3
-		pantry["veg"] = int(pantry.get("veg", 0)) + n
-		toast("🥕 %s зібрав(ла) овочі +%d. %s" % [nm, n, pantry_text()])
 	elif id == "paint":
 		var lv := s.level("painting")
 		if lv >= 1:
@@ -374,7 +548,7 @@ func _hobby_done(s: Sim, id: String) -> void:
 		if r.is_empty():
 			return
 		pantry["veg"] = int(pantry.get("veg", 0)) - int(r["veg"])
-		pantry["fish"] = int(pantry.get("fish", 0)) - int(r["fish"])
+		use_fish(int(r["fish"]))
 		if randf() <= recipe_chance(s, r):
 			s.info["dish"] = str(r["model"])
 			s.add_need("hunger", float(r["hunger"]))
@@ -637,6 +811,7 @@ func _tick_hour(dm: float) -> void:
 		return
 	_hour_acc -= 60.0
 	_check_aspiration()
+	_tick_crops()
 	var hh := int(clock_min() / 60.0)
 	if hh == 8:
 		for e in Data.EVENTS:
@@ -2170,6 +2345,17 @@ func command_action(s: Sim, aid: String, f: Furn) -> void:
 	if s.queue.size() >= 5:
 		toast("Черга заповнена")
 		return
+	if f.id == "garden_bed":
+		if not action_ok(f, aid):
+			toast("Зараз це неможливо: %s" % crop_status(f))
+			return
+		if aid.begins_with("sow_"):
+			if money < int(Data.CROPS[aid.substr(4)]["seed"]):
+				toast("Не вистачає §%d на насіння" % int(Data.CROPS[aid.substr(4)]["seed"]))
+				return
+			if bed_frozen(f):
+				toast("Взимку просто неба нічого не росте — потрібне приміщення")
+				return
 	var left := float(a["min"])
 	if not _route(s, f.level):
 		return
@@ -2294,6 +2480,8 @@ func on_action_done(s: Sim, a: Dictionary) -> void:
 			_hosp_done(s, id, a)
 			return
 		_hobby_done(s, id)
+		if id.begins_with("sow_") or id == "water_bed" or id == "garden" or id == "harvest":
+			_crop_action_done(s, id, a.get("f"))
 		if id in ["cook", "cook_recipe", "snack"]:
 			_start_meal(s, id)
 		if id == "homework":
@@ -2538,7 +2726,7 @@ func _autonomy_inner(s: Sim) -> void:
 			if f.user != null or str(f.id) == "stairs":
 				continue
 			for aid in Data.furn_actions(f.id):
-				if aid == "outfit":
+				if aid == "outfit" or str(aid).begins_with("sow_") or not action_ok(f, str(aid)):
 					continue
 				var ad: Dictionary = Data.ACTIONS[aid]
 				var gain: float = float((ad.get("eff", {}) as Dictionary).get(worst, 0.0))
@@ -3196,7 +3384,7 @@ func save_game() -> void:
 		sl.append(d)
 	if Town.is_home(Town.lot(cur_lot)):
 		lots_saved[cur_lot] = world.to_dict()
-	var data := {"money": money, "minutes": minutes, "speed": speed_idx, "lots": lots_saved, "cur_lot": cur_lot, "home_lot": home_lot, "owned": owned, "pantry": pantry, "sims": sl,
+	var data := {"money": money, "minutes": minutes, "speed": speed_idx, "lots": lots_saved, "cur_lot": cur_lot, "home_lot": home_lot, "owned": owned, "pantry": pantry, "coll": collection, "sims": sl,
 		"focus": [focus.x, focus.z], "yaw": cam_yaw, "dist": cam_dist}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f != null:
@@ -3219,6 +3407,7 @@ func _load_save() -> void:
 		lots_saved = d["lots"]
 		owned = d.get("owned", [])
 		pantry = d.get("pantry", {"veg": 0, "fish": 0})
+		collection = d.get("coll", {"fish": {}, "crops": {}})
 		home_lot = str(d.get("home_lot", "R1"))
 		_enter_lot(str(d.get("cur_lot", home_lot)))
 	else:
