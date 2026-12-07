@@ -1637,7 +1637,7 @@ func show_finance() -> void:
 		pb.disabled = game.money < int(b["total"])
 	if game.power_off:
 		_label(body, "💡 Електрику відключено за борги", 20).add_theme_color_override("font_color", Color("e8574a"))
-	_label(body, "Наступний рахунок (орієнтовно) — день %d:" % (((game.day() - 1) / game.BILL_EVERY + 1) * Game.BILL_EVERY + 1), 20)
+	_label(body, "Наступний рахунок (орієнтовно) — день %d:" % (((game.day() - 1) / game.BILL_EVERY + 1) * game.BILL_EVERY + 1), 20)
 	var tot := 0
 	for it in game.bill_preview():
 		tot += int(it[1])
