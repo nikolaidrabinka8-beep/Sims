@@ -1,6 +1,7 @@
 extends Node3D
 ## Ділянка: підлога, стіни, меблі, сітка проходів.
 
+const Data = preload("res://scripts/data.gd")
 const Catalog = preload("res://scripts/catalog.gd")
 const Furn = preload("res://scripts/furn.gd")
 var GW := 32
