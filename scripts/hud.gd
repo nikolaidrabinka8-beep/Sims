@@ -1616,8 +1616,48 @@ func _open_menu() -> void:
 	_btn(body, "Карта міста", _open_town, 500.0, 60.0, 24)
 	var nb := _btn(body, "Новий персонаж (до 4)", _menu_new_sim, 500.0, 60.0, 24)
 	nb.disabled = game.sims.size() >= 4
+	var fb := _btn(body, "Фінанси й рахунки" + (" ⚠" if not game.bill.is_empty() else ""), show_finance, 500.0, 60.0, 24)
+	fb.disabled = false
 	_btn(body, "Налаштування", show_settings, 500.0, 60.0, 24)
 	_btn(body, "Зберегти й вийти в меню", _menu_exit, 500.0, 60.0, 24)
+
+
+func show_finance() -> void:
+	var body := _open_modal("Фінанси й рахунки")
+	_label(body, "Баланс: §%d" % game.money, 26)
+	if game.bill.is_empty():
+		_label(body, "Поточних рахунків немає", 20)
+	else:
+		var b: Dictionary = game.bill
+		var late: bool = bool(b.get("late", false))
+		_label(body, "Рахунок: §%d · сплатити до дня %d%s" % [int(b["total"]), int(b["due"]), " · ПРОСТРОЧЕНО" if late else ""], 22).add_theme_color_override("font_color", Color("e8574a") if late else Color("ee6c12"))
+		for it in (b["items"] as Array):
+			_label(body, "  %s: §%d" % [str(it[0]), int(it[1])], 18)
+		var pb := _btn(modal_footer, "Сплатити §%d" % int(b["total"]), _pay_bill_ui, 260.0, 54.0, 22)
+		pb.disabled = game.money < int(b["total"])
+	if game.power_off:
+		_label(body, "💡 Електрику відключено за борги", 20).add_theme_color_override("font_color", Color("e8574a"))
+	_label(body, "Наступний рахунок (орієнтовно) — день %d:" % (((game.day() - 1) / game.BILL_EVERY + 1) * Game.BILL_EVERY + 1), 20)
+	var tot := 0
+	for it in game.bill_preview():
+		tot += int(it[1])
+		_label(body, "  %s: §%d" % [str(it[0]), int(it[1])], 18)
+	_label(body, "  Разом ≈ §%d · вартість майна §%d" % [tot, game.property_value()], 18)
+	_btn(modal_footer, "Автоплатіж: %s" % ("увімк." if game.auto_pay else "вимк."), _toggle_autopay, 260.0, 54.0, 20)
+	if not game.bill_hist.is_empty():
+		_label(body, "Історія:", 20)
+		for hrow in game.bill_hist:
+			_label(body, "  день %d: §%d%s" % [int(hrow[0]), int(hrow[1]), " (з пенею)" if bool(hrow[2]) else ""], 17)
+
+
+func _pay_bill_ui() -> void:
+	game.pay_bill()
+	show_finance()
+
+
+func _toggle_autopay() -> void:
+	game.auto_pay = not game.auto_pay
+	show_finance()
 
 
 func _menu_new_sim() -> void:

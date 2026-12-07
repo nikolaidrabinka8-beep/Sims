@@ -777,8 +777,7 @@ func _process(dt: float) -> void:
 		last_day = day()
 		_gen_tasks_all()
 		toast("Новий день: %s, день %d" % [Data.DAYS[weekday()], day()])
-		if day() % 3 == 0:
-			_pay_bills()
+		_bills_daily()
 		if money < 0:
 			for s in sims:
 				s.add_buff("Борги", -10.0, 1440.0)
@@ -1027,7 +1026,8 @@ func _update_sky() -> void:
 			sc0 = sc0.lerp(Color("dfe8ec"), 0.6)
 			sc1 = sc1.lerp(Color("eef3f6"), 0.6)
 		world.set_season_tint(sc0, sc1)
-	var skey := int(clock_min() / 12.0) * 100 + int(rain_k * 20.0)
+	world.power_on = not (power_off and not world.public_lot)
+	var skey := int(clock_min() / 12.0) * 100 + int(rain_k * 20.0) + (7 if power_off else 0) * 1000000
 	if skey == sky_key:
 		return
 	sky_key = skey
@@ -3384,7 +3384,7 @@ func save_game() -> void:
 		sl.append(d)
 	if Town.is_home(Town.lot(cur_lot)):
 		lots_saved[cur_lot] = world.to_dict()
-	var data := {"money": money, "minutes": minutes, "speed": speed_idx, "lots": lots_saved, "cur_lot": cur_lot, "home_lot": home_lot, "owned": owned, "pantry": pantry, "coll": collection, "sims": sl,
+	var data := {"money": money, "minutes": minutes, "speed": speed_idx, "lots": lots_saved, "cur_lot": cur_lot, "home_lot": home_lot, "owned": owned, "pantry": pantry, "coll": collection, "bill": bill, "bill_hist": bill_hist, "auto_pay": auto_pay, "power_off": power_off, "sims": sl,
 		"focus": [focus.x, focus.z], "yaw": cam_yaw, "dist": cam_dist}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f != null:
@@ -3408,6 +3408,10 @@ func _load_save() -> void:
 		owned = d.get("owned", [])
 		pantry = d.get("pantry", {"veg": 0, "fish": 0})
 		collection = d.get("coll", {"fish": {}, "crops": {}})
+		bill = d.get("bill", {})
+		bill_hist = d.get("bill_hist", [])
+		auto_pay = bool(d.get("auto_pay", false))
+		power_off = bool(d.get("power_off", false))
 		home_lot = str(d.get("home_lot", "R1"))
 		_enter_lot(str(d.get("cur_lot", home_lot)))
 	else:
@@ -3497,16 +3501,97 @@ func _wish_event(s: Sim, kind: String, id: String) -> void:
 	_fill_wishes(s)
 
 
-func _pay_bills() -> void:
-	var bill := 30 + 3 * world.furn.size() + 25 * sims.size()
+# ---------------------------------------------------------------- рахунки й фінанси
+
+var bill: Dictionary = {}
+var bill_hist: Array = []
+var auto_pay := false
+var power_off := false
+const BILL_EVERY := 7
+const BILL_GRACE := 3
+
+
+func property_value() -> int:
+	var v := 0
+	for f: Furn in world.furn:
+		if Catalog.ITEMS.has(f.id):
+			v += int(Catalog.ITEMS[f.id]["price"])
+	return v
+
+
+## Склад наступного рахунку: світло, вода, податок на майно.
+func bill_preview() -> Array:
+	var lamps := world.lamp_lights.size()
+	var items: Array = [
+		["Електрика", 10 + 2 * lamps + world.furn.size() / 2],
+		["Вода", 6 + 7 * sims.size()],
+		["Податок на майно", int(float(property_value()) * 0.012)],
+	]
+	var k := 1.0
 	for fs in sims:
 		if fs.has_trait("frugal"):
-			bill = int(float(bill) * 0.75)
+			k = 0.75
 			break
-	money -= bill
-	toast("Комунальні рахунки: −§%d" % bill)
+	for it in items:
+		it[1] = int(float(it[1]) * k)
+	return items
+
+
+func _issue_bill() -> void:
+	var items := bill_preview()
+	var total := 0
+	for it in items:
+		total += int(it[1])
+	if bill.is_empty():
+		bill = {"items": items, "total": total, "issued": day(), "due": day() + BILL_GRACE, "late": false}
+	else:
+		for it in items:
+			(bill["items"] as Array).append(it)
+		bill["total"] = int(bill["total"]) + total
+	toast("📬 Новий рахунок: §%d. Сплатити до дня %d (Меню → Фінанси)" % [int(bill["total"]), int(bill["due"])])
 	if sfx != null:
-		sfx.play("error" if money < 0 else "click")
+		sfx.play("click")
+	if auto_pay:
+		pay_bill()
+
+
+func pay_bill() -> bool:
+	if bill.is_empty():
+		return false
+	var total := int(bill["total"])
+	if money < total:
+		toast("Не вистачає §%d, щоб сплатити рахунок" % (total - money))
+		return false
+	money -= total
+	bill_hist.push_front([day(), total, bool(bill.get("late", false))])
+	while bill_hist.size() > 8:
+		bill_hist.pop_back()
+	bill = {}
+	if power_off:
+		power_off = false
+		toast("💡 Електрику відновлено")
+	toast("✅ Рахунок сплачено: −§%d" % total)
+	if sfx != null:
+		sfx.play("cash")
+	return true
+
+
+func _bills_daily() -> void:
+	var d := day()
+	if d > 1 and d % BILL_EVERY == 1:
+		_issue_bill()
+	if bill.is_empty():
+		return
+	if d > int(bill["due"]):
+		if not bool(bill.get("late", false)):
+			bill["late"] = true
+			bill["total"] = int(bill["total"]) + int(float(bill["total"]) * 0.15)
+			toast("⚠️ Рахунок прострочено: пеня 15%. Нова сума §%d" % int(bill["total"]))
+		for s in sims:
+			s.add_buff("Борги", -8.0, 1440.0)
+		if d >= int(bill["due"]) + 2 and not power_off:
+			power_off = true
+			toast("💡 Електрику відключено за борги! Сплатіть рахунок (Меню → Фінанси)")
 
 
 # ---------------------------------------------------------------- сусіди: візити й вечірки

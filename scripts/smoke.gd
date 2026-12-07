@@ -338,7 +338,16 @@ func _process(dt: float) -> void:
 		an_sim.pose = "stand"
 		print("SMOKE anims=%d" % an_n)
 		game.set_view_level(0)
-		game._pay_bills()
+		game.bill = {}
+		game._issue_bill()
+		var bill_total: int = int(game.bill["total"])
+		game.bill["due"] = game.day() - 5
+		game._bills_daily()
+		game._bills_daily()
+		var pw_off: bool = game.power_off
+		game.money += 5000
+		var paid: bool = game.pay_bill()
+		print("SMOKE bill total=%d late_off=%s paid=%s power_back=%s" % [bill_total, str(pw_off), str(paid), str(not game.power_off)])
 		game.throw_party()
 		game._wish_event(s, "act", "shower")
 		print("SMOKE wishes=%d buffs=%d" % [s.wishes.size(), s.buffs.size()])

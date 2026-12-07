@@ -1442,12 +1442,15 @@ func _add_lamp_light(f: Furn) -> void:
 	lamp_lights.append({"f": f, "l": l})
 
 
+var power_on := true
+
+
 func set_night(n: float) -> void:
 	night = n
 	for rec in lamp_lights:
 		var l: OmniLight3D = rec["l"]
-		l.light_energy = clampf(n * 1.8, 0.0, 1.8)
-		l.visible = n > 0.05
+		l.light_energy = clampf(n * 1.8, 0.0, 1.8) if power_on else 0.0
+		l.visible = n > 0.05 and power_on
 
 
 func furn_at(t: Vector2i) -> Furn:
