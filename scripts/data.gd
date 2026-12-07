@@ -140,6 +140,11 @@ const ACTIONS := {
 	"sow_pumpkin": {"name": "Посадити: Гарбуз", "min": 15, "pose": "garden", "eff": {"hygiene": -3.0, "fun": 2.0}, "sk": {"gardening": 12.0}},
 	"sow_cabbage": {"name": "Посадити: Капуста", "min": 15, "pose": "garden", "eff": {"hygiene": -3.0, "fun": 2.0}, "sk": {"gardening": 12.0}},
 	"water_bed": {"name": "Полити грядку", "min": 10, "pose": "garden", "eff": {"hygiene": -2.0, "comfort": 3.0}, "sk": {"gardening": 8.0}},
+	"water_tree": {"name": "Полити дерево", "min": 12, "pose": "garden", "eff": {"hygiene": -2.0, "comfort": 3.0}, "sk": {"gardening": 8.0}},
+	"prune_tree": {"name": "Обрізати й доглянути", "min": 20, "pose": "garden", "eff": {"hygiene": -3.0, "fun": 3.0}, "sk": {"gardening": 14.0}},
+	"pick_orange": {"name": "Зібрати апельсини", "min": 15, "pose": "garden", "eff": {"hygiene": -2.0, "fun": 6.0}, "sk": {"gardening": 22.0}},
+	"eat_orange": {"name": "З'їсти апельсин", "min": 8, "pose": "garden", "eff": {"hunger": 12.0, "fun": 4.0}},
+	"replant_tree": {"name": "Посадити новий саджанець (§20)", "min": 15, "pose": "garden", "eff": {"hygiene": -3.0}, "sk": {"gardening": 6.0}},
 	"harvest": {"name": "Зібрати врожай", "min": 20, "pose": "garden", "eff": {"hygiene": -4.0, "fun": 6.0}, "sk": {"gardening": 28.0}},
 	"garden": {"name": "Прополоти й розпушити", "min": 45, "pose": "stand", "eff": {"fun": 5.0, "comfort": 4.0, "hygiene": -6.0}, "sk": {"gardening": 40.0}},
 	"paint": {"name": "Малювати картину", "min": 60, "pose": "stand", "eff": {"fun": 15.0}, "sk": {"painting": 40.0, "creativity": 10.0}},
@@ -260,6 +265,8 @@ const SOCIAL := {
 }
 # Рецепти: від найкращого. Потрібні продукти з комори (veg — овочі, fish — риба) і рівень готування.
 const RECIPES := [
+	{"id": "orange_juice", "name": "Апельсиновий фреш", "veg": 0, "fish": 0, "orange": 2, "lvl": 0, "hunger": 14.0, "fun": 8.0, "buff": "Бадьорість цитрусу", "bv": 5.0, "model": "cocktail"},
+	{"id": "orange_pie", "name": "Апельсиновий пиріг", "veg": 0, "fish": 0, "orange": 4, "lvl": 2, "hunger": 28.0, "fun": 14.0, "buff": "Солодкий цитрус", "bv": 7.0, "model": "pie"},
 	{"id": "gourmet", "name": "Вишукана вечеря", "veg": 2, "fish": 2, "lvl": 5, "hunger": 45.0, "fun": 14.0, "buff": "Гурман", "bv": 12.0, "model": "turkey"},
 	{"id": "sushi", "name": "Суші", "veg": 0, "fish": 1, "lvl": 4, "hunger": 30.0, "fun": 14.0, "buff": "Смачні суші", "bv": 8.0, "model": "sushi_salmon"},
 	{"id": "cake", "name": "Торт", "veg": 0, "fish": 0, "lvl": 4, "hunger": 22.0, "fun": 20.0, "buff": "Солодке щастя", "bv": 8.0, "model": "cake"},
@@ -301,6 +308,28 @@ const CROPS := {
 	"cabbage": {"name": "Капуста", "days": 3.0, "yield": 3, "seed": 8, "best": 2, "color": "7fcf6a"},
 }
 const VEG_PRICE := 6
+const ORANGE_PRICE := 9
+# Стадії апельсинового дерева: 0 саджанець, 1 молоде, 2 підліток, 3 доросле, 4 з плодами, 5 засохло.
+const TREE_DAYS := 4.0
+
+
+static func tree_new() -> Dictionary:
+	return {"tree": true, "age": 0.0, "wet": 24.0, "dry": 0.0, "care": 0.0, "fruit": 0, "regrow": 0.0, "dead": false, "stg": 0}
+
+
+static func tree_stage(c: Dictionary) -> int:
+	if c.is_empty():
+		return 0
+	if bool(c.get("dead", false)):
+		return 5
+	var a: float = float(c.get("age", 0.0))
+	if a >= TREE_DAYS:
+		return 4 if int(c.get("fruit", 0)) > 0 else 3
+	if a >= 2.5:
+		return 2
+	if a >= 1.0:
+		return 1
+	return 0
 
 const STAGE_NAMES := {"baby": "Немовля", "child": "Дитина", "teen": "Підліток", "adult": "Дорослий"}
 const STAGE_AT := {"baby": 2880.0, "child": 8640.0, "teen": 14400.0}  # вік (хв гри), коли закінчується етап
@@ -338,6 +367,8 @@ static func furn_actions(id: String) -> Array:
 		return ["swim"]
 	if id == "bench":
 		return ["sit"]
+	if id == "orange_tree":
+		return ["water_tree", "prune_tree", "pick_orange", "eat_orange", "replant_tree"]
 	if id == "garden_bed":
 		return ["sow_tomato", "sow_carrot", "sow_strawberry", "sow_pumpkin", "sow_cabbage", "water_bed", "garden", "harvest"]
 	if id == "easel":

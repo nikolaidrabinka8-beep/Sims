@@ -514,6 +514,30 @@ func _process(dt: float) -> void:
 		var emp: bool = bed.crop.is_empty()
 		(game.world.lvls[0]["furn"] as Array).erase(bed)
 		bed.node.queue_free()
+		var tr := Furn.new()
+		tr.id = "orange_tree"
+		tr.level = 0
+		tr.node = Node3D.new()
+		game.world.add_child(tr.node)
+		(game.world.lvls[0]["furn"] as Array).append(tr)
+		game._tree_action_done(asim, "water_tree", tr)
+		tr.crop["age"] = 4.0
+		tr.crop["regrow"] = 47.5
+		tr.crop["wet"] = 10.0
+		game._tick_trees()
+		var fr_ok: bool = int(tr.crop.get("fruit", 0)) > 0 or game.season() == 3
+		if int(tr.crop.get("fruit", 0)) == 0:
+			tr.crop["fruit"] = 5
+		var st_fruit: int = Data.tree_stage(tr.crop)
+		game.world.refresh_tree(tr)
+		game._tree_action_done(asim, "pick_orange", tr)
+		var got: int = int(game.pantry.get("orange", 0))
+		game.pantry["orange"] = 4
+		var can: bool = game.recipe_has(game.recipe_by_id("orange_pie"))
+		game.sell_goods("orange")
+		print("SMOKE orange fruit_ok=%s stage=%d picked=%d recipe=%s sold=%s" % [str(fr_ok), st_fruit, got, str(can), str(int(game.pantry.get("orange", 0)) == 0)])
+		(game.world.lvls[0]["furn"] as Array).erase(tr)
+		tr.node.queue_free()
 		game.pantry["fish"] = 2
 		game.pantry["fish_val"] = 20.0
 		game.use_fish(1)

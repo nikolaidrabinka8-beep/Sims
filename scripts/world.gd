@@ -1359,7 +1359,28 @@ func move_to(f: Furn, x0: int, z0: int, rot: int, slot := -1, fo := Vector2.ZERO
 
 
 ## Малює рослини на грядці за станом f.crop (росток → зріла → зів'яла).
+func refresh_tree(f: Furn) -> void:
+	if f.node == null or not is_instance_valid(f.node):
+		return
+	var st: int = Data.tree_stage(f.crop)
+	if f.crop.has("stg") and int(f.crop["stg"]) == st and f.node.get_child_count() > 0 and bool(f.node.get_meta("tree_built", false)):
+		return
+	f.crop["stg"] = st
+	for ch in f.node.get_children():
+		f.node.remove_child(ch)
+		ch.queue_free()
+	var fresh := Catalog.orange_node(st)
+	for ch in fresh.get_children():
+		fresh.remove_child(ch)
+		f.node.add_child(ch)
+	fresh.queue_free()
+	f.node.set_meta("tree_built", true)
+
+
 func refresh_crop(f: Furn) -> void:
+	if str(f.id) == "orange_tree":
+		refresh_tree(f)
+		return
 	if f.node == null or not is_instance_valid(f.node):
 		return
 	var old := f.node.get_node_or_null("crop")

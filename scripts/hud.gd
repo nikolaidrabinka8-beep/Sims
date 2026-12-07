@@ -1096,6 +1096,8 @@ func show_action_menu(f: Furn) -> void:
 		items.append([an, _do_action.bind(str(a), f), not (s == null or s.away)])
 	if f.id == "garden_bed":
 		items.append(["Стан: %s" % game.crop_status(f), _noop, true])
+	if f.id == "orange_tree":
+		items.append(["Стан: %s" % game.tree_status(f), _noop, true])
 	var wp := Vector3(float(f.x0) + 0.5, 1.0 + f.y, float(f.z0) + 0.5)
 	if f.node != null and is_instance_valid(f.node):
 		wp = f.node.global_position + Vector3(0, 0.9, 0)
@@ -1353,6 +1355,8 @@ func show_sim_info() -> void:
 	_label(body, game.collection_text(), 18)
 	if int(game.pantry.get("fish", 0)) > 0:
 		_btn(modal_footer, "Продати рибу (§%d)" % int(round(float(game.pantry.get("fish_val", 0.0)))), _sell.bind("fish"), 260.0, 54.0, 20)
+	if int(game.pantry.get("orange", 0)) > 0:
+		_btn(modal_footer, "Продати апельсини (§%d)" % (int(game.pantry.get("orange", 0)) * Data.ORANGE_PRICE), _sell.bind("orange"), 260.0, 54.0, 20)
 	if int(game.pantry.get("veg", 0)) > 0:
 		_btn(modal_footer, "Продати овочі (§%d)" % (int(game.pantry.get("veg", 0)) * Data.VEG_PRICE), _sell.bind("veg"), 260.0, 54.0, 20)
 	var tr := "Риси: "
@@ -1465,6 +1469,8 @@ func show_recipes(s: Node, f: Furn) -> void:
 			need.append("овочі ×%d" % int(r["veg"]))
 		if int(r["fish"]) > 0:
 			need.append("риба ×%d" % int(r["fish"]))
+		if int(r.get("orange", 0)) > 0:
+			need.append("апельсини ×%d" % int(r["orange"]))
 		var chance := int(round(game.recipe_chance(s, r) * 100.0))
 		var has: bool = game.recipe_has(r)
 		var txt := "%s  (рівень %d, %s, успіх %d%%)" % [str(r["name"]), int(r["lvl"]), ", ".join(need) if not need.is_empty() else "без продуктів", chance]

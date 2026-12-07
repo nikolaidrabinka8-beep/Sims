@@ -267,7 +267,7 @@ func current_event() -> Dictionary:
 
 
 func pantry_text() -> String:
-	return "Комора: овочі %d, риба %d" % [int(pantry.get("veg", 0)), int(pantry.get("fish", 0))]
+	return "Комора: овочі %d, риба %d, апельсини %d" % [int(pantry.get("veg", 0)), int(pantry.get("fish", 0)), int(pantry.get("orange", 0))]
 
 
 func best_recipe(s: Sim) -> Dictionary:
@@ -278,7 +278,7 @@ func best_recipe(s: Sim) -> Dictionary:
 
 
 func recipe_has(r: Dictionary) -> bool:
-	return int(pantry.get("veg", 0)) >= int(r["veg"]) and int(pantry.get("fish", 0)) >= int(r["fish"])
+	return int(pantry.get("veg", 0)) >= int(r["veg"]) and int(pantry.get("fish", 0)) >= int(r["fish"]) and int(pantry.get("orange", 0)) >= int(r.get("orange", 0))
 
 
 ## Шанс, що страва вдасться: залежить від різниці між навичкою й рівнем рецепта.
@@ -359,6 +359,16 @@ func bed_frozen(f: Furn) -> bool:
 
 ## Чи доступна дія для цієї грядки зараз.
 func action_ok(f: Furn, aid: String) -> bool:
+	if f.id == "orange_tree":
+		var c: Dictionary = f.crop if not f.crop.is_empty() else Data.tree_new()
+		var dead: bool = bool(c.get("dead", false))
+		if aid == "replant_tree":
+			return dead
+		if aid == "pick_orange" or aid == "eat_orange":
+			return not dead and int(c.get("fruit", 0)) > 0
+		if aid == "water_tree" or aid == "prune_tree":
+			return not dead
+		return true
 	if f.id != "garden_bed":
 		return true
 	var empty: bool = f.crop.is_empty()
@@ -369,6 +379,82 @@ func action_ok(f: Furn, aid: String) -> bool:
 	if aid == "water_bed" or aid == "garden":
 		return not empty and not crop_ripe(f) and not bool(f.crop.get("dead", false))
 	return true
+
+
+func tree_status(f: Furn) -> String:
+	var c: Dictionary = f.crop if not f.crop.is_empty() else Data.tree_new()
+	var st: int = Data.tree_stage(c)
+	if st == 5:
+		return "засохло"
+	var names := ["саджанець", "молоде деревце", "підростає", "доросле, чекає плоди", "плоди: %d" % int(c.get("fruit", 0))]
+	var t := str(names[st])
+	if st < 3:
+		t += " (%d%%)" % int(minf(1.0, float(c.get("age", 0.0)) / Data.TREE_DAYS) * 100.0)
+	if float(c.get("wet", 0.0)) <= 0.0:
+		t += ", потрібен полив"
+	return t
+
+
+func _tick_trees() -> void:
+	for li in World.MAX_LEVELS:
+		for f: Furn in (world.lvls[li]["furn"] as Array):
+			if str(f.id) != "orange_tree":
+				continue
+			if f.crop.is_empty():
+				f.crop = Data.tree_new()
+			if bool(f.crop.get("dead", false)):
+				continue
+			var c: Dictionary = f.crop
+			world.push_level(li)
+			var inside: bool = world.is_indoor(Vector2i(f.x0, f.z0))
+			world.pop_level()
+			if (is_raining() or is_snowing()) and not inside:
+				c["wet"] = 24.0
+			var winter: bool = season() == 3 and not inside
+			var mult := 0.0 if winter else (1.2 if season() == 1 else 1.0)
+			if float(c.get("wet", 0.0)) > 0.0:
+				if not winter:
+					c["wet"] = float(c["wet"]) - 1.0
+				c["dry"] = 0.0
+				c["age"] = float(c.get("age", 0.0)) + mult * (1.0 + float(c.get("care", 0.0))) / 24.0
+			elif not winter:
+				c["dry"] = float(c.get("dry", 0.0)) + 1.0
+				if float(c["dry"]) >= 72.0:
+					c["dead"] = true
+					toast("🥀 Апельсинове дерево засохло без поливу")
+			if not bool(c.get("dead", false)) and float(c.get("age", 0.0)) >= Data.TREE_DAYS and int(c.get("fruit", 0)) == 0 and float(c.get("wet", 0.0)) > 0.0:
+				c["regrow"] = float(c.get("regrow", 0.0)) + mult * (1.0 + float(c.get("care", 0.0)))
+				if float(c["regrow"]) >= 48.0:
+					c["regrow"] = 0.0
+					c["fruit"] = 5 + (2 if float(c.get("care", 0.0)) >= 0.3 else 0)
+					toast("🍊 На апельсиновому дереві достигли плоди")
+			world.refresh_tree(f)
+
+
+func _tree_action_done(s: Sim, id: String, f: Furn) -> void:
+	if f.crop.is_empty():
+		f.crop = Data.tree_new()
+	var c: Dictionary = f.crop
+	var nm := str(s.info["name"])
+	if id == "water_tree":
+		c["wet"] = 36.0
+		c["dry"] = 0.0
+		toast("💧 Дерево полито")
+	elif id == "prune_tree":
+		c["care"] = minf(0.6, float(c.get("care", 0.0)) + 0.15)
+		c["wet"] = maxf(float(c.get("wet", 0.0)), 10.0)
+	elif id == "pick_orange" and int(c.get("fruit", 0)) > 0:
+		var n := int(c["fruit"]) + s.level("gardening") / 4
+		c["fruit"] = 0
+		pantry["orange"] = int(pantry.get("orange", 0)) + n
+		toast("🍊 %s зібрав(ла) апельсини ×%d. %s" % [nm, n, pantry_text()])
+	elif id == "eat_orange" and int(c.get("fruit", 0)) > 0:
+		c["fruit"] = int(c["fruit"]) - 1
+	elif id == "replant_tree":
+		money -= 20
+		f.crop = Data.tree_new()
+		toast("🌱 %s посадив(ла) новий саджанець" % nm)
+	world.refresh_tree(f)
 
 
 func crop_status(f: Furn) -> String:
@@ -416,6 +502,9 @@ func _tick_crops() -> void:
 
 func _crop_action_done(s: Sim, id: String, f: Furn) -> void:
 	if f == null:
+		return
+	if f.id == "orange_tree":
+		_tree_action_done(s, id, f)
 		return
 	var nm := str(s.info["name"])
 	if id.begins_with("sow_"):
@@ -496,6 +585,9 @@ func sell_goods(kind: String) -> void:
 		gain = int(round(float(pantry.get("fish_val", 0.0))))
 		pantry["fish"] = 0
 		pantry["fish_val"] = 0.0
+	elif kind == "orange":
+		gain = int(pantry.get("orange", 0)) * Data.ORANGE_PRICE
+		pantry["orange"] = 0
 	else:
 		gain = int(pantry.get("veg", 0)) * Data.VEG_PRICE
 		pantry["veg"] = 0
@@ -548,6 +640,7 @@ func _hobby_done(s: Sim, id: String) -> void:
 		if r.is_empty():
 			return
 		pantry["veg"] = int(pantry.get("veg", 0)) - int(r["veg"])
+		pantry["orange"] = int(pantry.get("orange", 0)) - int(r.get("orange", 0))
 		use_fish(int(r["fish"]))
 		if randf() <= recipe_chance(s, r):
 			s.info["dish"] = str(r["model"])
@@ -811,6 +904,7 @@ func _tick_hour(dm: float) -> void:
 	_hour_acc -= 60.0
 	_check_aspiration()
 	_tick_crops()
+	_tick_trees()
 	var hh := int(clock_min() / 60.0)
 	if hh == 8:
 		for e in Data.EVENTS:
@@ -2345,6 +2439,13 @@ func command_action(s: Sim, aid: String, f: Furn) -> void:
 	if s.queue.size() >= 5:
 		toast("Черга заповнена")
 		return
+	if f.id == "orange_tree":
+		if not action_ok(f, aid):
+			toast("Зараз це неможливо: %s" % tree_status(f))
+			return
+		if aid == "replant_tree" and money < 20:
+			toast("Не вистачає §20 на саджанець")
+			return
 	if f.id == "garden_bed":
 		if not action_ok(f, aid):
 			toast("Зараз це неможливо: %s" % crop_status(f))
@@ -2480,7 +2581,7 @@ func on_action_done(s: Sim, a: Dictionary) -> void:
 			_hosp_done(s, id, a)
 			return
 		_hobby_done(s, id)
-		if id.begins_with("sow_") or id == "water_bed" or id == "garden" or id == "harvest":
+		if id.begins_with("sow_") or id in ["water_bed", "garden", "harvest", "water_tree", "prune_tree", "pick_orange", "eat_orange", "replant_tree"]:
 			_crop_action_done(s, id, a.get("f"))
 		if id in ["cook", "cook_recipe", "snack"]:
 			_start_meal(s, id)
@@ -2726,7 +2827,7 @@ func _autonomy_inner(s: Sim) -> void:
 			if f.user != null or str(f.id) == "stairs":
 				continue
 			for aid in Data.furn_actions(f.id):
-				if aid == "outfit" or str(aid).begins_with("sow_") or not action_ok(f, str(aid)):
+				if aid == "outfit" or str(aid).begins_with("sow_") or str(aid) == "replant_tree" or not action_ok(f, str(aid)):
 					continue
 				var ad: Dictionary = Data.ACTIONS[aid]
 				var gain: float = float((ad.get("eff", {}) as Dictionary).get(worst, 0.0))

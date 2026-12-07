@@ -1578,7 +1578,7 @@ func _animate(sdt: float) -> void:
 			hx = 0.1
 			lean = -0.08 * pow(fc, 6.0)
 			hy = sin(phase * 0.8) * 0.15
-		"garden", "sow_tomato", "sow_carrot", "sow_strawberry", "sow_pumpkin", "sow_cabbage", "water_bed", "harvest":
+		"garden", "sow_tomato", "sow_carrot", "sow_strawberry", "sow_pumpkin", "sow_cabbage", "water_bed", "harvest", "water_tree", "prune_tree", "pick_orange", "eat_orange", "replant_tree":
 			var gd := 0.5 + 0.5 * sin(phase * 2.0)
 			lean = 0.55 * gd
 			la = -0.6 - 0.7 * gd
