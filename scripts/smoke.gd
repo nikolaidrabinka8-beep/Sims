@@ -440,6 +440,36 @@ func _process(dt: float) -> void:
 		game.tz_pitch = 40.0
 		for ci in 30:
 			game._cam_step(0.05)
+		# особисті та соціальні дії
+		var fa := 0
+		for fid in Data.ACTIONS:
+			if str(Data.ACTIONS[fid].get("free", "")) == "":
+				continue
+			game.command_self(an_sim, str(fid))
+			an_sim.cur = {"kind": "act", "state": "do", "id": str(fid), "left": 1.0}
+			an_sim.pose = str(Data.ACTIONS[fid]["pose"])
+			an_sim._animate(0.1)
+			an_sim._do(1.0)
+			game.on_action_done(an_sim, {"kind": "act", "id": str(fid)})
+			an_sim.cancel_all()
+			fa += 1
+		var o2 = game._add_household_sim({"name": "Тест", "gender": "m", "skin": 0, "hair": 1, "style": 1, "beard": 0, "shirt": 0, "pants": 0, "head": 0, "traits": [], "asp": "", "stage": "adult"}, an_sim.tile)
+		var sc := 0
+		var sbad: Array = []
+		for sid in Data.SOCIAL:
+			var sdd: Dictionary = Data.SOCIAL[sid]
+			if sdd.has("care") or sdd.has("preg") or str(sid) == "propose":
+				continue
+			for rk in ["cat", "name", "min", "fr", "ro", "soc", "need_fr", "need_ro", "diff"]:
+				if not sdd.has(rk):
+					sbad.append(str(sid) + ":" + rk)
+			an_sim.cur = {"kind": "social", "state": "do", "id": str(sid), "other": o2, "left": 1.0}
+			an_sim.pose = "talk"
+			an_sim._animate(0.1)
+			game._resolve_social(an_sim, {"kind": "social", "id": str(sid), "other": o2})
+			an_sim.cur = {}
+			sc += 1
+		print("SMOKE actions free=%d social=%d bad=%s" % [fa, sc, str(sbad)])
 		print("SMOKE camera dist=%.1f yaw=%.2f pitch=%.1f" % [game.cam_dist, game.cam_yaw, game.cam_pitch])
 		game.save_game()
 		var jf := FileAccess.open("user://life_save.json", FileAccess.READ)

@@ -1119,8 +1119,9 @@ func _social_refresh() -> void:
 	if str(t.stage()) == "baby":
 		social_cat = 3
 	if social_cat < 0:
-		for i in 3:
-			items.append([str(Data.SOCIAL_CATS[i]), _social_cat.bind(i), true])
+		for ci in Data.SOCIAL_MENU:
+			var cn: int = int(ci)
+			items.append([str(Data.SOCIAL_CATS[cn]), _social_cat.bind(cn), cn != 1 or str(t.stage()) == "adult"])
 	else:
 		for sid in Data.SOCIAL:
 			var sd: Dictionary = Data.SOCIAL[sid]
@@ -1137,6 +1138,50 @@ func _social_refresh() -> void:
 		if social_cat != 3:
 			items.append(["< Назад", _social_cat.bind(-1), true])
 	_pie("%s · дружба %d, романтика %d" % [str(t.info["name"]), int(r["fr"]), int(r["ro"])], items, t.global_position + Vector3(0, 1.0, 0))
+
+
+## Меню особистих дій: тап по своєму активному персонажу.
+var self_cat := ""
+
+
+func show_self_menu() -> void:
+	self_cat = ""
+	_self_refresh()
+
+
+func _self_refresh() -> void:
+	var s: Node = _s()
+	if s == null:
+		return
+	var items: Array = []
+	var ok: bool = not s.away and not s.is_ghost() and str(s.stage()) != "baby"
+	if self_cat == "":
+		for c in Data.SELF_CATS:
+			items.append([str(c[1]), _self_cat.bind(str(c[0])), ok])
+		items.append(["Особа", _self_info, true])
+	else:
+		for aid in Data.ACTIONS:
+			var ad: Dictionary = Data.ACTIONS[aid]
+			if str(ad.get("free", "")) != self_cat:
+				continue
+			items.append(["%s (%d хв)" % [str(ad["name"]), int(ad["min"])], _do_self.bind(str(aid)), ok])
+		items.append(["< Назад", _self_cat.bind(""), true])
+	_pie(str(s.info["name"]), items, s.global_position + Vector3(0, 1.0, 0))
+
+
+func _self_info() -> void:
+	close_menus()
+	show_sim_info()
+
+
+func _self_cat(c: String) -> void:
+	self_cat = c
+	_self_refresh()
+
+
+func _do_self(aid: String) -> void:
+	close_menus()
+	game.command_self(_s(), aid)
 
 
 func _social_cat(i: int) -> void:

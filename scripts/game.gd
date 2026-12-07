@@ -1280,7 +1280,7 @@ func _tap(p: Vector2) -> void:
 		hud.close_menus()
 		if sims.has(best):
 			if best == cur_sim():
-				hud.show_sim_info()
+				hud.show_self_menu()
 			else:
 				select_sim(sims.find(best))
 		else:
@@ -2079,6 +2079,9 @@ func command_social(s: Sim, other: Sim, sid: String) -> void:
 	if s == null or other == null or s.away:
 		return
 	var sd: Dictionary = Data.SOCIAL[sid]
+	if sd.has("cost") and money < int(sd["cost"]):
+		toast("Не вистачає §%d" % int(sd["cost"]))
+		return
 	if not _route(s, other.lv):
 		return
 	s.enqueue({"kind": "social", "id": sid, "other": other, "left": float(sd["min"])})
@@ -2262,6 +2265,14 @@ func _resolve_social(s: Sim, a: Dictionary) -> void:
 		if ok:
 			s.remove_buff("Закоханий")
 			o.add_buff("Закоханий", 8.0, 360.0)
+	var fo: String = str(sd.get("force", ""))
+	if fo == "ok":
+		ok = true
+	elif fo == "never":
+		ok = false
+	elif fo == "mixed":
+		ok = randf() < 0.5
+		dfr = 3 if ok else -3
 	if sid == "prank":
 		if ok:
 			s.add_need("fun", 10.0)
@@ -2288,7 +2299,9 @@ func _resolve_social(s: Sim, a: Dictionary) -> void:
 		_wedding_party()
 	if ok and sd.has("preg"):
 		_try_pregnancy(s, o, float(sd["preg"]))
-	if ok and int(sd["cat"]) == 1 and sid != "confess":
+	if ok:
+		_social_extras(s, o, sd)
+	if ok and int(sd["cat"]) == 1 and sid != "confess" and sid != "breakup":
 		s.add_buff("Закоханий", 8.0, 360.0)
 		o.add_buff("Закоханий", 8.0, 360.0)
 	r["fr"] = clampi(int(r["fr"]) + dfr, -100, 100)
@@ -2307,6 +2320,53 @@ func _resolve_social(s: Sim, a: Dictionary) -> void:
 		toast("%s: «%s» — не вийшло. Дружба з %s: %d" % [str(s.info["name"]), str(sd["name"]), n, int(r["fr"])])
 	if sfx != null:
 		sfx.play("click" if ok else "error")
+
+
+## Додаткові ефекти вдалої соціальної дії, описані даними (потреби, навички, настрій, гроші).
+func _social_extras(s: Sim, o: Sim, sd: Dictionary) -> void:
+	var sn: Dictionary = sd.get("sn", {})
+	for k in sn:
+		s.add_need(str(k), float(sn[k]))
+	var on: Dictionary = sd.get("on", {})
+	for k in on:
+		o.add_need(str(k), float(on[k]))
+	var xp: Dictionary = sd.get("xp", {})
+	for k in xp:
+		s.add_xp(str(k), float(xp[k]))
+	var oxp: Dictionary = sd.get("oxp", {})
+	if not oxp.is_empty():
+		var ks: Array = oxp.keys()
+		var pk: String = str(ks[randi() % ks.size()])
+		o.add_xp(pk, float(oxp[pk]))
+		toast("📚 %s навчився(лась): %s" % [str(o.info["name"]), str(Data.SKILLS.get(pk, pk))])
+	if sd.has("ob"):
+		var ob: Array = sd["ob"]
+		o.add_buff(str(ob[0]), float(ob[1]), float(ob[2]))
+	if sd.has("sb"):
+		var sb: Array = sd["sb"]
+		s.add_buff(str(sb[0]), float(sb[1]), float(sb[2]))
+	if sd.has("clear"):
+		s.remove_buff(str(sd["clear"]))
+	if sd.has("clear_o"):
+		o.remove_buff(str(sd["clear_o"]))
+	if sd.has("cost"):
+		money = maxi(0, money - int(sd["cost"]))
+	if sd.has("money"):
+		money += int(sd["money"])
+
+
+## Особиста дія без меблів: персонаж робить її де стоїть.
+func command_self(s: Sim, aid: String) -> void:
+	if s == null or s.away or s.is_ghost() or s.stage() == "baby":
+		return
+	if not Data.ACTIONS.has(aid):
+		return
+	if s.queue.size() >= 5:
+		toast("Черга заповнена")
+		return
+	s.enqueue({"kind": "act", "id": aid, "left": float(Data.ACTIONS[aid]["min"])})
+	if sfx != null:
+		sfx.play("click")
 
 
 # ---------------------------------------------------------------- автономія

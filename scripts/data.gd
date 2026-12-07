@@ -144,9 +144,26 @@ const ACTIONS := {
 	"plunge": {"name": "Прочистити сантехніку", "min": 8, "pose": "stand", "eff": {"comfort": 3.0, "fun": -2.0}},
 	"dry": {"name": "Витертися рушником", "min": 5, "pose": "stand", "eff": {"hygiene": 12.0, "comfort": 5.0}},
 	"art": {"name": "Роздивитися картину", "min": 15, "pose": "stand", "eff": {"fun": 6.0}, "sk": {"creativity": 12.0}},
+	"stretch": {"name": "Потягнутися", "min": 5, "pose": "stand", "free": "rest", "eff": {"comfort": 14.0, "energy": 6.0}},
+	"breathe": {"name": "Подихати свіжим повітрям", "min": 6, "pose": "stand", "free": "rest", "eff": {"comfort": 18.0, "fun": 6.0}},
+	"meditate": {"name": "Медитувати", "min": 30, "pose": "stand", "free": "rest", "eff": {"comfort": 14.0, "fun": 3.0, "energy": 4.0}, "sk": {"logic": 10.0}},
+	"yoga": {"name": "Займатися йогою", "min": 30, "pose": "stand", "free": "sport", "eff": {"comfort": 10.0, "fun": 4.0, "energy": -3.0}, "sk": {"fitness": 22.0}},
+	"daydream": {"name": "Мріяти", "min": 20, "pose": "stand", "free": "rest", "eff": {"fun": 12.0, "comfort": 5.0}},
+	"stargaze": {"name": "Дивитися на небо", "min": 15, "pose": "stand", "free": "rest", "eff": {"fun": 10.0, "comfort": 8.0}},
+	"think": {"name": "Розмірковувати", "min": 20, "pose": "stand", "free": "rest", "eff": {"fun": 3.0, "comfort": 3.0}, "sk": {"logic": 16.0}},
+	"pushups": {"name": "Віджиматися", "min": 15, "pose": "workout", "free": "sport", "eff": {"energy": -7.0, "hygiene": -5.0, "fun": 2.0}, "sk": {"fitness": 34.0}},
+	"squats": {"name": "Присідати", "min": 12, "pose": "stand", "free": "sport", "eff": {"energy": -6.0, "hygiene": -4.0}, "sk": {"fitness": 26.0}},
+	"jog": {"name": "Бігати на місці", "min": 15, "pose": "stand", "free": "sport", "eff": {"energy": -6.0, "hygiene": -5.0, "fun": 3.0}, "sk": {"fitness": 26.0}},
+	"shadowbox": {"name": "Бій з тінню", "min": 20, "pose": "stand", "free": "sport", "eff": {"energy": -8.0, "hygiene": -6.0, "fun": 8.0}, "sk": {"fitness": 30.0}},
+	"jump": {"name": "Стрибати від радості", "min": 8, "pose": "stand", "free": "fun", "eff": {"fun": 16.0, "energy": -4.0}},
+	"laugh": {"name": "Весело сміятися", "min": 5, "pose": "stand", "free": "fun", "eff": {"fun": 14.0, "comfort": 4.0}},
+	"freedance": {"name": "Потанцювати для себе", "min": 20, "pose": "dance", "free": "fun", "eff": {"fun": 16.0, "energy": -5.0}, "sk": {"fitness": 10.0, "charisma": 6.0}},
+	"sing": {"name": "Співати", "min": 20, "pose": "stand", "free": "fun", "eff": {"fun": 12.0}, "sk": {"music": 24.0, "charisma": 8.0}},
+	"juggle": {"name": "Жонглювати", "min": 20, "pose": "stand", "free": "fun", "eff": {"fun": 12.0}, "sk": {"creativity": 22.0}},
 	"outfit": {"name": "Змінити одяг", "min": 5, "pose": "stand", "eff": {"fun": 3.0}},
 }
 
+const SELF_CATS := [["rest", "Відпочинок"], ["sport", "Спорт"], ["fun", "Розваги"]]
 const NEED_SOCIAL := {"social": 25.0}
 
 # Соціальні дії: id -> параметри
@@ -167,11 +184,47 @@ const SOCIAL := {
 	"baby_play": {"cat": 3, "name": "Пограти з немовлям", "min": 15, "fr": 0, "ro": 0, "soc": 20.0, "need_fr": -100, "need_ro": 0, "diff": 0, "care": {"fun": 45.0, "social": 30.0}},
 	"baby_sleep": {"cat": 3, "name": "Вкласти спати", "min": 12, "fr": 0, "ro": 0, "soc": 8.0, "need_fr": -100, "need_ro": 0, "diff": 0, "care": {"energy": 60.0}},
 	"rant": {"cat": 2, "name": "Вилити злість", "min": 8, "fr": -4, "ro": 0, "soc": 14.0, "need_fr": -100, "need_ro": 0, "diff": 0, "emo": "Злий"},
-	"inspire": {"cat": 0, "name": "Поділитися натхненням", "min": 12, "fr": 5, "ro": 0, "soc": 18.0, "need_fr": -100, "need_ro": 0, "diff": 0, "emo": "Натхненний"},
+	"inspire": {"cat": 4, "name": "Поділитися натхненням", "min": 12, "fr": 5, "ro": 0, "soc": 18.0, "need_fr": -100, "need_ro": 0, "diff": 0, "emo": "Натхненний"},
 	"confess": {"cat": 1, "name": "Зізнатися в коханні", "min": 12, "fr": 3, "ro": 12, "soc": 20.0, "need_fr": 20, "need_ro": 30, "diff": 10, "emo": "Закоханий"},
-	"cheer_up": {"cat": 0, "name": "Підбадьорити", "min": 12, "fr": 5, "ro": 0, "soc": 15.0, "need_fr": -100, "need_ro": 0, "diff": 0, "oemo": "Пригнічений"},
+	"cheer_up": {"cat": 4, "name": "Підбадьорити", "min": 12, "fr": 5, "ro": 0, "soc": 15.0, "need_fr": -100, "need_ro": 0, "diff": 0, "oemo": "Пригнічений"},
 	"tease": {"cat": 2, "name": "Підколоти", "min": 5, "fr": -6, "ro": 0, "soc": 8.0, "need_fr": -100, "need_ro": 0, "diff": 0},
 	"prank": {"cat": 2, "name": "Розіграш", "min": 8, "fr": 7, "ro": 0, "soc": 14.0, "need_fr": 0, "need_ro": 0, "diff": 40},
+	"highfive": {"cat": 0, "name": "Дати п'ять", "min": 2, "fr": 4, "ro": 0, "soc": 8.0, "need_fr": -100, "need_ro": 0, "diff": 5, "sn": {"fun": 4.0}},
+	"handshake": {"cat": 0, "name": "Потиснути руку", "min": 2, "fr": 3, "ro": 0, "soc": 6.0, "need_fr": -100, "need_ro": 0, "diff": 0},
+	"gossip": {"cat": 0, "name": "Пліткувати", "min": 12, "fr": 6, "ro": 0, "soc": 20.0, "need_fr": -100, "need_ro": 0, "diff": 20, "sn": {"fun": 6.0}, "on": {"fun": 6.0}},
+	"story": {"cat": 0, "name": "Розповісти історію", "min": 15, "fr": 7, "ro": 0, "soc": 22.0, "need_fr": -100, "need_ro": 0, "diff": 25, "on": {"fun": 8.0}, "xp": {"charisma": 6.0}},
+	"gift": {"cat": 0, "name": "Подарувати подарунок (§20)", "min": 6, "fr": 10, "ro": 1, "soc": 15.0, "need_fr": -100, "need_ro": 0, "diff": 0, "cost": 20, "force": "ok", "ob": ["Отримав(ла) подарунок", 8.0, 360.0]},
+	"snack_share": {"cat": 0, "name": "Поділитися перекусом", "min": 8, "fr": 5, "ro": 0, "soc": 14.0, "need_fr": -100, "need_ro": 0, "diff": 0, "force": "ok", "sn": {"hunger": 18.0}, "on": {"hunger": 18.0}},
+	"advice": {"cat": 0, "name": "Попросити поради", "min": 10, "fr": 5, "ro": 0, "soc": 15.0, "need_fr": 10, "need_ro": 0, "diff": 10, "xp": {"logic": 8.0}},
+	"deep": {"cat": 4, "name": "Душевна розмова", "min": 25, "fr": 10, "ro": 0, "soc": 30.0, "need_fr": 30, "need_ro": 0, "diff": 30, "sn": {"comfort": 10.0}, "on": {"comfort": 10.0}},
+	"secret": {"cat": 4, "name": "Поділитися секретом", "min": 12, "fr": 12, "ro": 0, "soc": 22.0, "need_fr": 45, "need_ro": 0, "diff": 25},
+	"apologize": {"cat": 4, "name": "Вибачитися", "min": 8, "fr": 8, "ro": 0, "soc": 12.0, "need_fr": -100, "need_ro": 0, "diff": 20, "clear": "Незручна розмова"},
+	"thank": {"cat": 4, "name": "Подякувати", "min": 4, "fr": 4, "ro": 0, "soc": 8.0, "need_fr": -100, "need_ro": 0, "diff": 0, "force": "ok"},
+	"teach": {"cat": 4, "name": "Навчити навички", "min": 25, "fr": 6, "ro": 0, "soc": 18.0, "need_fr": 15, "need_ro": 0, "diff": 20, "oxp": {"logic": 14.0, "cooking": 10.0, "fitness": 10.0}, "xp": {"charisma": 8.0}},
+	"debate": {"cat": 4, "name": "Посперечатися", "min": 15, "fr": -2, "ro": 0, "soc": 16.0, "need_fr": -100, "need_ro": 0, "diff": 0, "xp": {"logic": 14.0}, "force": "mixed"},
+	"lend": {"cat": 4, "name": "Позичити грошей (§50)", "min": 6, "fr": -3, "ro": 0, "soc": 10.0, "need_fr": 40, "need_ro": 0, "diff": 20, "money": 50},
+	"console": {"cat": 4, "name": "Втішити", "min": 12, "fr": 6, "ro": 0, "soc": 16.0, "need_fr": -100, "need_ro": 0, "diff": 0, "force": "ok", "ob": ["Втішений(а)", 6.0, 240.0], "clear_o": "Незручна розмова"},
+	"dance_together": {"cat": 5, "name": "Потанцювати разом", "min": 15, "fr": 6, "ro": 2, "soc": 22.0, "need_fr": -100, "need_ro": 0, "diff": 15, "sn": {"fun": 12.0}, "on": {"fun": 12.0}, "xp": {"fitness": 8.0}},
+	"play_game": {"cat": 5, "name": "Зіграти в гру", "min": 20, "fr": 5, "ro": 0, "soc": 18.0, "need_fr": -100, "need_ro": 0, "diff": 0, "force": "ok", "sn": {"fun": 14.0}, "on": {"fun": 14.0}},
+	"arm_wrestle": {"cat": 5, "name": "Поборотися на руках", "min": 8, "fr": 4, "ro": 0, "soc": 12.0, "need_fr": -100, "need_ro": 0, "diff": 0, "force": "ok", "sn": {"fun": 8.0}, "on": {"fun": 8.0}, "xp": {"fitness": 10.0}},
+	"tickle": {"cat": 5, "name": "Лоскотати", "min": 6, "fr": 3, "ro": 0, "soc": 10.0, "need_fr": 15, "need_ro": 0, "diff": 10, "sn": {"fun": 10.0}, "on": {"fun": 10.0}},
+	"sing_together": {"cat": 5, "name": "Заспівати разом", "min": 15, "fr": 6, "ro": 0, "soc": 20.0, "need_fr": -100, "need_ro": 0, "diff": 10, "sn": {"fun": 10.0}, "on": {"fun": 10.0}, "xp": {"music": 12.0}},
+	"workout_together": {"cat": 5, "name": "Потренуватися разом", "min": 25, "fr": 6, "ro": 0, "soc": 20.0, "need_fr": -100, "need_ro": 0, "diff": 0, "force": "ok", "sn": {"energy": -8.0, "hygiene": -6.0}, "on": {"energy": -8.0, "hygiene": -6.0}, "xp": {"fitness": 28.0}, "oxp": {"fitness": 28.0}},
+	"scary_story": {"cat": 5, "name": "Розповісти страшну історію", "min": 12, "fr": 4, "ro": 0, "soc": 16.0, "need_fr": -100, "need_ro": 0, "diff": 15, "sn": {"fun": 8.0}, "ob": ["Наляканий", -3.0, 120.0]},
+	"photo_together": {"cat": 5, "name": "Сфотографуватися разом", "min": 6, "fr": 5, "ro": 1, "soc": 12.0, "need_fr": -100, "need_ro": 0, "diff": 5, "force": "ok", "sn": {"fun": 8.0}, "on": {"fun": 8.0}},
+	"hold_hands": {"cat": 1, "name": "Взяти за руку", "min": 5, "fr": 2, "ro": 6, "soc": 14.0, "need_fr": 15, "need_ro": 10, "diff": 25},
+	"cuddle": {"cat": 1, "name": "Пригорнутися", "min": 10, "fr": 2, "ro": 8, "soc": 22.0, "need_fr": 20, "need_ro": 25, "diff": 30, "sn": {"comfort": 12.0}, "on": {"comfort": 12.0}},
+	"massage": {"cat": 1, "name": "Зробити масаж", "min": 20, "fr": 3, "ro": 7, "soc": 24.0, "need_fr": 20, "need_ro": 20, "diff": 25, "on": {"comfort": 25.0, "energy": 6.0}},
+	"serenade": {"cat": 1, "name": "Заспівати серенаду", "min": 12, "fr": 2, "ro": 9, "soc": 20.0, "need_fr": 15, "need_ro": 15, "diff": 35, "xp": {"music": 14.0}},
+	"slow_dance": {"cat": 1, "name": "Повільний танець", "min": 15, "fr": 2, "ro": 10, "soc": 24.0, "need_fr": 25, "need_ro": 30, "diff": 30, "sn": {"fun": 8.0}, "on": {"fun": 8.0}},
+	"breakup": {"cat": 1, "name": "Розірвати стосунки", "min": 10, "fr": -10, "ro": -40, "soc": 6.0, "need_fr": -100, "need_ro": 20, "diff": 0, "force": "ok", "sb": ["Розбите серце", -10.0, 600.0], "ob": ["Розбите серце", -10.0, 600.0]},
+	"scare": {"cat": 2, "name": "Налякати", "min": 5, "fr": -4, "ro": 0, "soc": 8.0, "need_fr": -100, "need_ro": 0, "diff": 0, "force": "ok", "sn": {"fun": 8.0}, "ob": ["Наляканий", -4.0, 120.0]},
+	"snub": {"cat": 2, "name": "Проігнорувати", "min": 4, "fr": -5, "ro": 0, "soc": 3.0, "need_fr": -100, "need_ro": 0, "diff": 0, "force": "never"},
+	"splash": {"cat": 2, "name": "Бризнути водою", "min": 6, "fr": 2, "ro": 0, "soc": 10.0, "need_fr": -100, "need_ro": 0, "diff": 10, "sn": {"fun": 8.0}, "on": {"hygiene": -8.0}},
+	"slap": {"cat": 2, "name": "Дати ляпас", "min": 3, "fr": -20, "ro": -10, "soc": 3.0, "need_fr": -100, "need_ro": 0, "diff": 0, "force": "never"},
+	"fight": {"cat": 2, "name": "Побитися", "min": 12, "fr": -25, "ro": -15, "soc": 6.0, "need_fr": -100, "need_ro": 0, "diff": 0, "force": "never", "sn": {"energy": -10.0, "hygiene": -8.0}, "on": {"energy": -10.0, "hygiene": -8.0}, "xp": {"fitness": 12.0}},
+	"challenge": {"cat": 2, "name": "Кинути виклик", "min": 6, "fr": 3, "ro": 0, "soc": 10.0, "need_fr": -100, "need_ro": 0, "diff": 10, "sn": {"fun": 6.0}, "xp": {"fitness": 6.0}},
+	"mimic": {"cat": 2, "name": "Передражнювати", "min": 6, "fr": -3, "ro": 0, "soc": 10.0, "need_fr": -100, "need_ro": 0, "diff": 0, "force": "never", "sn": {"fun": 10.0}},
 	"insult": {"cat": 2, "name": "Образити", "min": 3, "fr": -14, "ro": -4, "soc": 4.0, "need_fr": -100, "need_ro": 0, "diff": 0},
 }
 # Рецепти: від найкращого. Потрібні продукти з комори (veg — овочі, fish — риба) і рівень готування.
@@ -204,7 +257,8 @@ const EVENTS := [
 	{"id": "concert", "name": "Концерт у парку", "emoji": "🎵", "wd": 5, "h0": 18, "h1": 23, "lot": "C1", "buff": "Насолоджується музикою", "bv": 8.0, "fun": 40.0, "social": 20.0, "ann": "Сьогодні о 18:00 концерт у парку"},
 ]
 
-const SOCIAL_CATS := ["Дружні", "Романтичні", "Пустощі"]
+const SOCIAL_CATS := ["Дружні", "Романтичні", "Пустощі", "", "Розмови й допомога", "Разом"]
+const SOCIAL_MENU := [0, 4, 5, 1, 2]
 
 
 static func furn_actions(id: String) -> Array:

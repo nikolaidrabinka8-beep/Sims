@@ -1213,6 +1213,126 @@ func _animate(sdt: float) -> void:
 			var wc: Dictionary = wth.cur
 			akey = "r_" + str(wc.get("id", ""))
 	match akey:
+		"stretch":
+			var sw := 0.5 + 0.5 * sin(phase * 1.6)
+			la = -3.0 * sw
+			ra = -3.0 * sw
+			hx = -0.25 * sw
+			lean = -0.12 * sw
+		"breathe":
+			var br := 0.5 + 0.5 * sin(phase * 1.2)
+			la = -0.5 * br
+			ra = -0.5 * br
+			hx = -0.2 * br
+			lean = -0.05 * br
+		"meditate":
+			la = -0.9
+			ra = -0.9
+			hx = 0.2
+			hy = 0.0
+			lean = sin(phase * 0.8) * 0.02
+		"yoga":
+			var yw := 0.5 + 0.5 * sin(phase * 0.9)
+			la = -3.0 * yw
+			ra = -3.0 * yw
+			lla = -0.15 * yw
+			lra = 0.15 * yw
+			lean = 0.1 * (1.0 - yw)
+			roll = sin(phase * 0.45) * 0.1
+		"daydream", "stargaze":
+			la = -0.1
+			ra = -0.1
+			hx = -0.45
+			hy = sin(phase * 0.5) * 0.3
+			lean = -0.04
+		"think":
+			ra = -1.9
+			la = -0.3
+			hx = 0.2
+			hy = sin(phase * 0.8) * 0.2
+		"squats":
+			var sq := 0.5 + 0.5 * sin(phase * 3.5)
+			la = -1.5 * sq
+			ra = -1.5 * sq
+			lift = -0.1 * sq
+			lean = 0.1 * sq
+		"jog":
+			la = sin(phase * 9.0) * 0.9
+			ra = -sin(phase * 9.0) * 0.9
+			lla = -sin(phase * 9.0) * 0.8
+			lra = sin(phase * 9.0) * 0.8
+			lift = absf(sin(phase * 9.0)) * 0.07
+		"shadowbox":
+			var pw := sin(phase * 7.0)
+			ra = -1.6 - maxf(0.0, pw) * 0.9
+			la = -1.6 - maxf(0.0, -pw) * 0.9
+			yaw = pw * 0.25
+			lean = 0.08
+			lift = absf(sin(phase * 3.5)) * 0.04
+		"jump":
+			la = -2.6
+			ra = -2.6
+			lift = absf(sin(phase * 5.5)) * 0.4
+		"laugh":
+			hx = -0.2
+			lean = sin(phase * 14.0) * 0.06
+			la = -0.5 + sin(phase * 14.0) * 0.15
+			ra = -0.5 - sin(phase * 14.0) * 0.15
+			ty = sin(phase * 14.0) * 0.03
+		"sing":
+			ra = -1.2 + sin(phase * 2.0) * 0.5
+			la = -0.3
+			hx = -0.15
+			hy = sin(phase * 1.5) * 0.25
+			ty = sin(phase * 3.0) * 0.05
+		"juggle":
+			la = -1.7 + sin(phase * 6.0) * 0.5
+			ra = -1.7 - sin(phase * 6.0) * 0.5
+			hx = -0.2
+			hy = sin(phase * 3.0) * 0.3
+		"s_highfive":
+			ra = -2.8
+			la = -0.1
+		"s_handshake":
+			ra = -1.5 + sin(phase * 8.0) * 0.12
+			la = -0.1
+		"s_hug", "s_cuddle", "s_hold_hands":
+			la = -1.5
+			ra = -1.5
+			lean = 0.12
+		"s_dance_together", "s_slow_dance":
+			la = -2.2 + sin(phase * 3.0) * 0.5
+			ra = -2.2 - sin(phase * 3.0) * 0.5
+			ty = sin(phase * 2.5) * 0.3
+			roll = sin(phase * 2.5) * 0.1
+			lift = absf(sin(phase * 5.0)) * 0.05
+		"s_arm_wrestle":
+			ra = -1.4
+			la = -0.2
+			lean = 0.22 + sin(phase * 6.0) * 0.05
+		"s_tickle", "s_scare", "s_challenge":
+			la = -1.8 + sin(phase * 9.0) * 0.4
+			ra = -1.8 - sin(phase * 9.0) * 0.4
+			lean = 0.1
+		"s_fight", "s_slap":
+			var fp := sin(phase * 8.0)
+			ra = -1.8 - maxf(0.0, fp) * 0.9
+			la = -1.8 - maxf(0.0, -fp) * 0.9
+			yaw = fp * 0.3
+			lean = 0.12
+		"s_sing_together", "s_serenade":
+			ra = -1.2 + sin(phase * 2.0) * 0.5
+			hx = -0.15
+			hy = sin(phase * 1.5) * 0.25
+		"s_workout_together":
+			var ww := 0.5 + 0.5 * sin(phase * 4.5)
+			la = -2.6 * ww
+			ra = -2.6 * ww
+			lift = absf(sin(phase * 4.5)) * 0.06
+		"s_massage":
+			la = -1.1 + sin(phase * 5.0) * 0.2
+			ra = -1.1 - sin(phase * 5.0) * 0.2
+			lean = 0.2
 		"toilet":
 			hx = 0.25
 			la = -0.25
@@ -1630,7 +1750,7 @@ const PROP_OF := {"guitar": "guitar", "read": "book", "research": "book", "write
 	"snack": "plate", "dine": "plate", "lift": "barbell", "ball": "ball", "water": "can", "drums": "sticks", "train": "gloves",
 	"work": "laptop", "game": "laptop", "coffee": "cup", "drink": "cup", "photo": "camera", "curl": "dumbbell", "plunge": "plunger", "dry": "towel", "fruit": "apple"}
 const FX_OF := {"cook_recipe": "steam", "shower": "shower", "wash": "tap", "bath": "bath", "cook": "steam", "sleep": "zzz", "nap": "zzz",
-	"dance": "notes", "guitar": "notes", "drums": "notes", "water": "can_drops", "laundry": "soap", "coffee": "steam", "keys": "notes"}
+	"dance": "notes", "freedance": "notes", "sing": "notes", "guitar": "notes", "drums": "notes", "water": "can_drops", "laundry": "soap", "coffee": "steam", "keys": "notes"}
 
 var prop: Node3D = null
 var prop_id := ""
