@@ -3,6 +3,64 @@ extends RefCounted
 
 # id -> название, цена, габариты (ширина, глубина), высота
 const ITEMS := {
+	"nat_tree_1": {"name": "Дерево 1", "price": 60, "w": 1.00, "d": 1.00, "h": 4.00},
+	"nat_tree_2": {"name": "Дерево 2", "price": 60, "w": 1.00, "d": 1.00, "h": 4.00},
+	"nat_tree_3": {"name": "Дерево 3", "price": 60, "w": 1.00, "d": 1.00, "h": 4.00},
+	"nat_tree_4": {"name": "Дерево 4", "price": 60, "w": 1.00, "d": 1.00, "h": 4.00},
+	"nat_tree_5": {"name": "Дерево 5", "price": 60, "w": 1.00, "d": 1.00, "h": 4.00},
+	"nat_pine_1": {"name": "Сосна 1", "price": 60, "w": 1.00, "d": 1.00, "h": 4.40},
+	"nat_pine_2": {"name": "Сосна 2", "price": 60, "w": 1.00, "d": 1.00, "h": 4.40},
+	"nat_pine_3": {"name": "Сосна 3", "price": 60, "w": 1.00, "d": 1.00, "h": 4.40},
+	"nat_pine_4": {"name": "Сосна 4", "price": 60, "w": 1.00, "d": 1.00, "h": 4.40},
+	"nat_pine_5": {"name": "Сосна 5", "price": 60, "w": 1.00, "d": 1.00, "h": 4.40},
+	"nat_birch_1": {"name": "Береза 1", "price": 60, "w": 1.00, "d": 1.00, "h": 4.20},
+	"nat_birch_2": {"name": "Береза 2", "price": 60, "w": 1.00, "d": 1.00, "h": 4.20},
+	"nat_birch_3": {"name": "Береза 3", "price": 60, "w": 1.00, "d": 1.00, "h": 4.20},
+	"nat_birch_4": {"name": "Береза 4", "price": 60, "w": 1.00, "d": 1.00, "h": 4.20},
+	"nat_birch_5": {"name": "Береза 5", "price": 60, "w": 1.00, "d": 1.00, "h": 4.20},
+	"nat_maple_1": {"name": "Клен 1", "price": 70, "w": 1.00, "d": 1.00, "h": 4.60},
+	"nat_maple_2": {"name": "Клен 2", "price": 70, "w": 1.00, "d": 1.00, "h": 4.60},
+	"nat_maple_3": {"name": "Клен 3", "price": 70, "w": 1.00, "d": 1.00, "h": 4.60},
+	"nat_maple_4": {"name": "Клен 4", "price": 70, "w": 1.00, "d": 1.00, "h": 4.60},
+	"nat_maple_5": {"name": "Клен 5", "price": 70, "w": 1.00, "d": 1.00, "h": 4.60},
+	"nat_palm_1": {"name": "Пальма 1", "price": 80, "w": 1.00, "d": 1.00, "h": 4.50},
+	"nat_palm_2": {"name": "Пальма 2", "price": 80, "w": 1.00, "d": 1.00, "h": 4.50},
+	"nat_palm_3": {"name": "Пальма 3", "price": 80, "w": 1.00, "d": 1.00, "h": 4.50},
+	"nat_palm_4": {"name": "Пальма 4", "price": 80, "w": 1.00, "d": 1.00, "h": 4.50},
+	"nat_palm_5": {"name": "Пальма 5", "price": 80, "w": 1.00, "d": 1.00, "h": 4.50},
+	"nat_dead_1": {"name": "Сухе дерево 1", "price": 30, "w": 1.00, "d": 1.00, "h": 3.00},
+	"nat_dead_2": {"name": "Сухе дерево 2", "price": 30, "w": 1.00, "d": 1.00, "h": 3.00},
+	"nat_dead_3": {"name": "Сухе дерево 3", "price": 30, "w": 1.00, "d": 1.00, "h": 3.00},
+	"nat_dead_4": {"name": "Сухе дерево 4", "price": 30, "w": 1.00, "d": 1.00, "h": 3.00},
+	"nat_dead_5": {"name": "Сухе дерево 5", "price": 30, "w": 1.00, "d": 1.00, "h": 3.00},
+	"nat_dead_6": {"name": "Сухе дерево 6", "price": 30, "w": 1.00, "d": 1.00, "h": 3.40},
+	"nat_dead_7": {"name": "Сухе дерево 7", "price": 30, "w": 1.00, "d": 1.00, "h": 3.40},
+	"nat_dead_8": {"name": "Сухе дерево 8", "price": 30, "w": 1.00, "d": 1.00, "h": 3.40},
+	"nat_dead_9": {"name": "Сухе дерево 9", "price": 30, "w": 1.00, "d": 1.00, "h": 3.40},
+	"nat_dead_10": {"name": "Сухе дерево 10", "price": 30, "w": 1.00, "d": 1.00, "h": 3.40},
+	"nat_bush_1": {"name": "Рослина", "price": 15, "w": 1.00, "d": 1.00, "h": 1.00},
+	"nat_bush_2": {"name": "Кущ", "price": 15, "w": 1.00, "d": 1.00, "h": 1.00},
+	"nat_bush_3": {"name": "Кущ з квітами", "price": 15, "w": 1.00, "d": 1.00, "h": 1.00},
+	"nat_fbush_1": {"name": "Кущ-квітник 1", "price": 20, "w": 1.00, "d": 1.00, "h": 1.10},
+	"nat_fbush_2": {"name": "Кущ-квітник 2", "price": 20, "w": 1.00, "d": 1.00, "h": 1.10},
+	"nat_fbush_3": {"name": "Пелюстки", "price": 20, "w": 1.00, "d": 1.00, "h": 1.10},
+	"nat_flower_1": {"name": "Квіти 1", "price": 8, "w": 0.50, "d": 0.50, "h": 0.40},
+	"nat_flower_2": {"name": "Квіти 2", "price": 8, "w": 0.50, "d": 0.50, "h": 0.40},
+	"nat_flower_3": {"name": "Квіти 3", "price": 8, "w": 0.50, "d": 0.50, "h": 0.40},
+	"nat_flower_4": {"name": "Квіти 4", "price": 8, "w": 0.50, "d": 0.50, "h": 0.40},
+	"nat_flower_5": {"name": "Квіти 5", "price": 8, "w": 0.50, "d": 0.50, "h": 0.40},
+	"nat_flower_6": {"name": "Квіти 6", "price": 8, "w": 0.50, "d": 0.50, "h": 0.40},
+	"nat_flower_7": {"name": "Квіти 7", "price": 8, "w": 0.50, "d": 0.50, "h": 0.40},
+	"nat_grass_1": {"name": "Трава мала", "price": 5, "w": 0.50, "d": 0.50, "h": 0.40},
+	"nat_grass_2": {"name": "Трава велика", "price": 5, "w": 0.50, "d": 0.50, "h": 0.40},
+	"nat_rock_1": {"name": "Валун 1", "price": 12, "w": 1.00, "d": 1.00, "h": 0.80},
+	"nat_rock_2": {"name": "Валун 2", "price": 12, "w": 1.00, "d": 1.00, "h": 0.80},
+	"nat_rock_3": {"name": "Валун 3", "price": 12, "w": 1.00, "d": 1.00, "h": 0.80},
+	"nat_rock_4": {"name": "Валун 4", "price": 12, "w": 1.00, "d": 1.00, "h": 0.80},
+	"nat_rock_5": {"name": "Валун 5", "price": 12, "w": 1.00, "d": 1.00, "h": 0.80},
+	"campfire_1": {"name": "Багаття", "price": 50, "w": 1.30, "d": 1.30, "h": 0.40},
+	"log_1": {"name": "Колода", "price": 20, "w": 1.40, "d": 0.50, "h": 0.40},
+	"plant_s1": {"name": "Сансев'єрія", "price": 25, "w": 0.50, "d": 0.50, "h": 0.90},
 	"bed_4": {"name": "Ліжко 4", "price": 90, "w": 0.843, "d": 2.100, "h": 0.808},
 	"chair_5": {"name": "Стілець 5", "price": 35, "w": 0.631, "d": 0.819, "h": 1.071},
 	"armchair_5": {"name": "Крісло 5", "price": 70, "w": 0.833, "d": 0.660, "h": 1.072},
@@ -258,7 +316,68 @@ const ITEMS := {
 	"column_p": {"name": "Колона", "price": 40, "w": 0.360, "d": 0.360, "h": 2.600},
 }
 
-const SHOP_ORDER := ["stairs", "bed", "sofa", "table", "chair", "wardrobe", "counter", "toilet", "bathtub", "tv", "plant", "fridge", "stove", "sink", "bookshelf", "desk", "armchair", "rug", "lamp", "nightstand", "office_chair", "dresser", "table_lamp", "crib", "plant2", "vitrine", "guitar", "armchair_1", "armchair_2", "armchair_3", "armchair_4", "bath_1", "bath_2", "bath_3", "bath_4", "bath_5", "bath_6", "bath_7", "bed_1", "bed_2", "bed_3", "books_1", "books_2", "books_3", "books_4", "books_5", "cabinet_1", "cabinet_2", "cabinet_3", "cabinet_4", "chair_1", "chair_2", "chair_3", "chair_4", "curtain_1", "curtain_2", "curtain_3", "curtain_4", "door_1", "door_2", "door_3", "door_4", "gym_1", "gym_2", "gym_3", "gym_4", "gym_5", "med_1", "med_2", "med_3", "med_4", "med_5", "med_6", "lamp_1", "lamp_2", "lamp_3", "lamp_4", "music_1", "music_2", "music_3", "music_4", "ochair_1", "planter_1", "planter_2", "planter_3", "prop_1", "prop_2", "prop_3", "prop_4", "prop_5", "prop_6", "prop_7", "prop_8", "prop_9", "prop_10", "prop_11", "prop_12", "prop_13", "shelf_1", "shelf_2", "shelf_3", "shelf_4", "sofa_1", "sofa_2", "ktable_1", "kitem_1", "kitem_2", "kitem_3", "kitem_4", "kitem_5", "kitem_6", "kitem_7", "kitem_8", "kitem_9", "kitem_10", "kitem_11", "pillow_1", "pillow_2", "pillow_3", "pillow_4", "bed_4", "chair_5", "armchair_5", "sofa_3", "desk_2", "ctable_1", "dresser_2", "wardrobe_2", "cabinet_5", "kcab_1", "fridge_2", "micro_1", "washer_1", "hamper_1", "towel_1", "jacket_1", "glass_1", "bottle_1", "ketchup_1", "fruit_1", "plunger_1", "plant3", "planter_4", "camera_1", "tv_2", "music_5", "music_6", "gym_6", "gym_7", "gym_8", "floorlamp_1", "lamp_5", "picture_1", "lantern_1", "lantern_2", "lantern_3", "lantern_4", "lantern_5", "lantern_6", "lantern_7", "lantern_8", "lantern_9", "tree_s", "bush", "rock_s", "flowerbed", "bench", "pool", "pond", "garden_bed", "easel", "piano", "kid_bed", "toybox", "blocks", "teddy", "kid_desk", "rocking_horse", "sink_p_bath", "wall_p_tpholder", "bathtub_p", "bed_p_king", "bed_p_single", "bed_p_bunk", "plant_p_cactus", "lamp_p_ceil_1", "chair_p_1", "chair_p_2", "sofa_p_large", "sofa_p_medium", "sofa_p_medium2", "sofa_p_small", "sofa_p_small2", "sofa_p_l", "curtain_p_double", "plant_p_dead", "dresser_p_1", "dresser_p_2", "dresser_p_3", "dresser_p_4", "dresser_p_5", "fireplace_p", "plant_p_1", "plant_p_2", "plant_p_3", "plant_p_4", "plant_p_5", "plant_p_6", "fridge_p", "sink_p_kitchen", "lamp_p_table", "lamp_p_ceil_2", "lamp_p_ceil_3", "lamp_p_ceil_4", "lamp_p_ceil_5", "lamp_p_ceil_6", "lamp_p_ceil_7", "lamp_p_ceil_8", "lamp_p_ceil_9", "lamp_p_desk", "lamp_p_floor_1", "lamp_p_floor_2", "lamp_p_stand", "nightstand_p_1", "nightstand_p_2", "nightstand_p_3", "stove_p", "rug_p_round", "rug_p_1", "shelf_p_large", "shelf_p_small_1", "shelf_p_small_2", "prop_p_plate", "chair_p_stool", "lamp_p_table2", "table_p_large", "table_p_round_1", "table_p_round_2", "prop_p_tpstack", "toilet_p", "wall_p_towelrack", "bin_p_1", "bin_p_2", "bin_p_3", "bin_p_4", "bin_p_5", "washer_p", "column_p"]
+const NATURE := {
+	"nat_tree_1": ["trees", "NormalTree_1", "h", 4.0],
+	"nat_tree_2": ["trees", "NormalTree_2", "h", 4.0],
+	"nat_tree_3": ["trees", "NormalTree_3", "h", 4.0],
+	"nat_tree_4": ["trees", "NormalTree_4", "h", 4.0],
+	"nat_tree_5": ["trees", "NormalTree_5", "h", 4.0],
+	"nat_pine_1": ["pine", "PineTree_1", "h", 4.4],
+	"nat_pine_2": ["pine", "PineTree_2", "h", 4.4],
+	"nat_pine_3": ["pine", "PineTree_3", "h", 4.4],
+	"nat_pine_4": ["pine", "PineTree_4", "h", 4.4],
+	"nat_pine_5": ["pine", "PineTree_5", "h", 4.4],
+	"nat_birch_1": ["birch", "BirchTree_1", "h", 4.2],
+	"nat_birch_2": ["birch", "BirchTree_2", "h", 4.2],
+	"nat_birch_3": ["birch", "BirchTree_3", "h", 4.2],
+	"nat_birch_4": ["birch", "BirchTree_4", "h", 4.2],
+	"nat_birch_5": ["birch", "BirchTree_5", "h", 4.2],
+	"nat_maple_1": ["maple", "MapleTree_1", "h", 4.6],
+	"nat_maple_2": ["maple", "MapleTree_2", "h", 4.6],
+	"nat_maple_3": ["maple", "MapleTree_3", "h", 4.6],
+	"nat_maple_4": ["maple", "MapleTree_4", "h", 4.6],
+	"nat_maple_5": ["maple", "MapleTree_5", "h", 4.6],
+	"nat_palm_1": ["palm", "PalmTree_1", "h", 4.5],
+	"nat_palm_2": ["palm", "PalmTree_2", "h", 4.5],
+	"nat_palm_3": ["palm", "PalmTree_3", "h", 4.5],
+	"nat_palm_4": ["palm", "PalmTree_4", "h", 4.5],
+	"nat_palm_5": ["palm", "PalmTree_5", "h", 4.5],
+	"nat_dead_1": ["dead_a", "DeadTree_1", "h", 3.0],
+	"nat_dead_2": ["dead_a", "DeadTree_2", "h", 3.0],
+	"nat_dead_3": ["dead_a", "DeadTree_3", "h", 3.0],
+	"nat_dead_4": ["dead_a", "DeadTree_4", "h", 3.0],
+	"nat_dead_5": ["dead_a", "DeadTree_5", "h", 3.0],
+	"nat_dead_6": ["dead_b", "DeadTree_6", "h", 3.4],
+	"nat_dead_7": ["dead_b", "DeadTree_7", "h", 3.4],
+	"nat_dead_8": ["dead_b", "DeadTree_8", "h", 3.4],
+	"nat_dead_9": ["dead_b", "DeadTree_9", "h", 3.4],
+	"nat_dead_10": ["dead_b", "DeadTree_10", "h", 3.4],
+	"nat_bush_1": ["bushes", "Plant_1", "h", 1.0],
+	"nat_bush_2": ["bushes", "Bush", "h", 1.0],
+	"nat_bush_3": ["bushes", "Bush_Flowers", "h", 1.0],
+	"nat_fbush_1": ["fbushes", "Plant_2", "h", 1.1],
+	"nat_fbush_2": ["fbushes", "Plant_Flowers", "h", 1.1],
+	"nat_fbush_3": ["fbushes", "Petals_1", "h", 1.1],
+	"nat_flower_1": ["flowers", "Flower_1", "h", 0.4],
+	"nat_flower_2": ["flowers", "Flower_1_Clump", "h", 0.4],
+	"nat_flower_3": ["flowers", "Flower_2", "h", 0.4],
+	"nat_flower_4": ["flowers", "Flower_2_Clump", "h", 0.4],
+	"nat_flower_5": ["flowers", "Flower_3_Clump", "h", 0.4],
+	"nat_flower_6": ["flowers", "Flower_4_Clump", "h", 0.4],
+	"nat_flower_7": ["flowers", "Flower_5_Clump", "h", 0.4],
+	"nat_grass_1": ["grass", "Grass_Small", "h", 0.4],
+	"nat_grass_2": ["grass", "Grass_Large_Extruded", "h", 0.4],
+	"nat_rock_1": ["rocks", "Rock_1", "h", 0.8],
+	"nat_rock_2": ["rocks", "Rock_2", "h", 0.8],
+	"nat_rock_3": ["rocks", "Rock_3", "h", 0.8],
+	"nat_rock_4": ["rocks", "Rock_4", "h", 0.8],
+	"nat_rock_5": ["rocks", "Rock_5", "h", 0.8],
+	"campfire_1": ["campfire", "campfire_burnt", "max", 1.3],
+	"log_1": ["log", "log1", "maxx", 1.4],
+	"plant_s1": ["sansevieria", "sansevieria_plant_medium_potted", "h", 0.9],
+}
+
+const SHOP_ORDER := ["nat_tree_1", "nat_tree_2", "nat_tree_3", "nat_tree_4", "nat_tree_5", "nat_pine_1", "nat_pine_2", "nat_pine_3", "nat_pine_4", "nat_pine_5", "nat_birch_1", "nat_birch_2", "nat_birch_3", "nat_birch_4", "nat_birch_5", "nat_maple_1", "nat_maple_2", "nat_maple_3", "nat_maple_4", "nat_maple_5", "nat_palm_1", "nat_palm_2", "nat_palm_3", "nat_palm_4", "nat_palm_5", "nat_dead_1", "nat_dead_2", "nat_dead_3", "nat_dead_4", "nat_dead_5", "nat_dead_6", "nat_dead_7", "nat_dead_8", "nat_dead_9", "nat_dead_10", "nat_bush_1", "nat_bush_2", "nat_bush_3", "nat_fbush_1", "nat_fbush_2", "nat_fbush_3", "nat_flower_1", "nat_flower_2", "nat_flower_3", "nat_flower_4", "nat_flower_5", "nat_flower_6", "nat_flower_7", "nat_grass_1", "nat_grass_2", "nat_rock_1", "nat_rock_2", "nat_rock_3", "nat_rock_4", "nat_rock_5", "campfire_1", "log_1", "plant_s1", "stairs", "bed", "sofa", "table", "chair", "wardrobe", "counter", "toilet", "bathtub", "tv", "plant", "fridge", "stove", "sink", "bookshelf", "desk", "armchair", "rug", "lamp", "nightstand", "office_chair", "dresser", "table_lamp", "crib", "plant2", "vitrine", "guitar", "armchair_1", "armchair_2", "armchair_3", "armchair_4", "bath_1", "bath_2", "bath_3", "bath_4", "bath_5", "bath_6", "bath_7", "bed_1", "bed_2", "bed_3", "books_1", "books_2", "books_3", "books_4", "books_5", "cabinet_1", "cabinet_2", "cabinet_3", "cabinet_4", "chair_1", "chair_2", "chair_3", "chair_4", "curtain_1", "curtain_2", "curtain_3", "curtain_4", "door_1", "door_2", "door_3", "door_4", "gym_1", "gym_2", "gym_3", "gym_4", "gym_5", "med_1", "med_2", "med_3", "med_4", "med_5", "med_6", "lamp_1", "lamp_2", "lamp_3", "lamp_4", "music_1", "music_2", "music_3", "music_4", "ochair_1", "planter_1", "planter_2", "planter_3", "prop_1", "prop_2", "prop_3", "prop_4", "prop_5", "prop_6", "prop_7", "prop_8", "prop_9", "prop_10", "prop_11", "prop_12", "prop_13", "shelf_1", "shelf_2", "shelf_3", "shelf_4", "sofa_1", "sofa_2", "ktable_1", "kitem_1", "kitem_2", "kitem_3", "kitem_4", "kitem_5", "kitem_6", "kitem_7", "kitem_8", "kitem_9", "kitem_10", "kitem_11", "pillow_1", "pillow_2", "pillow_3", "pillow_4", "bed_4", "chair_5", "armchair_5", "sofa_3", "desk_2", "ctable_1", "dresser_2", "wardrobe_2", "cabinet_5", "kcab_1", "fridge_2", "micro_1", "washer_1", "hamper_1", "towel_1", "jacket_1", "glass_1", "bottle_1", "ketchup_1", "fruit_1", "plunger_1", "plant3", "planter_4", "camera_1", "tv_2", "music_5", "music_6", "gym_6", "gym_7", "gym_8", "floorlamp_1", "lamp_5", "picture_1", "lantern_1", "lantern_2", "lantern_3", "lantern_4", "lantern_5", "lantern_6", "lantern_7", "lantern_8", "lantern_9", "tree_s", "bush", "rock_s", "flowerbed", "bench", "pool", "pond", "garden_bed", "easel", "piano", "kid_bed", "toybox", "blocks", "teddy", "kid_desk", "rocking_horse", "sink_p_bath", "wall_p_tpholder", "bathtub_p", "bed_p_king", "bed_p_single", "bed_p_bunk", "plant_p_cactus", "lamp_p_ceil_1", "chair_p_1", "chair_p_2", "sofa_p_large", "sofa_p_medium", "sofa_p_medium2", "sofa_p_small", "sofa_p_small2", "sofa_p_l", "curtain_p_double", "plant_p_dead", "dresser_p_1", "dresser_p_2", "dresser_p_3", "dresser_p_4", "dresser_p_5", "fireplace_p", "plant_p_1", "plant_p_2", "plant_p_3", "plant_p_4", "plant_p_5", "plant_p_6", "fridge_p", "sink_p_kitchen", "lamp_p_table", "lamp_p_ceil_2", "lamp_p_ceil_3", "lamp_p_ceil_4", "lamp_p_ceil_5", "lamp_p_ceil_6", "lamp_p_ceil_7", "lamp_p_ceil_8", "lamp_p_ceil_9", "lamp_p_desk", "lamp_p_floor_1", "lamp_p_floor_2", "lamp_p_stand", "nightstand_p_1", "nightstand_p_2", "nightstand_p_3", "stove_p", "rug_p_round", "rug_p_1", "shelf_p_large", "shelf_p_small_1", "shelf_p_small_2", "prop_p_plate", "chair_p_stool", "lamp_p_table2", "table_p_large", "table_p_round_1", "table_p_round_2", "prop_p_tpstack", "toilet_p", "wall_p_towelrack", "bin_p_1", "bin_p_2", "bin_p_3", "bin_p_4", "bin_p_5", "washer_p", "column_p"]
 
 
 const HP_MODE := {"sink_p_bath": "", "wall_p_tpholder": "wall", "bathtub_p": "", "bed_p_king": "", "bed_p_single": "", "bed_p_bunk": "", "plant_p_cactus": "", "lamp_p_ceil_1": "ceil", "chair_p_1": "", "chair_p_2": "", "sofa_p_large": "", "sofa_p_medium": "", "sofa_p_medium2": "", "sofa_p_small": "", "sofa_p_small2": "", "sofa_p_l": "", "curtain_p_double": "wall", "plant_p_dead": "", "dresser_p_1": "", "dresser_p_2": "", "dresser_p_3": "", "dresser_p_4": "", "dresser_p_5": "", "fireplace_p": "", "plant_p_1": "", "plant_p_2": "", "plant_p_3": "", "plant_p_4": "", "plant_p_5": "", "plant_p_6": "", "fridge_p": "", "sink_p_kitchen": "", "lamp_p_table": "", "lamp_p_ceil_2": "ceil", "lamp_p_ceil_3": "ceil", "lamp_p_ceil_4": "ceil", "lamp_p_ceil_5": "ceil", "lamp_p_ceil_6": "ceil", "lamp_p_ceil_7": "ceil", "lamp_p_ceil_8": "ceil", "lamp_p_ceil_9": "ceil", "lamp_p_desk": "", "lamp_p_floor_1": "", "lamp_p_floor_2": "", "lamp_p_stand": "", "nightstand_p_1": "", "nightstand_p_2": "", "nightstand_p_3": "", "stove_p": "", "rug_p_round": "", "rug_p_1": "", "shelf_p_large": "", "shelf_p_small_1": "", "shelf_p_small_2": "", "prop_p_plate": "", "chair_p_stool": "", "lamp_p_table2": "", "table_p_large": "", "table_p_round_1": "", "table_p_round_2": "", "prop_p_tpstack": "", "toilet_p": "", "wall_p_towelrack": "wall", "bin_p_1": "", "bin_p_2": "", "bin_p_3": "", "bin_p_4": "", "bin_p_5": "", "washer_p": "", "column_p": "column"}
@@ -268,6 +387,12 @@ const CATEGORIES := ["Усі", "Дивани й крісла", "Ліжка", "С
 
 
 static func category(id: String) -> String:
+	if id.begins_with("nat_tree") or id.begins_with("nat_pine") or id.begins_with("nat_birch") or id.begins_with("nat_maple") or id.begins_with("nat_palm") or id.begins_with("nat_dead"):
+		return "Дерева"
+	if id.begins_with("nat_"):
+		return "Кущі й квіти" if not id.begins_with("nat_rock") else "Двір"
+	if id in ["campfire_1", "log_1"]:
+		return "Двір"
 	if id == "stairs":
 		return "Будинок"
 	if is_wall_item(id):
@@ -622,7 +747,92 @@ static func _hp_node(id: String) -> Node3D:
 	return wrap
 
 
+static func _nature_node(id: String) -> Node3D:
+	var sp: Array = NATURE[id]
+	var path := "res://assets/models/nature/%s.glb" % str(sp[0])
+	if not ResourceLoader.exists(path):
+		return null
+	var res: Resource = load(path)
+	if not (res is PackedScene):
+		return null
+	var root := (res as PackedScene).instantiate() as Node3D
+	var n := root.find_child(str(sp[1]), true, false) as Node3D
+	if n == null:
+		root.free()
+		return null
+	n.get_parent().remove_child(n)
+	root.free()
+	var wrap := Node3D.new()
+	wrap.add_child(n)
+	n.position = Vector3.ZERO
+	var bb := _bbox_under(wrap, n)
+	if str(sp[2]) == "maxx" and bb.size.z > bb.size.x:
+		n.basis = Basis(Vector3.UP, PI / 2.0) * n.basis
+		bb = _bbox_under(wrap, n)
+	var dim: float = bb.size.y if str(sp[2]) == "h" else maxf(bb.size.x, maxf(bb.size.y, bb.size.z))
+	if dim > 0.0001:
+		var k: float = float(sp[3]) / dim
+		n.scale = n.scale * k
+		n.position = Vector3(-(bb.position.x + bb.size.x * 0.5) * k, -bb.position.y * k, -(bb.position.z + bb.size.z * 0.5) * k)
+	if id == "campfire_1":
+		_campfire_fx(wrap)
+	return wrap
+
+
+static func _bbox_under(wrap: Node3D, n: Node3D) -> AABB:
+	var bb := AABB()
+	var first := true
+	var list: Array = [n]
+	list.append_array(n.find_children("*", "MeshInstance3D", true, false))
+	for mn in list:
+		var mi := mn as MeshInstance3D
+		if mi == null or mi.mesh == null:
+			continue
+		var xf := Transform3D.IDENTITY
+		var cn: Node = mi
+		while cn != null and cn != wrap:
+			if cn is Node3D:
+				xf = (cn as Node3D).transform * xf
+			cn = cn.get_parent()
+		var ab: AABB = xf * mi.mesh.get_aabb()
+		bb = ab if first else bb.merge(ab)
+		first = false
+	return bb
+
+
+static func _campfire_fx(wrap: Node3D) -> void:
+	for fl in [[0.2, 0.55, Color("ff7a1a"), 0.0], [0.13, 0.4, Color("ffd34a"), 0.04]]:
+		var m := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = 0.0
+		cm.bottom_radius = float(fl[0])
+		cm.height = float(fl[1])
+		cm.radial_segments = 6
+		m.mesh = cm
+		var mt := StandardMaterial3D.new()
+		mt.albedo_color = fl[2]
+		mt.emission_enabled = true
+		mt.emission = fl[2]
+		mt.emission_energy_multiplier = 1.4
+		mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.material_override = mt
+		m.position = Vector3(0, 0.12 + float(fl[1]) * 0.5, float(fl[3]))
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		wrap.add_child(m)
+	var l := OmniLight3D.new()
+	l.light_color = Color("ff9a40")
+	l.light_energy = 1.1
+	l.omni_range = 4.5
+	l.position = Vector3(0, 0.6, 0)
+	l.shadow_enabled = false
+	wrap.add_child(l)
+
+
 static func build(id: String, tint: Color) -> Node3D:
+	if NATURE.has(id):
+		var nn := _nature_node(id)
+		if nn != null:
+			return nn
 	if id == "stairs":
 		return _stairs_node()
 	if HP_MODE.has(id):

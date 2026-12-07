@@ -160,6 +160,8 @@ const ACTIONS := {
 	"freedance": {"name": "Потанцювати для себе", "min": 20, "pose": "dance", "free": "fun", "eff": {"fun": 16.0, "energy": -5.0}, "sk": {"fitness": 10.0, "charisma": 6.0}},
 	"sing": {"name": "Співати", "min": 20, "pose": "stand", "free": "fun", "eff": {"fun": 12.0}, "sk": {"music": 24.0, "charisma": 8.0}},
 	"juggle": {"name": "Жонглювати", "min": 20, "pose": "stand", "free": "fun", "eff": {"fun": 12.0}, "sk": {"creativity": 22.0}},
+	"warm": {"name": "Погрітися біля вогнища", "min": 30, "pose": "stand", "eff": {"comfort": 14.0, "fun": 6.0, "energy": 2.0}},
+	"roast": {"name": "Посмажити сосиски", "min": 25, "pose": "stand", "eff": {"hunger": 50.0, "fun": 8.0}, "sk": {"cooking": 14.0}},
 	"outfit": {"name": "Змінити одяг", "min": 5, "pose": "stand", "eff": {"fun": 3.0}},
 }
 
@@ -312,6 +314,10 @@ static func furn_actions(id: String) -> Array:
 		return ["write", "puzzle", "homework"]
 	if id == "med_3" or id.begins_with("med_"):
 		return ["research"]
+	if id == "campfire_1":
+		return ["warm", "roast"]
+	if id == "log_1":
+		return ["sit"]
 	if id == "guitar":
 		return ["guitar"]
 	if id == "music_4":

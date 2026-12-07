@@ -471,6 +471,18 @@ func _process(dt: float) -> void:
 			asim.cur = {}
 			sc += 1
 		print("SMOKE actions free=%d social=%d bad=%s" % [fa, sc, str(sbad)])
+		var nat_ok := 0
+		var nat_bad: Array = []
+		for nid2 in Catalog.NATURE:
+			var nn2: Node3D = Catalog.build(str(nid2), Color.WHITE)
+			var cnt2: Array = []
+			asim._aabb_rec(nn2, Transform3D.IDENTITY, cnt2)
+			if cnt2.size() > 0 and Catalog.ITEMS.has(nid2) and nn2.find_children("*", "MeshInstance3D", true, false).size() > 0:
+				nat_ok += 1
+			else:
+				nat_bad.append(str(nid2))
+			nn2.free()
+		print("SMOKE nature ok=%d/%d bad=%s" % [nat_ok, Catalog.NATURE.size(), str(nat_bad)])
 		print("SMOKE camera dist=%.1f yaw=%.2f pitch=%.1f" % [game.cam_dist, game.cam_yaw, game.cam_pitch])
 		game.save_game()
 		var jf := FileAccess.open("user://life_save.json", FileAccess.READ)
